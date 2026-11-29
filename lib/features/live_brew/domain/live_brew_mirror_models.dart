@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import 'table_order_models.dart';
+
 enum LiveBrewMirrorPhase {
   seatIdleBranded('SEAT_IDLE_BRANDED', 'Siap Menerima Pesanan Kopi', 0),
   posOrderQueued('POS_ORDER_QUEUED', 'Pesanan Masuk Antrean Brew Bar', 1),
@@ -143,6 +145,9 @@ class CafeSeatModel {
   final String? activePosOrderStatus;
   final int qrScanCount;
   final bool isActive;
+  final int activeItemsCount;
+  final int activeProcessingCount;
+  final int? minEtaTargetServerMs;
 
   const CafeSeatModel({
     required this.id,
@@ -161,6 +166,9 @@ class CafeSeatModel {
     this.activePosOrderStatus,
     this.qrScanCount = 0,
     this.isActive = true,
+    this.activeItemsCount = 0,
+    this.activeProcessingCount = 0,
+    this.minEtaTargetServerMs,
   });
 
   factory CafeSeatModel.fromJson(Map<String, dynamic> j) {
@@ -181,6 +189,9 @@ class CafeSeatModel {
       activePosOrderStatus: j['active_pos_order_status']?.toString(),
       qrScanCount: ((j['qr_scan_count'] as num?) ?? 0).toInt(),
       isActive: j['is_active'] != false,
+      activeItemsCount: ((j['active_items_count'] as num?) ?? 0).toInt(),
+      activeProcessingCount: ((j['active_processing_count'] as num?) ?? 0).toInt(),
+      minEtaTargetServerMs: (j['min_eta_target_server_ms'] as num?)?.toInt(),
     );
   }
 }
@@ -360,6 +371,7 @@ class BrandedSeatResolution {
   final BusinessBrandingModel? branding;
   final CafeSeatModel? seat;
   final PosOrderProgressModel? posOrderProgress;
+  final TableLiveOrderModel? activeOrder;
   final LiveSessionMirrorSnapshot? activeBrewSession;
   final int serverEpochMs;
 
@@ -368,6 +380,7 @@ class BrandedSeatResolution {
     this.branding,
     this.seat,
     this.posOrderProgress,
+    this.activeOrder,
     this.activeBrewSession,
     required this.serverEpochMs,
   });
@@ -384,6 +397,11 @@ class BrandedSeatResolution {
       posOrderProgress: j['pos_order_progress'] is Map
           ? PosOrderProgressModel.fromJson(
               (j['pos_order_progress'] as Map).cast<String, dynamic>(),
+            )
+          : null,
+      activeOrder: j['active_order'] is Map
+          ? TableLiveOrderModel.fromJson(
+              (j['active_order'] as Map).cast<String, dynamic>(),
             )
           : null,
       activeBrewSession: j['active_brew_session'] is Map

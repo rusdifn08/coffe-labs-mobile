@@ -89,12 +89,36 @@ class MirroredCircularTimerCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                'v${snapshot.stateVersion} • NTP ${clockOffsetMs >= 0 ? '+$clockOffsetMs' : '$clockOffsetMs'}ms',
-                style: const TextStyle(
-                  color: AppTheme.textMuted,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w600,
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppTheme.bgCream,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppTheme.borderWarm),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isRunning
+                            ? const Color(0xFF16A34A)
+                            : AppTheme.primaryBrown,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      isRunning ? 'Sinkron Live' : (isDone ? 'Selesai' : 'Siap'),
+                      style: const TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

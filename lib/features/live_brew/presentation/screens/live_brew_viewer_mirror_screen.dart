@@ -12,9 +12,12 @@ import '../../../../theme/app_theme.dart';
 import '../../data/live_brew_v2_api_service.dart';
 import '../../domain/live_brew_mirror_models.dart';
 import '../../domain/services/ntp_synced_timer_engine.dart';
+import '../../domain/table_order_models.dart';
 import '../widgets/mirrored_circular_timer_card.dart';
 
-/// Layar Mirror 1:1 Penonton / Pelanggan untuk Live Brewing 2.0 (Bright Specialty UI).
+typedef CustomerTableLiveMonitorScreen = LiveBrewViewerMirrorScreen;
+
+/// Layar Mirror 1:1 Penonton / Pelanggan untuk Live Brew & Progress Pesanan Meja.
 class LiveBrewViewerMirrorScreen extends ConsumerStatefulWidget {
   final ParsedLiveBrewTarget target;
   final BrandedSeatResolution? initialResolution;
@@ -35,9 +38,12 @@ class LiveBrewViewerMirrorScreen extends ConsumerStatefulWidget {
 class _LiveBrewViewerMirrorScreenState
     extends ConsumerState<LiveBrewViewerMirrorScreen> {
   final NtpSyncedTimerEngine _timerEngine = NtpSyncedTimerEngine();
+  final ValueNotifier<int> _etaClockNotifier =
+      ValueNotifier<int>(DateTime.now().millisecondsSinceEpoch);
   WebSocketChannel? _ws;
   StreamSubscription? _wsSub;
   Timer? _reconnectTimer;
+  Timer? _etaTickTimer;
 
   BrandedSeatResolution? _resolution;
   LiveSessionMirrorSnapshot? _snapshot;
@@ -59,6 +65,12 @@ class _LiveBrewViewerMirrorScreenState
     } else {
       Future.microtask(_resolveAndConnect);
     }
+    if (!_isTestEnv) {
+      _etaTickTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        _etaClockNotifier.value =
+            DateTime.now().millisecondsSinceEpoch + _timerEngine.clockOffsetMs;
+      });
+    }
   }
 
   @override
@@ -76,6 +88,8 @@ class _LiveBrewViewerMirrorScreenState
 
   @override
   void dispose() {
+    _etaTickTimer?.cancel();
+    _etaClockNotifier.dispose();
     _reconnectTimer?.cancel();
     _closeSocket();
     _timerEngine.dispose();
@@ -108,6 +122,9 @@ class _LiveBrewViewerMirrorScreenState
 
   void _applyResolution(BrandedSeatResolution res) {
     _resolution = res;
+    if (res.serverEpochMs > 0) {
+      _etaClockNotifier.value = res.serverEpochMs;
+    }
     if (res.activeBrewSession != null &&
         res.activeBrewSession!.phase != LiveBrewMirrorPhase.archived) {
       _snapshot = res.activeBrewSession;
@@ -264,6 +281,7 @@ class _LiveBrewViewerMirrorScreenState
     final branding = _resolution?.branding;
     final seat = _resolution?.seat;
     final posOrder = _resolution?.posOrderProgress;
+    final activeOrder = _resolution?.activeOrder;
     const accentColor = AppTheme.primaryBrown;
 
     if (_loading) {
@@ -366,14 +384,18 @@ class _LiveBrewViewerMirrorScreenState
           _buildBrandingHeader(branding, seat, accentColor),
           const SizedBox(height: 12),
 
-          if (posOrder != null || _snapshot?.posOrderNumber != null) ...[
+          if (activeOrder != null && activeOrder.items.isNotEmpty) ...[
+            _buildTableOrderItemsCard(activeOrder, accentColor),
+            const SizedBox(height: 12),
+          ] else if (posOrder != null || _snapshot?.posOrderNumber != null) ...[
             _buildPosProgressCard(posOrder, _snapshot, branding, accentColor),
             const SizedBox(height: 12),
           ],
 
-          if (_snapshot == null)
+          if (_snapshot == null &&
+              (activeOrder == null || activeOrder.items.isEmpty))
             _buildBrandedIdleWaitingCard(branding, seat, accentColor)
-          else ...[
+          else if (_snapshot != null) ...[
             MirroredCircularTimerCard(
               snapshot: _snapshot!,
               timerEngine: _timerEngine,
@@ -589,6 +611,163 @@ class _LiveBrewViewerMirrorScreenState
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTableOrderItemsCard(
+    TableLiveOrderModel order,
+    Color accentColor,
+  ) {
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.borderWarm),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.restaurant_menu_rounded, color: accentColor, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Pesanan ${order.orderNumber} • ${order.customerName}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppTheme.textDark,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: AppTheme.bgCream,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppTheme.borderWarm),
+                ),
+                child: Text(
+                  '${order.items.length} item',
+                  style: TextStyle(
+                    color: accentColor,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...order.items.map((it) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: AppTheme.bgCream,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: AppTheme.borderWarm),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${it.stationKind.emoji} ${it.quantity}x ${it.itemName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppTheme.textDark,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: it.status.badgeColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(7),
+                        ),
+                        child: Text(
+                          it.status.labelId,
+                          style: TextStyle(
+                            color: it.status.badgeColor,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (it.variantNotes != null && it.variantNotes!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      it.variantNotes!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 6),
+                  ValueListenableBuilder<int>(
+                    valueListenable: _etaClockNotifier,
+                    builder: (_, nowMs, _) {
+                      final showBar = it.hasCountdown ||
+                          it.status == TableOrderItemStatus.readyToServe ||
+                          it.status == TableOrderItemStatus.served;
+                      final prog = it.cookingProgress(nowMs);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            it.etaDisplayLabel(nowMs),
+                            style: TextStyle(
+                              color: it.status == TableOrderItemStatus.readyToServe
+                                  ? const Color(0xFF16A34A)
+                                  : accentColor,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (showBar) ...[
+                            const SizedBox(height: 5),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(99),
+                              child: LinearProgressIndicator(
+                                value: prog,
+                                minHeight: 5,
+                                backgroundColor: Colors.white,
+                                color: it.status == TableOrderItemStatus.readyToServe ||
+                                        it.status == TableOrderItemStatus.served
+                                    ? const Color(0xFF16A34A)
+                                    : it.status.badgeColor,
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );

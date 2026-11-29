@@ -1,21 +1,26 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-import '../../../../core/utils/external_url_launcher.dart';
 import '../../../../theme/app_theme.dart';
 import '../../data/live_brew_v2_api_service.dart';
 import '../../domain/live_brew_mirror_models.dart';
 import '../controllers/live_brew_mirror_controller.dart';
 import '../services/cafe_seat_qr_print_service.dart';
-import '../services/live_brew_qr_card_exporter.dart';
+import 'add_table_order_item_sheet.dart';
+import 'table_qr_control_sheet.dart';
 
+/// Tab 3 (`QR Meja`): Interactive Table/Chair Directory + Compact Branding & Print Sheets.
 class BusinessSeatStudioTab extends ConsumerStatefulWidget {
   final ValueChanged<CafeSeatModel>? onStartBrewForSeat;
+  final ValueChanged<CafeSeatModel>? onManageOrderForSeat;
 
-  const BusinessSeatStudioTab({super.key, this.onStartBrewForSeat});
+  const BusinessSeatStudioTab({
+    super.key,
+    this.onStartBrewForSeat,
+    this.onManageOrderForSeat,
+  });
 
   @override
   ConsumerState<BusinessSeatStudioTab> createState() =>
@@ -36,7 +41,6 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
       TextEditingController(text: 'Slow Bar Lantai 1');
 
   CafeSeatKind _seatKind = CafeSeatKind.meja;
-  String _accentHex = '#5D3A1A';
   bool _hydrated = false;
 
   @override
@@ -62,7 +66,367 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
     _welcomeCtrl.text = b.welcomeMessage;
     _wifiSsidCtrl.text = b.wifiSsid ?? '';
     _wifiPassCtrl.text = b.wifiPassword ?? '';
-    _accentHex = b.accentColorHex;
+  }
+
+  void _openEditBrandingSheet(LiveBrewMirrorController ctrl) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.bgCream,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Consumer(
+        builder: (_, innerRef, _) {
+          final st = innerRef.watch(liveBrewMirrorProvider);
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              18,
+              14,
+              18,
+              22 + MediaQuery.of(ctx).viewInsets.bottom,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 42,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppTheme.borderWarm,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Edit Branding Kafe & Wi-Fi',
+                    style: TextStyle(
+                      color: AppTheme.textDark,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _nameCtrl,
+                    style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
+                    decoration: _input('Nama Kafe (cth. Kopi Senja Slow Bar)'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _slugCtrl,
+                    style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
+                    decoration: _input('Slug URL (cth. kopi-senja)'),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _wifiSsidCtrl,
+                          style: const TextStyle(color: AppTheme.textDark, fontSize: 12.5),
+                          decoration: _input('Nama Wi-Fi'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _wifiPassCtrl,
+                          style: const TextStyle(color: AppTheme.textDark, fontSize: 12.5),
+                          decoration: _input('Password Wi-Fi'),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _welcomeCtrl,
+                    style: const TextStyle(color: AppTheme.textDark, fontSize: 12.5),
+                    decoration: _input('Pesan Sambutan Pelanggan'),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: ElevatedButton(
+                      onPressed: st.isSavingBranding
+                          ? null
+                          : () async {
+                              final saved = await ctrl.saveCafeBranding(
+                                cafeSlug: _slugCtrl.text.trim(),
+                                cafeDisplayName: _nameCtrl.text.trim(),
+                                primaryColorHex: '#5D3A1A',
+                                accentColorHex: '#D4A373',
+                                welcomeMessage: _welcomeCtrl.text.trim().isEmpty
+                                    ? 'Selamat menikmati seduhan spesial kami!'
+                                    : _welcomeCtrl.text.trim(),
+                                wifiSsid: _wifiSsidCtrl.text.trim().isEmpty
+                                    ? null
+                                    : _wifiSsidCtrl.text.trim(),
+                                wifiPassword: _wifiPassCtrl.text.trim().isEmpty
+                                    ? null
+                                    : _wifiPassCtrl.text.trim(),
+                              );
+                              if (!ctx.mounted) return;
+                              if (saved != null) {
+                                Navigator.pop(ctx);
+                                if (!mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    behavior: SnackBarBehavior.floating,
+                                    content: Text('Branding kafe berhasil diperbarui!'),
+                                  ),
+                                );
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primaryBrown,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: st.isSavingBranding
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Simpan Branding Kafe',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _openCreateSeatSheet(LiveBrewMirrorController ctrl) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.bgCream,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (_, setModalState) => Consumer(
+          builder: (_, innerRef, _) {
+            final st = innerRef.watch(liveBrewMirrorProvider);
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                14,
+                18,
+                22 + MediaQuery.of(ctx).viewInsets.bottom,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 42,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppTheme.borderWarm,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Tambah / Generate QR Meja',
+                      style: TextStyle(
+                        color: AppTheme.textDark,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _singleSeatCtrl,
+                            style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
+                            decoration: _input('Tambah 1 Meja (cth. VIP 01)'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton(
+                          onPressed: st.isGeneratingSeats
+                              ? null
+                              : () async {
+                                  final label = _singleSeatCtrl.text.trim();
+                                  if (label.isEmpty) return;
+                                  final c = await ctrl.createSingleSeat(
+                                    seatLabel: label,
+                                    kind: _seatKind,
+                                    zoneArea: _zoneCtrl.text.trim(),
+                                  );
+                                  if (c != null && ctx.mounted) {
+                                    _singleSeatCtrl.clear();
+                                    Navigator.pop(ctx);
+                                  }
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                          ),
+                          child: const Text(
+                            'Tambah',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Divider(height: 1, color: AppTheme.borderWarm),
+                    ),
+                    const Text(
+                      'Generate Massal Sekaligus',
+                      style: TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: _prefixCtrl,
+                            style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
+                            decoration: _input('Awalan'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _startNumCtrl,
+                            keyboardType: TextInputType.number,
+                            style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
+                            decoration: _input('Dari'),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _endNumCtrl,
+                            keyboardType: TextInputType.number,
+                            style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
+                            decoration: _input('Sampai'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<CafeSeatKind>(
+                            initialValue: _seatKind,
+                            dropdownColor: Colors.white,
+                            style: const TextStyle(color: AppTheme.textDark, fontSize: 12.5),
+                            decoration: _input('Tipe'),
+                            items: CafeSeatKind.values
+                                .map(
+                                  (k) => DropdownMenuItem(
+                                    value: k,
+                                    child: Text(k.labelId),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) setModalState(() => _seatKind = v);
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _zoneCtrl,
+                            style: const TextStyle(color: AppTheme.textDark, fontSize: 12.5),
+                            decoration: _input('Zona / Area'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: ElevatedButton.icon(
+                        onPressed: st.isGeneratingSeats
+                            ? null
+                            : () async {
+                                final start = int.tryParse(_startNumCtrl.text) ?? 1;
+                                final end = int.tryParse(_endNumCtrl.text) ?? start;
+                                final list = await ctrl.generateBatchSeats(
+                                  prefix: _prefixCtrl.text.trim().isEmpty
+                                      ? 'Meja'
+                                      : _prefixCtrl.text.trim(),
+                                  startNumber: start,
+                                  endNumber: end,
+                                  kind: _seatKind,
+                                  zoneArea: _zoneCtrl.text.trim(),
+                                  capacityPersons:
+                                      _seatKind == CafeSeatKind.kursiBar ? 1 : 2,
+                                );
+                                if (list.isNotEmpty && ctx.mounted) {
+                                  Navigator.pop(ctx);
+                                }
+                              },
+                        icon: const Icon(CupertinoIcons.add_circled_solid, size: 17),
+                        label: const Text(
+                          'Buat Barcode Massal',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primaryBrown,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
   }
 
   void _openPrintDialog(
@@ -76,7 +440,7 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -91,16 +455,16 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
             Text(
-              'Studio Cetak Barcode (${targetSeats.length} Meja/Kursi)',
+              'Cetak Barcode (${targetSeats.length} Meja)',
               style: const TextStyle(
                 color: AppTheme.textDark,
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 10),
             ...SeatQrPrintLayout.values.map(
               (layout) => Container(
                 margin: const EdgeInsets.only(bottom: 6),
@@ -123,7 +487,6 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
                     ),
                   ),
                   trailing: IconButton(
-                    tooltip: 'Bagikan PDF',
                     icon: const Icon(
                       CupertinoIcons.share,
                       color: AppTheme.primaryBrown,
@@ -149,8 +512,7 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
                 ),
               ),
             ),
-            if (targetSeats.isNotEmpty) ...[
-              const SizedBox(height: 6),
+            if (targetSeats.isNotEmpty)
               Container(
                 decoration: BoxDecoration(
                   color: const Color(0xFFF0FDF4),
@@ -163,7 +525,7 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
                     color: Color(0xFF16A34A),
                   ),
                   title: const Text(
-                    'Cetak Langsung Printer Thermal Bluetooth (58mm/80mm)',
+                    'Printer Thermal Bluetooth (58mm/80mm)',
                     style: TextStyle(
                       color: AppTheme.textDark,
                       fontSize: 13,
@@ -172,14 +534,10 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
                   ),
                   onTap: () async {
                     Navigator.pop(ctx);
-                    await _openThermalBluetoothPicker(
-                      branding,
-                      targetSeats.first,
-                    );
+                    await _openThermalBluetoothPicker(branding, targetSeats.first);
                   },
                 ),
               ),
-            ],
           ],
         ),
       ),
@@ -196,9 +554,7 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text(
-            'Belum ada printer thermal Bluetooth yang ter-pair di perangkat ini.',
-          ),
+          content: Text('Belum ada printer thermal Bluetooth yang ter-pair.'),
         ),
       );
       return;
@@ -260,7 +616,7 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
                       behavior: SnackBarBehavior.floating,
                       content: Text(
                         ok
-                            ? 'QR ${seat.seatLabel} berhasil dicetak ke printer thermal!'
+                            ? 'QR ${seat.seatLabel} berhasil dicetak!'
                             : 'Gagal terhubung ke printer thermal.',
                       ),
                     ),
@@ -281,51 +637,46 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
     _hydrateFromBranding(state.branding);
 
     if (!state.isBusinessUser) {
-      return Padding(
-        padding: const EdgeInsets.all(20),
-        child: Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: AppTheme.borderWarm),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.primaryBrown.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: const Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                CupertinoIcons.building_2_fill,
-                color: AppTheme.primaryBrown,
-                size: 40,
-              ),
-              SizedBox(height: 12),
-              Text(
-                'Studio Barcode Meja & POS Sync (Akun Business)',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppTheme.textDark,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: AppTheme.borderWarm),
+            ),
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  CupertinoIcons.building_2_fill,
+                  color: AppTheme.primaryBrown,
+                  size: 40,
                 ),
-              ),
-              SizedBox(height: 8),
-              Text(
-                'Upgrade ke Coffee Labs Business untuk membuat URL kafe kustom (brewingcoffee.vercel.app/livebrew/nama-cafe/meja-01), cetak PDF Table Tent A6/A4, cetak Thermal Bluetooth, & sinkronisasi progress pesanan POS real-time.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppTheme.textMuted,
-                  fontSize: 12.5,
-                  height: 1.45,
+                SizedBox(height: 12),
+                Text(
+                  'Studio Barcode Meja & POS Sync (Akun Business)',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppTheme.textDark,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-            ],
+                SizedBox(height: 8),
+                Text(
+                  'Upgrade ke Coffee Labs Business untuk membuat QR Meja kustom, mengatur pesanan meja secara live, cetak PDF Table Tent, & Printer Thermal.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 12.5,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -339,637 +690,317 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
               _nameCtrl.text.isEmpty ? 'Coffee Labs Bar' : _nameCtrl.text,
         );
 
-    final previewSlug = _slugCtrl.text.trim().isEmpty
-        ? branding.cafeSlug
-        : _slugCtrl.text.trim().toLowerCase().replaceAll(' ', '-');
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
-        // Scoped Studio Error Banner (Friendly copy, NEVER raw DioException!)
-        if (state.studioError != null) ...[
-          Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(13),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFEF2F2),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFFECACA)),
+    return RefreshIndicator(
+      color: AppTheme.primaryBrown,
+      onRefresh: ctrl.loadBusinessStudio,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          if (state.studioError != null) ...[
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(color: const Color(0xFFFECACA)),
+              ),
+              child: Text(
+                state.studioError!,
+                style: const TextStyle(color: Color(0xFF991B1B), fontSize: 12),
+              ),
             ),
-            child: Row(
+          ],
+
+          // Compact Branding Summary Header
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppTheme.borderWarm),
+            ),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.info_outline_rounded,
-                  color: Color(0xFFDC2626),
-                  size: 18,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        state.studioError!,
-                        style: const TextStyle(
-                          color: Color(0xFF991B1B),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          height: 1.35,
-                        ),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryBrown.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      if (state.requiresAuthRelogin) ...[
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          onPressed: ctrl.loadBusinessStudio,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF991B1B),
-                            side: const BorderSide(color: Color(0xFFFCA5A5)),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
+                      child: const Icon(
+                        Icons.storefront_rounded,
+                        color: AppTheme.primaryBrown,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            branding.cafeDisplayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppTheme.textDark,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
                             ),
-                            minimumSize: Size.zero,
                           ),
-                          icon: const Icon(Icons.refresh_rounded, size: 14),
-                          label: const Text(
-                            'Muat Ulang Sesi',
-                            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-
-        // 1. Branding Kafe Card
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppTheme.borderWarm),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.primaryBrown.withValues(alpha: 0.04),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.storefront_rounded,
-                      color: AppTheme.primaryBrown, size: 19),
-                  SizedBox(width: 8),
-                  Text(
-                    'Branding Kafe & URL Kustom',
-                    style: TextStyle(
-                      color: AppTheme.textDark,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _nameCtrl,
-                style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
-                decoration: _input('Nama Kafe (contoh: Kopi Senja Slow Bar)'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _slugCtrl,
-                onChanged: (_) => setState(() {}),
-                style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
-                decoration: _input('Slug URL (contoh: kopi-senja)'),
-              ),
-              const SizedBox(height: 6),
-              Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppTheme.bgCream,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Text(
-                  'Link Live: brewingcoffee.vercel.app/livebrew/$previewSlug/meja-01',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppTheme.primaryBrown,
-                    fontSize: 10.8,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _wifiSsidCtrl,
-                      style:
-                          const TextStyle(color: AppTheme.textDark, fontSize: 12.5),
-                      decoration: _input('Nama Wi-Fi (Opsional)'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _wifiPassCtrl,
-                      style:
-                          const TextStyle(color: AppTheme.textDark, fontSize: 12.5),
-                      decoration: _input('Password Wi-Fi'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: ElevatedButton(
-                  onPressed: state.isSavingBranding
-                      ? null
-                      : () async {
-                          final ok = await ctrl.saveCafeBranding(
-                            cafeSlug: _slugCtrl.text.trim(),
-                            cafeDisplayName: _nameCtrl.text.trim(),
-                            primaryColorHex: '#5D3A1A',
-                            accentColorHex: _accentHex,
-                            welcomeMessage: _welcomeCtrl.text.trim().isEmpty
-                                ? 'Selamat menikmati seduhan spesial kami!'
-                                : _welcomeCtrl.text.trim(),
-                            wifiSsid: _wifiSsidCtrl.text.trim().isEmpty
-                                ? null
-                                : _wifiSsidCtrl.text.trim(),
-                            wifiPassword: _wifiPassCtrl.text.trim().isEmpty
-                                ? null
-                                : _wifiPassCtrl.text.trim(),
-                          );
-                          if (ok != null && context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                behavior: SnackBarBehavior.floating,
-                                content: Text(
-                                  'Branding kafe & URL kustom berhasil disimpan!',
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryBrown,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: state.isSavingBranding
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text(
-                          'Simpan Branding Kafe',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // 2. Tambah 1 Meja / Kursi Cepat + Generate Massal
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppTheme.borderWarm),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Row(
-                children: [
-                  Icon(Icons.qr_code_2_rounded,
-                      color: AppTheme.primaryBrown, size: 19),
-                  SizedBox(width: 8),
-                  Text(
-                    'Tambah & Generate QR Meja / Kursi Bar',
-                    style: TextStyle(
-                      color: AppTheme.textDark,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-
-              // Quick single seat input
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _singleSeatCtrl,
-                      style:
-                          const TextStyle(color: AppTheme.textDark, fontSize: 13),
-                      decoration: _input('Tambah 1 QR (mis. VIP 01 / Slow Bar A)'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton(
-                    onPressed: state.isGeneratingSeats
-                        ? null
-                        : () async {
-                            final label = _singleSeatCtrl.text.trim();
-                            if (label.isEmpty) return;
-                            final created = await ctrl.createSingleSeat(
-                              seatLabel: label,
-                              kind: _seatKind,
-                              zoneArea: _zoneCtrl.text.trim(),
-                            );
-                            if (created != null && context.mounted) {
-                              _singleSeatCtrl.clear();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  behavior: SnackBarBehavior.floating,
-                                  content: Text(
-                                    'QR "${created.seatLabel}" berhasil ditambahkan!',
-                                  ),
-                                ),
-                              );
-                            }
-                          },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF16A34A),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                    ),
-                    child: const Text(
-                      'Tambah',
-                      style: TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ],
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 10),
-                child: Divider(height: 1, color: AppTheme.borderWarm),
-              ),
-
-              const Text(
-                'Generate Massal Sekaligus',
-                style: TextStyle(
-                  color: AppTheme.textMuted,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: _prefixCtrl,
-                      style:
-                          const TextStyle(color: AppTheme.textDark, fontSize: 13),
-                      decoration: _input('Awalan (Meja / Kursi)'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _startNumCtrl,
-                      keyboardType: TextInputType.number,
-                      style:
-                          const TextStyle(color: AppTheme.textDark, fontSize: 13),
-                      decoration: _input('Dari'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _endNumCtrl,
-                      keyboardType: TextInputType.number,
-                      style:
-                          const TextStyle(color: AppTheme.textDark, fontSize: 13),
-                      decoration: _input('Sampai'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<CafeSeatKind>(
-                      initialValue: _seatKind,
-                      dropdownColor: Colors.white,
-                      style:
-                          const TextStyle(color: AppTheme.textDark, fontSize: 12.5),
-                      decoration: _input('Tipe'),
-                      items: CafeSeatKind.values
-                          .map(
-                            (k) => DropdownMenuItem(
-                              value: k,
-                              child: Text(k.labelId),
+                          Text(
+                            'brewingcoffee.vercel.app/livebrew/${branding.cafeSlug}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppTheme.primaryBrown,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
                             ),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setState(() => _seatKind = v);
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: _zoneCtrl,
-                      style:
-                          const TextStyle(color: AppTheme.textDark, fontSize: 12.5),
-                      decoration: _input('Zona / Area'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: state.isGeneratingSeats
-                          ? null
-                          : () async {
-                              final start = int.tryParse(_startNumCtrl.text) ?? 1;
-                              final end = int.tryParse(_endNumCtrl.text) ?? start;
-                              final created = await ctrl.generateBatchSeats(
-                                prefix: _prefixCtrl.text.trim().isEmpty
-                                    ? 'Meja'
-                                    : _prefixCtrl.text.trim(),
-                                startNumber: start,
-                                endNumber: end,
-                                kind: _seatKind,
-                                zoneArea: _zoneCtrl.text.trim(),
-                                capacityPersons:
-                                    _seatKind == CafeSeatKind.kursiBar ? 1 : 2,
-                              );
-                              if (created.isNotEmpty && context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    behavior: SnackBarBehavior.floating,
-                                    content: Text(
-                                      '${created.length} QR meja/kursi siap cetak berhasil dibuat!',
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                      icon: state.isGeneratingSeats
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(CupertinoIcons.add_circled_solid, size: 17),
-                      label: const Text(
-                        'Buat Barcode',
-                        style: TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primaryBrown,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  if (state.seats.isNotEmpty) ...[
-                    const SizedBox(width: 8),
                     OutlinedButton.icon(
-                      onPressed: () => _openPrintDialog(branding, state.seats),
-                      icon: const Icon(Icons.print_rounded, size: 16),
+                      onPressed: () => _openEditBrandingSheet(ctrl),
+                      icon: const Icon(Icons.settings_rounded, size: 15),
                       label: const Text(
-                        'Cetak Semua',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                        'Branding',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppTheme.primaryBrown,
-                        side: const BorderSide(color: AppTheme.primaryBrown),
+                        side: const BorderSide(color: AppTheme.borderWarm),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
+                          horizontal: 10,
+                          vertical: 7,
                         ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(10),
                         ),
                       ),
                     ),
                   ],
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        if (state.seats.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8, left: 2),
-            child: Text(
-              'DAFTAR BARCODE MEJA & KURSI (${state.seats.length})',
-              style: const TextStyle(
-                color: AppTheme.textMuted,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ),
-        ],
-
-        // 3. Daftar Meja & Kursi Aktif
-        ...state.seats.map((seat) {
-          final hasOrder = seat.activePosOrderNumber != null;
-          final isLive = seat.activeLiveSessionId != null;
-          final seatUrl = LiveBrewV2ApiService.normalizePublicShareUrl(seat.brandedUrl);
-          final badgeColor = isLive
-              ? const Color(0xFFDC2626)
-              : (hasOrder ? const Color(0xFFD97706) : const Color(0xFF16A34A));
-          final statusText = isLive
-              ? 'Live Brewing'
-              : (hasOrder ? 'POS ${seat.activePosOrderNumber}' : 'Siap Pakai');
-
-          return Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.borderWarm),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppTheme.borderWarm),
-                  ),
-                  child: QrImageView(data: seatUrl, size: 58),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              seat.seatLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppTheme.textDark,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13.5,
-                              ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: () => _openCreateSeatSheet(ctrl),
+                        icon: const Icon(CupertinoIcons.add_circled_solid, size: 16),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'Tambah / Generate Meja',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
                             ),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: badgeColor.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              statusText,
-                              style: TextStyle(
-                                color: badgeColor,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primaryBrown,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
                           ),
-                          const SizedBox(width: 4),
-                          InkWell(
-                            onTap: () => ctrl.deleteSeat(seat.id),
-                            borderRadius: BorderRadius.circular(6),
-                            child: const Padding(
-                              padding: EdgeInsets.all(3),
-                              child: Icon(
-                                Icons.delete_outline_rounded,
-                                size: 17,
-                                color: AppTheme.textMuted,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        seatUrl.replaceFirst('https://', ''),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppTheme.primaryBrown,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _SeatActionChip(
-                            icon: Icons.copy_rounded,
-                            label: 'Salin',
-                            onTap: () {
-                              Clipboard.setData(ClipboardData(text: seatUrl));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  behavior: SnackBarBehavior.floating,
-                                  content: Text('Link ${seat.seatLabel} disalin!'),
-                                ),
-                              );
-                            },
+                    ),
+                    if (state.seats.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: () => _openPrintDialog(branding, state.seats),
+                        icon: const Icon(Icons.print_rounded, size: 16),
+                        label: const Text(
+                          'Cetak',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
                           ),
-                          _SeatActionChip(
-                            icon: Icons.open_in_browser_rounded,
-                            label: 'Buka',
-                            onTap: () => launchExternalUri(Uri.parse(seatUrl)),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.primaryBrown,
+                          side: const BorderSide(color: AppTheme.primaryBrown),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
                           ),
-                          _SeatActionChip(
-                            icon: Icons.qr_code_2_rounded,
-                            label: 'Kirim QR',
-                            onTap: () => LiveBrewQrCardExporter.shareQrCardWithCaption(
-                              liveUrl: seatUrl,
-                              title: branding.cafeDisplayName,
-                              subtitle: seat.zoneArea,
-                              seatLabel: seat.seatLabel,
-                            ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
                           ),
-                          _SeatActionChip(
-                            icon: Icons.print_rounded,
-                            label: 'Cetak',
-                            onTap: () => _openPrintDialog(branding, [seat]),
-                          ),
-                          if (widget.onStartBrewForSeat != null)
-                            _SeatActionChip(
-                              icon: Icons.sensors_rounded,
-                              label: 'Mulai Seduh',
-                              highlighted: true,
-                              onTap: () => widget.onStartBrewForSeat!(seat),
-                            ),
-                        ],
+                        ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
               ],
             ),
-          );
-        }),
-      ],
+          ),
+          const SizedBox(height: 14),
+
+          Text(
+            'DAFTAR MEJA & KURSI (${state.seats.length}) — KETUK UNTUK ATUR',
+            style: const TextStyle(
+              color: AppTheme.textMuted,
+              fontSize: 10.8,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.4,
+            ),
+          ),
+          const SizedBox(height: 8),
+
+          if (state.seats.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppTheme.borderWarm),
+              ),
+              child: const Text(
+                'Belum ada QR Meja. Ketuk "Tambah / Generate Meja" untuk membuat barcode meja & kursi bar Anda.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
+              ),
+            )
+          else
+            ...state.seats.map((seat) {
+              final seatUrl = LiveBrewV2ApiService.normalizePublicShareUrl(
+                seat.brandedUrl,
+              );
+              final isLive = seat.activeLiveSessionId != null;
+              final hasItems = seat.activeItemsCount > 0;
+              final badgeColor = isLive
+                  ? const Color(0xFFDC2626)
+                  : (hasItems
+                      ? const Color(0xFFEA580C)
+                      : const Color(0xFF16A34A));
+              final badgeLabel = isLive
+                  ? '🔴 Live Brewing'
+                  : (hasItems
+                      ? '🍽️ ${seat.activeItemsCount} Item'
+                      : '🟢 Kosong');
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => TableQrControlSheet.show(
+                    context,
+                    branding: branding,
+                    seat: seat,
+                    onAddOrManageOrder: () async {
+                      if (widget.onManageOrderForSeat != null &&
+                          seat.activeItemsCount > 0) {
+                        widget.onManageOrderForSeat!(seat);
+                        return;
+                      }
+                      await AddTableOrderItemSheet.show(
+                        context,
+                        initialSeatId: seat.id,
+                        lockSeat: true,
+                      );
+                    },
+                    onStartLiveBrew: () => widget.onStartBrewForSeat?.call(seat),
+                    onPrintQr: () => _openPrintDialog(branding, [seat]),
+                    onClearTable: () => ctrl.clearSeatWorkspace(seat.id),
+                    onDeleteTable: () => ctrl.deleteSeat(seat.id),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.borderWarm),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: AppTheme.borderWarm),
+                          ),
+                          child: QrImageView(data: seatUrl, size: 54),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      seat.seatLabel,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: AppTheme.textDark,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: badgeColor.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(7),
+                                    ),
+                                    child: Text(
+                                      badgeLabel,
+                                      style: TextStyle(
+                                        color: badgeColor,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${seat.zoneArea} · Ketuk untuk set pesanan & aksi',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppTheme.textMuted,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: AppTheme.textMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
     );
   }
 
@@ -978,13 +1009,9 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
       labelText: label,
       labelStyle: const TextStyle(color: AppTheme.textMuted, fontSize: 11.5),
       filled: true,
-      fillColor: AppTheme.bgCream,
+      fillColor: Colors.white,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(11),
-        borderSide: const BorderSide(color: AppTheme.borderWarm),
-      ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(11),
         borderSide: const BorderSide(color: AppTheme.borderWarm),
@@ -992,57 +1019,6 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(11),
         borderSide: const BorderSide(color: AppTheme.primaryBrown, width: 1.4),
-      ),
-    );
-  }
-}
-
-class _SeatActionChip extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool highlighted;
-
-  const _SeatActionChip({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.highlighted = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-        decoration: BoxDecoration(
-          color: highlighted ? AppTheme.primaryBrown : AppTheme.bgCream,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: highlighted ? AppTheme.primaryBrown : AppTheme.borderWarm,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 12,
-              color: highlighted ? Colors.white : AppTheme.primaryBrown,
-            ),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                color: highlighted ? Colors.white : AppTheme.textDark,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

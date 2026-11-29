@@ -19,7 +19,14 @@ import '../models/resolved_coffee_bean.dart';
 import 'scanned_bag_bounding_box_overlay.dart';
 
 class SmartBeanCameraPopupModal extends ConsumerStatefulWidget {
-  const SmartBeanCameraPopupModal({super.key});
+  final ValueChanged<ResolvedCoffeeBean>? onBeanSelected;
+  final String? selectButtonLabel;
+
+  const SmartBeanCameraPopupModal({
+    super.key,
+    this.onBeanSelected,
+    this.selectButtonLabel,
+  });
 
   static void show(BuildContext context) {
     showModalBottomSheet(
@@ -28,6 +35,23 @@ class SmartBeanCameraPopupModal extends ConsumerStatefulWidget {
       backgroundColor: Colors.transparent,
       enableDrag: false,
       builder: (ctx) => const SmartBeanCameraPopupModal(),
+    );
+  }
+
+  /// Opens the smart OCR bag scanner in picker mode and resolves with the detected bean.
+  static Future<ResolvedCoffeeBean?> scanForBean(
+    BuildContext context, {
+    String selectButtonLabel = 'Gunakan Biji Ini untuk Live Brew',
+  }) {
+    return showModalBottomSheet<ResolvedCoffeeBean>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      enableDrag: false,
+      builder: (ctx) => SmartBeanCameraPopupModal(
+        selectButtonLabel: selectButtonLabel,
+        onBeanSelected: (bean) => Navigator.of(ctx).pop(bean),
+      ),
     );
   }
 
@@ -44,6 +68,13 @@ class _SmartBeanCameraPopupModalState extends ConsumerState<SmartBeanCameraPopup
   @override
   void initState() {
     super.initState();
+    if (widget.onBeanSelected != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(beanScannerControllerProvider.notifier).reset();
+        }
+      });
+    }
     _initCamera();
   }
 
@@ -733,7 +764,14 @@ class _SmartBeanCameraPopupModalState extends ConsumerState<SmartBeanCameraPopup
                   borderRadius: BorderRadius.circular(14),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () => _launchBrewTimerWithRecipe(bean, rec),
+                    onTap: () {
+                      if (widget.onBeanSelected != null) {
+                        ref.read(selectedBrewBeanProvider.notifier).setBean(bean);
+                        widget.onBeanSelected!(bean);
+                        return;
+                      }
+                      _launchBrewTimerWithRecipe(bean, rec);
+                    },
                     child: Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
@@ -884,6 +922,11 @@ class _SmartBeanCameraPopupModalState extends ConsumerState<SmartBeanCameraPopup
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: () {
+                    if (widget.onBeanSelected != null) {
+                      ref.read(selectedBrewBeanProvider.notifier).setBean(bean);
+                      widget.onBeanSelected!(bean);
+                      return;
+                    }
                     if (bean.recommendedRecipes.isNotEmpty) {
                       _launchBrewTimerWithRecipe(bean, bean.recommendedRecipes.first);
                     } else {
@@ -898,29 +941,39 @@ class _SmartBeanCameraPopupModalState extends ConsumerState<SmartBeanCameraPopup
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  icon: const Icon(CupertinoIcons.play_fill, size: 16),
+                  icon: Icon(
+                    widget.onBeanSelected != null
+                        ? Icons.check_circle_rounded
+                        : CupertinoIcons.play_fill,
+                    size: 16,
+                  ),
                   label: Text(
-                    bean.recommendedRecipes.isNotEmpty ? 'Mulai Seduh' : 'Next →',
+                    widget.onBeanSelected != null
+                        ? (widget.selectButtonLabel ?? 'Gunakan Biji Ini')
+                        : (bean.recommendedRecipes.isNotEmpty ? 'Mulai Seduh' : 'Next →'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                   ),
                 ),
               ),
             ],
           ),
-          Center(
-            child: TextButton.icon(
-              onPressed: () {
-                ref.read(selectedBrewBeanProvider.notifier).setBean(bean);
-                Navigator.pop(context);
-                context.push('${AppRoutes.recipes}?autoRecommend=true');
-              },
-              icon: const Icon(Icons.menu_book_rounded, size: 14, color: Colors.white54),
-              label: const Text(
-                'Atau jelajahi semua resep di World Recipes',
-                style: TextStyle(color: Colors.white54, fontSize: 11.5),
+          if (widget.onBeanSelected == null)
+            Center(
+              child: TextButton.icon(
+                onPressed: () {
+                  ref.read(selectedBrewBeanProvider.notifier).setBean(bean);
+                  Navigator.pop(context);
+                  context.push('${AppRoutes.recipes}?autoRecommend=true');
+                },
+                icon: const Icon(Icons.menu_book_rounded, size: 14, color: Colors.white54),
+                label: const Text(
+                  'Atau jelajahi semua resep di World Recipes',
+                  style: TextStyle(color: Colors.white54, fontSize: 11.5),
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

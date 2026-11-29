@@ -246,7 +246,7 @@ void main() {
   });
 
   group('Live Brewing 2.0 — UI Contrast, Zero Simulation & 360px No-Overflow Gate', () {
-    testWidgets('LiveBrewHubScreen renders high-contrast dark header, 3 tabs, ZERO simulation at 360x780', (tester) async {
+    testWidgets('LiveBrewWorkspaceShellScreen renders bright AppBar, 4-tab bottom navbar, ZERO 2.0/NTP+/simulation at 360x780', (tester) async {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -263,28 +263,32 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 120));
 
-      // Verify Bright Coffee Labs AppBar (AppTheme.bgCream with AppTheme.textDark foreground)
+      // Verify Bright Coffee Labs AppBar
       final appBar = tester.widget<AppBar>(find.byType(AppBar));
       expect(appBar.backgroundColor, AppTheme.bgCream);
       expect(appBar.foregroundColor, AppTheme.textDark);
 
-      // Verify ZERO simulation UI anywhere
+      // Verify ZERO simulation UI and ZERO debug/version strings
       expect(find.textContaining('Jalankan Simulasi'), findsNothing);
       expect(find.textContaining('Demo Seduh'), findsNothing);
+      expect(find.textContaining('Live Brewing 2.0'), findsNothing);
+      expect(find.textContaining('NTP +'), findsNothing);
 
-      // Verify all 3 tabs present
-      expect(find.text('Siarkan'), findsOneWidget);
-      expect(find.text('Pindai / Lacak'), findsOneWidget);
-      expect(find.text('Studio Meja'), findsOneWidget);
+      // Verify all 4 bottom navigation tabs are visible without clipping
+      expect(find.text('Live Brew'), findsWidgets);
+      expect(find.text('Meja & Pesanan'), findsOneWidget);
+      expect(find.text('QR Meja'), findsOneWidget);
+      expect(find.text('Pindai'), findsOneWidget);
 
-      // Switch across all 3 tabs and assert zero overflow / exception
-      await tester.tap(find.text('Pindai / Lacak'));
+      // Switch across tabs and assert zero overflow / exception
+      await tester.tap(find.text('Meja & Pesanan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('QR Meja'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Pindai'));
       await tester.pumpAndSettle();
       expect(find.text('Pindai QR dengan Kamera'), findsOneWidget);
       expect(find.textContaining('Jalankan Simulasi'), findsNothing);
-
-      await tester.tap(find.text('Studio Meja'));
-      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
 

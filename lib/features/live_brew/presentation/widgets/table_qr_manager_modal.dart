@@ -11,7 +11,7 @@ import '../controllers/live_brew_mirror_controller.dart';
 import '../screens/customer_live_brew_tracker_screen.dart';
 import '../services/live_brew_qr_card_exporter.dart';
 
-/// Bright Coffee Labs Live Brew 2.0 Quick Broadcast & QR Modal launched
+/// Bright Coffee Labs Live Brew Quick Broadcast & QR Modal launched
 /// directly from `BrewTimerScreen` (Menu ☰ -> Live Brew).
 ///
 /// Unified 100% with `liveBrewMirrorProvider` (/api/v1/livebrew/v2/sessions)
@@ -638,7 +638,7 @@ class _TableQrManagerModalState extends ConsumerState<TableQrManagerModal> {
                 },
                 icon: const Icon(Icons.dashboard_customize_rounded, size: 17),
                 label: const Text(
-                  'Buka Live Brewing 2.0 Hub & Studio Meja',
+                  'Buka Live Brew & Studio Meja',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
                 ),
               ),

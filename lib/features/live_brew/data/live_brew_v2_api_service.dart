@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/dio_client.dart';
 import '../domain/live_brew_mirror_models.dart';
+import '../domain/table_order_models.dart';
 
 final liveBrewV2ApiProvider = Provider<LiveBrewV2ApiService>((ref) {
   return LiveBrewV2ApiService(ref.watch(dioClientProvider));
@@ -360,6 +361,119 @@ class LiveBrewV2ApiService {
       },
     );
     final data = (res.data?['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return BrandedSeatResolution.fromJson(data);
+  }
+
+  Future<BusinessWorkspaceModel> getBusinessWorkspace() async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/api/v1/livebrew/business/workspace',
+    );
+    final data = (res.data?['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final brandingRaw = (data['branding'] as Map?)?.cast<String, dynamic>() ?? const {};
+    final rawSeats = data['seats'] as List? ?? const [];
+    final rawOrders = data['active_orders'] as List? ?? const [];
+    return BusinessWorkspaceModel(
+      branding: BusinessBrandingModel.fromJson(brandingRaw),
+      seats: rawSeats
+          .whereType<Map>()
+          .map((e) => CafeSeatModel.fromJson(_normalizeSeatJson(e.cast<String, dynamic>())))
+          .toList(),
+      activeOrders: rawOrders
+          .whereType<Map>()
+          .map((e) => TableLiveOrderModel.fromJson(e.cast<String, dynamic>()))
+          .toList(),
+      serverEpochMs: ((data['server_epoch_ms'] as num?) ??
+              DateTime.now().millisecondsSinceEpoch)
+          .toInt(),
+    );
+  }
+
+  Future<List<TableLiveOrderModel>> listTableOrders() async {
+    final res = await _dio.get<Map<String, dynamic>>(
+      '/api/v1/livebrew/business/table-orders',
+    );
+    final list = res.data?['data'] as List? ?? const [];
+    return list
+        .whereType<Map>()
+        .map((e) => TableLiveOrderModel.fromJson(e.cast<String, dynamic>()))
+        .toList();
+  }
+
+  Future<TableLiveOrderModel> addSeatOrderItems({
+    required String seatId,
+    String? customerName,
+    String? customerNotes,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/livebrew/business/seats/$seatId/orders',
+      data: {
+        'customer_name': ?customerName,
+        'customer_notes': ?customerNotes,
+        'items': items,
+      },
+    );
+    final data = (res.data?['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return TableLiveOrderModel.fromJson(data);
+  }
+
+  Future<TableOrderItemModel> updateOrderItem({
+    required String itemId,
+    TableOrderItemStatus? status,
+    int? estimatedMinutes,
+    int? deltaMinutes,
+  }) async {
+    final res = await _dio.patch<Map<String, dynamic>>(
+      '/api/v1/livebrew/business/order-items/$itemId',
+      data: {
+        if (status != null) 'status': status.apiValue,
+        'estimated_minutes': ?estimatedMinutes,
+        'delta_minutes': ?deltaMinutes,
+      },
+    );
+    final data = (res.data?['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return TableOrderItemModel.fromJson(data);
+  }
+
+  Future<bool> cancelOrderItem(String itemId) async {
+    await _dio.delete<Map<String, dynamic>>(
+      '/api/v1/livebrew/business/order-items/$itemId',
+    );
+    return true;
+  }
+
+  Future<LiveSessionMirrorSnapshot> startLiveBrewForOrderItem({
+    required String itemId,
+    String? methodId,
+    String? methodName,
+    String? recipeTitle,
+    Map<String, dynamic>? recipeSnapshot,
+    Map<String, dynamic>? beanSnapshot,
+  }) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/livebrew/business/order-items/$itemId/start-live-brew',
+      data: {
+        'method_id': ?methodId,
+        'method_name': ?methodName,
+        'recipe_title': ?recipeTitle,
+        'recipe_snapshot_json': ?recipeSnapshot,
+        'bean_snapshot_json': ?beanSnapshot,
+      },
+    );
+    final data = (res.data?['data'] as Map?)?.cast<String, dynamic>() ?? const {};
+    return LiveSessionMirrorSnapshot.fromJson(_normalizeSnapshotJson(data));
+  }
+
+  Future<BrandedSeatResolution> clearSeat(String seatId) async {
+    final res = await _dio.post<Map<String, dynamic>>(
+      '/api/v1/livebrew/business/seats/$seatId/clear',
+    );
+    final data = Map<String, dynamic>.from(
+      (res.data?['data'] as Map?)?.cast<String, dynamic>() ?? const {},
+    );
+    if (data['seat'] is Map) {
+      data['seat'] = _normalizeSeatJson((data['seat'] as Map).cast<String, dynamic>());
+    }
     return BrandedSeatResolution.fromJson(data);
   }
 }

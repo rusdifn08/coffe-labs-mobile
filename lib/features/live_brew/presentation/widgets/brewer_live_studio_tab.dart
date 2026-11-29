@@ -8,37 +8,316 @@ import '../../../../core/utils/external_url_launcher.dart';
 import '../../../../data/roastery_catalog.dart';
 import '../../../../services/seed_data.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../bean_scanner/widgets/smart_bean_camera_popup_modal.dart';
 import '../../data/live_brew_v2_api_service.dart';
 import '../../domain/live_brew_mirror_models.dart';
 import '../controllers/live_brew_mirror_controller.dart';
+import '../screens/live_brew_active_timer_screen.dart';
 import '../services/live_brew_qr_card_exporter.dart';
 import 'live_brew_reaction_overlay.dart';
-import 'mirrored_circular_timer_card.dart';
+import 'smart_bean_quick_selector_sheet.dart';
+import 'world_recipe_live_picker_sheet.dart';
 
+/// Tab 1 (`Live Brew`): Ergonomic Setup -> Full-Screen Live Brewing Timer.
+/// Eliminates horizontal swipe fatigue using World-Recipe Search Picker + 1-Tap OCR Bean Scanner.
 class BrewerLiveStudioTab extends ConsumerStatefulWidget {
   const BrewerLiveStudioTab({super.key});
 
   @override
-  ConsumerState<BrewerLiveStudioTab> createState() => _BrewerLiveStudioTabState();
+  ConsumerState<BrewerLiveStudioTab> createState() =>
+      _BrewerLiveStudioTabState();
 }
 
 class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
-  final TextEditingController _customerCtrl =
-      TextEditingController(text: 'Tamu Slow Bar');
-  final TextEditingController _posOrderCtrl = TextEditingController();
-  late final List<Map<String, dynamic>> _sampleRecipes;
+  late final Map<String, dynamic> _defaultRecipe;
+  late final Map<String, dynamic> _defaultBean;
 
   @override
   void initState() {
     super.initState();
-    _sampleRecipes = SeedData.getDefaultRecipes().take(12).toList();
+    final recipes = SeedData.getDefaultRecipes();
+    _defaultRecipe = recipes.isNotEmpty
+        ? Map<String, dynamic>.from(recipes.first)
+        : <String, dynamic>{
+            'title': 'V60 Clarity Pour Over',
+            'method': 'Hario V60',
+            'coffeeWeightGrams': 15,
+            'totalWaterWeightGrams': 225,
+            'waterTempCelsius': 92,
+            'totalTimeSeconds': 180,
+            'steps': const [
+              {'title': 'Blooming 45ml', 'durationSeconds': 45, 'waterAddedGrams': 45},
+              {'title': 'Tuangan Kedua 90ml', 'durationSeconds': 45, 'waterAddedGrams': 90},
+              {'title': 'Ekstraksi Akhir 90ml', 'durationSeconds': 90, 'waterAddedGrams': 90},
+            ],
+          };
+
+    final roasteries = RoasteryCatalog.list;
+    if (roasteries.isNotEmpty) {
+      final r = roasteries.first;
+      final item = r.lineups.isNotEmpty ? r.lineups.first : null;
+      _defaultBean = {
+        'name': item?.name ?? r.specialties,
+        'roastery': r.name,
+        'origin': item?.origin ?? r.location,
+        'process': item?.process ?? 'Washed',
+        'roast_level': item?.roastProfile ?? 'Light-Medium',
+        'tasting_notes': (item?.tastingNotes ?? 'Floral, Sweet Citrus, Cocoa')
+            .split(',')
+            .map((e) => e.trim())
+            .where((e) => e.isNotEmpty)
+            .toList(),
+      };
+    } else {
+      _defaultBean = {
+        'name': 'Specialty Arabika House Reserve',
+        'roastery': 'Coffee Labs Slow Bar',
+        'origin': 'Jawa Barat',
+        'process': 'Washed',
+        'tasting_notes': const ['Floral', 'Caramel', 'Citrus'],
+      };
+    }
   }
 
-  @override
-  void dispose() {
-    _customerCtrl.dispose();
-    _posOrderCtrl.dispose();
-    super.dispose();
+  Map<String, dynamic> _effectiveBean(LiveBrewMirrorState state) =>
+      state.draftBean ?? _defaultBean;
+
+  Map<String, dynamic> _effectiveRecipe(LiveBrewMirrorState state) =>
+      state.draftRecipe ?? _defaultRecipe;
+
+  String _formatBeanSubtitle(Map<String, dynamic> bean) {
+    final origin = (bean['origin'] ?? '').toString().trim();
+    final process = (bean['process'] ?? '').toString().trim();
+    final rawNotes = bean['tasting_notes'];
+    final notesStr = rawNotes is List
+        ? rawNotes.take(3).join(', ')
+        : (rawNotes ?? '').toString();
+    return [origin, process, notesStr]
+        .where((s) => s.trim().isNotEmpty)
+        .join(' · ');
+  }
+
+  String _formatRecipeSubtitle(Map<String, dynamic> rec) {
+    final method = (rec['method'] ?? rec['category'] ?? 'Manual Brew').toString();
+    final dose = ((rec['coffeeWeightGrams'] as num?) ?? 15).toInt();
+    final water = ((rec['totalWaterWeightGrams'] as num?) ?? 225).toInt();
+    final temp = ((rec['waterTempCelsius'] as num?) ?? 92).toInt();
+    final stepsCount = (rec['steps'] as List?)?.length ?? 3;
+    var dur = (rec['totalTimeSeconds'] as num?)?.toInt() ?? 0;
+    if (dur <= 0 && rec['steps'] is List) {
+      for (final s in (rec['steps'] as List)) {
+        if (s is Map) {
+          dur += ((s['durationSeconds'] ?? s['timeSeconds'] ?? 30) as num).toInt();
+        }
+      }
+    }
+    if (dur <= 0) dur = 180;
+    final mm = (dur ~/ 60).toString().padLeft(2, '0');
+    final ss = (dur % 60).toString().padLeft(2, '0');
+    return '$method · ${dose}g : ${water}ml · $temp°C · $stepsCount tahap · $mm:$ss';
+  }
+
+  Future<void> _openTargetSeatPicker(LiveBrewMirrorState state) async {
+    final ctrl = ref.read(liveBrewMirrorProvider.notifier);
+    final guestCtrl = TextEditingController(text: state.draftCustomerName);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.bgCream,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          18,
+          14,
+          18,
+          20 + MediaQuery.of(ctx).viewInsets.bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppTheme.borderWarm,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Pilih Target Siaran & Nama Tamu',
+              style: TextStyle(
+                color: AppTheme.textDark,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: guestCtrl,
+              onChanged: ctrl.setDraftCustomerName,
+              style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
+              decoration: InputDecoration(
+                labelText: 'Nama Pelanggan / Penonton',
+                filled: true,
+                fillColor: Colors.white,
+                isDense: true,
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppTheme.borderWarm),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: AppTheme.primaryBrown),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: state.selectedSeatId == null
+                      ? AppTheme.primaryBrown
+                      : AppTheme.borderWarm,
+                ),
+              ),
+              tileColor: Colors.white,
+              leading: const Icon(Icons.person_rounded, color: AppTheme.primaryBrown),
+              title: const Text(
+                'Siaran Personal / Link Kode 13-Digit',
+                style: TextStyle(
+                  color: AppTheme.textDark,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              onTap: () {
+                ctrl.selectSeatAndOrderItem(
+                  seatId: null,
+                  customerName: guestCtrl.text.trim(),
+                );
+                Navigator.pop(ctx);
+              },
+            ),
+            if (state.seats.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              const Text(
+                'Atau Ikat ke Meja / Kursi Kafe',
+                style: TextStyle(
+                  color: AppTheme.textMuted,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 220),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: state.seats.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 6),
+                  itemBuilder: (_, idx) {
+                    final s = state.seats[idx];
+                    final sel = state.selectedSeatId == s.id;
+                    return ListTile(
+                      dense: true,
+                      tileColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        side: BorderSide(
+                          color: sel ? AppTheme.primaryBrown : AppTheme.borderWarm,
+                        ),
+                      ),
+                      leading: const Icon(
+                        Icons.table_restaurant_rounded,
+                        color: AppTheme.primaryBrown,
+                        size: 18,
+                      ),
+                      title: Text(
+                        '${s.seatLabel} (${s.zoneArea})',
+                        style: const TextStyle(
+                          color: AppTheme.textDark,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      trailing: sel
+                          ? const Icon(
+                              Icons.check_circle_rounded,
+                              color: AppTheme.primaryBrown,
+                              size: 18,
+                            )
+                          : null,
+                      onTap: () {
+                        ctrl.selectSeatAndOrderItem(
+                          seatId: s.id,
+                          customerName: guestCtrl.text.trim(),
+                        );
+                        Navigator.pop(ctx);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _scanBeanViaOcrCamera() async {
+    final ctrl = ref.read(liveBrewMirrorProvider.notifier);
+    final resolved = await SmartBeanCameraPopupModal.scanForBean(context);
+    if (!mounted || resolved == null) return;
+    await ctrl.setDraftBean(SmartBeanQuickSelectorSheet.resolvedBeanToMap(resolved));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text('OCR Biji "${resolved.beanName}" berhasil diterapkan!'),
+      ),
+    );
+  }
+
+  Future<void> _openBeanSelectorSheet(Map<String, dynamic> currentBean) async {
+    final ctrl = ref.read(liveBrewMirrorProvider.notifier);
+    final picked = await SmartBeanQuickSelectorSheet.show(
+      context,
+      initialBean: currentBean,
+    );
+    if (!mounted || picked == null) return;
+    await ctrl.setDraftBean(picked);
+  }
+
+  Future<void> _openRecipePickerSheet(Map<String, dynamic> currentRecipe) async {
+    final ctrl = ref.read(liveBrewMirrorProvider.notifier);
+    final picked = await WorldRecipeLivePickerSheet.show(
+      context,
+      selectedTitle: currentRecipe['title']?.toString(),
+    );
+    if (!mounted || picked == null) return;
+    await ctrl.setDraftRecipe(picked);
+  }
+
+  Future<void> _startAndOpenFullscreenTimer() async {
+    final ctrl = ref.read(liveBrewMirrorProvider.notifier);
+    final snap = await ctrl.startDraftLiveBrewSession(
+      fallbackRecipe: _defaultRecipe,
+      fallbackBean: _defaultBean,
+    );
+    if (!mounted || snap == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const LiveBrewActiveTimerScreen(),
+      ),
+    );
   }
 
   @override
@@ -46,652 +325,532 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
     final state = ref.watch(liveBrewMirrorProvider);
     final ctrl = ref.read(liveBrewMirrorProvider.notifier);
     final session = state.activeSession;
-
-    if (session == null) {
-      return _buildStartStudioView(state, ctrl);
-    }
+    final bean = _effectiveBean(state);
+    final recipe = _effectiveRecipe(state);
+    final seatMatches =
+        state.seats.where((s) => s.id == state.selectedSeatId).toList();
+    final selectedSeat = seatMatches.isNotEmpty ? seatMatches.first : null;
 
     return Stack(
       children: [
-        _buildActiveBroadcastView(state, ctrl, session),
-        const Positioned.fill(child: LiveBrewReactionOverlay()),
-      ],
-    );
-  }
-
-  Widget _buildStartStudioView(
-    LiveBrewMirrorState state,
-    LiveBrewMirrorController ctrl,
-  ) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: AppTheme.borderWarm),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.primaryBrown.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
+        ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          children: [
+            // Active Broadcast Quick-Resume Card (if session already active)
+            if (session != null) ...[
+              _ActiveBroadcastBannerCard(
+                session: session,
+                onOpenTimer: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => const LiveBrewActiveTimerScreen(),
+                  ),
+                ),
+                onStop: ctrl.stopBroadcast,
               ),
+              const SizedBox(height: 12),
             ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryBrown.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(
-                      CupertinoIcons.dot_radiowaves_left_right,
+
+            // Target Seat & Customer Pill
+            InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => _openTargetSeatPicker(state),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.borderWarm),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      selectedSeat != null
+                          ? Icons.table_restaurant_rounded
+                          : Icons.sensors_rounded,
                       color: AppTheme.primaryBrown,
-                      size: 22,
+                      size: 18,
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Siaran Live Brew 1:1 Real-Time',
-                          style: TextStyle(
-                            color: AppTheme.textDark,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            selectedSeat != null
+                                ? 'Target Siaran: ${selectedSeat.seatLabel} (${selectedSeat.zoneArea})'
+                                : 'Target Siaran: Siaran Personal (Kode 13-Digit)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppTheme.textDark,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                        ),
-                        SizedBox(height: 2),
-                        Text(
-                          'Penonton menyaksikan pemilihan resep, biji kopi, & timer NTP sinkron (< 25ms) langsung di browser.',
-                          style: TextStyle(
-                            color: AppTheme.textMuted,
-                            fontSize: 11.5,
-                            height: 1.35,
+                          Text(
+                            'Tamu: ${state.draftCustomerName}${state.selectedOrderItemId != null ? ' · Terhubung ke Pesanan Meja' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppTheme.textMuted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.bgCream,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: AppTheme.borderWarm),
+                      ),
+                      child: const Text(
+                        'Ganti',
+                        style: TextStyle(
+                          color: AppTheme.primaryBrown,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
                         ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _customerCtrl,
-                style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
-                decoration: _brightInputDecoration('Nama Pelanggan / Penonton'),
-              ),
-              if (state.isBusinessUser && state.seats.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String?>(
-                  initialValue: state.selectedSeatId,
-                  dropdownColor: Colors.white,
-                  style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
-                  decoration: _brightInputDecoration('Ikat ke Meja / Kursi Kafe (Opsional)'),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Sesi Personal / Takeaway'),
-                    ),
-                    ...state.seats.map(
-                      (s) => DropdownMenuItem<String?>(
-                        value: s.id,
-                        child: Text('${s.seatLabel} (${s.zoneArea})'),
                       ),
                     ),
                   ],
-                  onChanged: ctrl.selectSeatForBroadcast,
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _posOrderCtrl,
-                  style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
-                  decoration:
-                      _brightInputDecoration('Nomor Pesanan POS (contoh: ORD-042)'),
-                ),
-              ],
-              if (state.broadcastError != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEF2F2),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFFECACA)),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(
-                        Icons.error_outline_rounded,
-                        size: 17,
-                        color: Color(0xFFDC2626),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          state.broadcastError!,
-                          style: const TextStyle(
-                            color: Color(0xFF991B1B),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            height: 1.35,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton.icon(
-                  onPressed: state.isStartingSession
-                      ? null
-                      : () {
-                          ctrl.startRealSession(
-                            customerName: _customerCtrl.text.trim().isEmpty
-                                ? 'Tamu Coffee Labs'
-                                : _customerCtrl.text.trim(),
-                            posOrderNumber: _posOrderCtrl.text.trim().isEmpty
-                                ? null
-                                : _posOrderCtrl.text.trim(),
-                          );
-                        },
-                  icon: state.isStartingSession
-                      ? const SizedBox(
-                          width: 17,
-                          height: 17,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(CupertinoIcons.play_circle_fill, size: 19),
-                  label: const Text(
-                    'Mulai Siarkan Live Brew Real-Time',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primaryBrown,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
                 ),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppTheme.borderWarm),
-          ),
-          child: const Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.tips_and_updates_rounded,
-                  color: AppTheme.accentAmber, size: 18),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Tip: Anda juga bisa langsung mengaktifkan Live Brew & membagikan QR saat sedang menyeduh lewat tombol garis tiga (☰) di layar Brew Timer.',
-                  style: TextStyle(
-                    color: AppTheme.textMuted,
-                    fontSize: 11.5,
-                    height: 1.45,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActiveBroadcastView(
-    LiveBrewMirrorState state,
-    LiveBrewMirrorController ctrl,
-    LiveSessionMirrorSnapshot session,
-  ) {
-    final beansList = RoasteryCatalog.list.take(10).toList();
-    final isRunning = session.timerStatus == LiveTimerStatus.running;
-    final liveUrl = LiveBrewV2ApiService.normalizePublicShareUrl(session.shareUrl);
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-      children: [
-        // Floating Share QR & Live Viewers Card
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: const Color(0xFF16A34A).withValues(alpha: 0.45),
-              width: 1.3,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF16A34A).withValues(alpha: 0.08),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
+            const SizedBox(height: 14),
+
+            // 1. BIJI KOPI YANG DIGUNAKAN (with 1-Tap OCR Camera Icon!)
+            const _SetupSectionLabel(
+              text: '1. BIJI KOPI YANG DIGUNAKAN (TAMPIL DI HP PELANGGAN)',
+            ),
+            const SizedBox(height: 7),
+            InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => _openBeanSelectorSheet(bean),
+              child: Container(
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: AppTheme.borderWarm),
                 ),
-                child: QrImageView(
-                  data: liveUrl,
-                  size: 70,
-                  backgroundColor: Colors.white,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                    Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
+                          padding: const EdgeInsets.all(9),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFDC2626),
-                            borderRadius: BorderRadius.circular(6),
+                            color: AppTheme.primaryBrown.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Text(
-                            'LIVE 1:1',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w900,
-                            ),
+                          child: const Icon(
+                            Icons.coffee_rounded,
+                            color: AppTheme.primaryBrown,
+                            size: 20,
                           ),
                         ),
-                        Text(
-                          '${session.activeViewersCount} Menonton • ${session.cheersCount} Cheers',
-                          style: const TextStyle(
-                            color: Color(0xFF15803D),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${bean['name'] ?? 'Specialty Coffee'} • ${bean['roastery'] ?? 'Roastery'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppTheme.textDark,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _formatBeanSubtitle(bean),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppTheme.textMuted,
+                                  fontSize: 11.5,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      liveUrl.replaceFirst('https://', ''),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppTheme.primaryBrown,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                    const SizedBox(height: 10),
+                    Row(
                       children: [
-                        _MiniBtn(
-                          label: 'Salin',
-                          icon: Icons.copy_rounded,
-                          onTap: () {
-                            Clipboard.setData(ClipboardData(text: liveUrl));
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                behavior: SnackBarBehavior.floating,
-                                content: Text('Tautan Live Brew disalin.'),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            onPressed: _scanBeanViaOcrCamera,
+                            icon: const Icon(Icons.camera_alt_rounded, size: 16),
+                            label: const Text(
+                              'Scan OCR',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
                               ),
-                            );
-                          },
-                        ),
-                        _MiniBtn(
-                          label: 'Kirim QR (WA)',
-                          icon: Icons.qr_code_2_rounded,
-                          onTap: () => LiveBrewQrCardExporter.shareQrCardWithCaption(
-                            liveUrl: liveUrl,
-                            title: session.selectedRecipeTitle ?? 'Coffee Labs Live Brew',
-                            subtitle: session.selectedMethodName,
-                            baristaName: session.brewerDisplayName,
-                            specLine:
-                                '${session.targetDoseG.toStringAsFixed(0)}g : ${session.targetWaterMl.toStringAsFixed(0)}ml · ${session.currentTempC.toStringAsFixed(0)}°C',
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.primaryBrown,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(vertical: 9),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                            ),
                           ),
                         ),
-                        _MiniBtn(
-                          label: 'Buka Web',
-                          icon: Icons.open_in_browser_rounded,
-                          onTap: () => launchExternalUri(Uri.parse(liveUrl)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () => _openBeanSelectorSheet(bean),
+                            icon: const Icon(Icons.search_rounded, size: 16),
+                            label: const Text(
+                              'Cari / Manual',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppTheme.primaryBrown,
+                              side: const BorderSide(color: AppTheme.borderWarm),
+                              padding: const EdgeInsets.symmetric(vertical: 9),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                            ),
+                          ),
                         ),
                       ],
                     ),
                   ],
                 ),
               ),
+            ),
+            const SizedBox(height: 14),
+
+            // 2. RESEP & METODE SEDUH (World-Recipe Full Search Picker!)
+            const _SetupSectionLabel(
+              text: '2. RESEP & METODE SEDUH (CARI ALA WORLD RECIPE)',
+            ),
+            const SizedBox(height: 7),
+            InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => _openRecipePickerSheet(recipe),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppTheme.borderWarm),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(9),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        CupertinoIcons.drop_fill,
+                        color: Color(0xFFB45309),
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            (recipe['title'] ?? 'Manual Brew').toString(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppTheme.textDark,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _formatRecipeSubtitle(recipe),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppTheme.textMuted,
+                              fontSize: 11.5,
+                              height: 1.35,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.bgCream,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppTheme.borderWarm),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            CupertinoIcons.search,
+                            size: 13,
+                            color: AppTheme.primaryBrown,
+                          ),
+                          SizedBox(width: 4),
+                          Text(
+                            'Cari',
+                            style: TextStyle(
+                              color: AppTheme.primaryBrown,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            if (state.broadcastError != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFEF2F2),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFECACA)),
+                ),
+                child: Text(
+                  state.broadcastError!,
+                  style: const TextStyle(
+                    color: Color(0xFF991B1B),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ],
-          ),
-        ),
-        const SizedBox(height: 16),
+            const SizedBox(height: 18),
 
-        // Step 1: Pilih Metode & Resep (Disiarkan Live)
-        const _SectionLabel(title: '1. Pilih Metode & Resep (Disiarkan Live)'),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 80,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: _sampleRecipes.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, idx) {
-              final r = _sampleRecipes[idx];
-              final title = (r['title'] ?? 'V60 Recipe').toString();
-              final method = (r['method'] ?? 'V60').toString();
-              final selected = session.selectedRecipeTitle == title;
-              return InkWell(
-                onTap: () => ctrl.broadcastRecipeSelection(
-                  methodId: method.toLowerCase().replaceAll(' ', '_'),
-                  methodName: method,
-                  recipeTitle: title,
-                  recipeSnapshot: r,
-                ),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  width: 170,
-                  padding: const EdgeInsets.all(11),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? AppTheme.primaryBrown.withValues(alpha: 0.1)
-                        : Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: selected ? AppTheme.primaryBrown : AppTheme.borderWarm,
-                      width: selected ? 1.5 : 1,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        method,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppTheme.primaryBrown,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppTheme.textDark,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Step 2: Pilih Biji Kopi (Disiarkan Live)
-        const _SectionLabel(title: '2. Pilih Biji Kopi Roastery (Disiarkan Live)'),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 80,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: beansList.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (_, idx) {
-              final roastery = beansList[idx];
-              final bean =
-                  roastery.lineups.isNotEmpty ? roastery.lineups.first : null;
-              final beanName = bean?.name ?? roastery.specialties;
-              final selected = session.beanSnapshot['name'] == beanName;
-              return InkWell(
-                onTap: () => ctrl.broadcastBeanSelection({
-                  'name': beanName,
-                  'roastery': roastery.name,
-                  'origin': bean?.origin ?? roastery.location,
-                  'process': bean?.process ?? 'Washed / Natural',
-                  'roast_profile': bean?.roastProfile ?? 'Light to Medium',
-                  'tasting_notes':
-                      bean?.tastingNotes ?? 'Floral, Sweet Berry, Cocoa',
-                }),
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  width: 175,
-                  padding: const EdgeInsets.all(11),
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? AppTheme.primaryBrown.withValues(alpha: 0.1)
-                        : Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: selected ? AppTheme.primaryBrown : AppTheme.borderWarm,
-                      width: selected ? 1.5 : 1,
-                    ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        roastery.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppTheme.primaryBrown,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        beanName,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppTheme.textDark,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Step 3: 1:1 Synchronized Timer Control
-        const _SectionLabel(title: '3. Kontrol Timer Seduh 1:1 (NTP Synced)'),
-        const SizedBox(height: 8),
-        MirroredCircularTimerCard(
-          snapshot: session,
-          timerEngine: ctrl.timerEngine,
-          clockOffsetMs: state.clockOffsetMs,
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
+            // 3. PRIMARY CTA -> FULL-SCREEN LIVE BREWING TIMER
+            SizedBox(
+              width: double.infinity,
+              height: 52,
               child: ElevatedButton.icon(
-                onPressed: isRunning ? ctrl.timerPause : ctrl.timerStartOrResume,
-                icon: Icon(
-                  isRunning ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill,
-                  size: 16,
-                ),
-                label: Text(
-                  isRunning ? 'Jeda' : 'Mulai / Lanjut',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                onPressed: state.isStartingSession
+                    ? null
+                    : _startAndOpenFullscreenTimer,
+                icon: state.isStartingSession
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(CupertinoIcons.play_circle_fill, size: 21),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    session != null
+                        ? 'Buka Full-Screen Brewing Timer'
+                        : 'Mulai Live Brew & Buka Timer',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                    ),
+                  ),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.primaryBrown,
                   foregroundColor: Colors.white,
                   elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 13),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(13),
+                    borderRadius: BorderRadius.circular(15),
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            OutlinedButton(
-              onPressed: ctrl.timerReset,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.primaryBrown,
-                side: const BorderSide(color: AppTheme.borderWarm),
-                backgroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
-                ),
-              ),
-              child: const Icon(CupertinoIcons.refresh, size: 17),
-            ),
-            const SizedBox(width: 8),
-            ElevatedButton.icon(
-              onPressed: () => ctrl.completeAndServe(
-                finalWeightG: session.targetWaterMl,
-              ),
-              icon: const Icon(CupertinoIcons.checkmark_seal_fill, size: 16),
-              label: const Text(
-                'Selesai',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF16A34A),
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 10),
-        TextButton(
-          onPressed: ctrl.stopBroadcast,
-          child: const Text(
-            'Akhiri & Tutup Sesi Siaran',
-            style: TextStyle(
-              color: Color(0xFFDC2626),
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
+        const Positioned.fill(child: LiveBrewReactionOverlay()),
       ],
-    );
-  }
-
-  InputDecoration _brightInputDecoration(String label) {
-    return InputDecoration(
-      labelText: label,
-      labelStyle: const TextStyle(color: AppTheme.textMuted, fontSize: 12.5),
-      filled: true,
-      fillColor: AppTheme.bgCream,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(color: AppTheme.borderWarm),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(color: AppTheme.borderWarm),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(color: AppTheme.primaryBrown, width: 1.5),
-      ),
     );
   }
 }
 
-class _SectionLabel extends StatelessWidget {
-  final String title;
-  const _SectionLabel({required this.title});
+class _SetupSectionLabel extends StatelessWidget {
+  final String text;
+  const _SetupSectionLabel({required this.text});
 
   @override
   Widget build(BuildContext context) {
     return Text(
-      title,
+      text,
       style: const TextStyle(
-        color: AppTheme.textDark,
-        fontSize: 13,
+        color: AppTheme.textMuted,
+        fontSize: 10.8,
         fontWeight: FontWeight.w800,
+        letterSpacing: 0.4,
       ),
     );
   }
 }
 
-class _MiniBtn extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
+class _ActiveBroadcastBannerCard extends StatelessWidget {
+  final LiveSessionMirrorSnapshot session;
+  final VoidCallback onOpenTimer;
+  final VoidCallback onStop;
 
-  const _MiniBtn({
-    required this.label,
-    required this.icon,
-    required this.onTap,
+  const _ActiveBroadcastBannerCard({
+    required this.session,
+    required this.onOpenTimer,
+    required this.onStop,
   });
 
   @override
   Widget build(BuildContext context) {
+    final liveUrl = LiveBrewV2ApiService.normalizePublicShareUrl(session.shareUrl);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFF16A34A).withValues(alpha: 0.5),
+          width: 1.4,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppTheme.borderWarm),
+            ),
+            child: QrImageView(
+              data: liveUrl,
+              size: 62,
+              backgroundColor: Colors.white,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDC2626),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: const Text(
+                        'LIVE',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        '${session.activeViewersCount} menonton · ${session.cheersCount} reaksi',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF15803D),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _miniBtn('Timer', Icons.timer_rounded, onOpenTimer),
+                    _miniBtn('Salin', Icons.copy_rounded, () {
+                      Clipboard.setData(ClipboardData(text: liveUrl));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          behavior: SnackBarBehavior.floating,
+                          content: Text('Tautan Live Brew disalin.'),
+                        ),
+                      );
+                    }),
+                    _miniBtn(
+                      'QR WA',
+                      Icons.qr_code_2_rounded,
+                      () => LiveBrewQrCardExporter.shareQrCardWithCaption(
+                        liveUrl: liveUrl,
+                        title: session.selectedRecipeTitle ?? 'Coffee Labs Live Brew',
+                        subtitle: session.selectedMethodName,
+                        baristaName: session.brewerDisplayName,
+                        specLine:
+                            '${session.targetDoseG.toStringAsFixed(0)}g : ${session.targetWaterMl.toStringAsFixed(0)}ml · ${session.currentTempC.toStringAsFixed(0)}°C',
+                      ),
+                    ),
+                    _miniBtn('Web', Icons.open_in_browser_rounded, () {
+                      launchExternalUri(Uri.parse(liveUrl));
+                    }),
+                    _miniBtn('Tutup', Icons.stop_circle_outlined, onStop),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniBtn(String label, IconData icon, VoidCallback onTap) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4.5),
         decoration: BoxDecoration(
           color: AppTheme.bgCream,
           borderRadius: BorderRadius.circular(8),
@@ -701,7 +860,7 @@ class _MiniBtn extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 12, color: AppTheme.primaryBrown),
-            const SizedBox(width: 4),
+            const SizedBox(width: 3),
             Text(
               label,
               style: const TextStyle(

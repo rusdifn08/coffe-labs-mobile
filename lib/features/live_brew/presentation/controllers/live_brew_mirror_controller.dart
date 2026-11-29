@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../../core/network/dio_client.dart';
@@ -13,6 +14,7 @@ import '../../../../services/subscription_service.dart';
 import '../../data/live_brew_v2_api_service.dart';
 import '../../domain/live_brew_mirror_models.dart';
 import '../../domain/services/ntp_synced_timer_engine.dart';
+import '../../domain/table_order_models.dart';
 
 class IncomingLiveReaction {
   final int id;
@@ -60,6 +62,17 @@ class LiveBrewMirrorState {
   final String? broadcastError;
   final String? studioError;
 
+  // Table Orders & KDS + Draft Workspace Setup State
+  final List<TableLiveOrderModel> tableOrders;
+  final bool isLoadingOrders;
+  final bool isMutatingOrder;
+  final String? ordersError;
+  final Map<String, dynamic>? draftRecipe;
+  final Map<String, dynamic>? draftBean;
+  final String draftCustomerName;
+  final String? selectedOrderItemId;
+  final List<String> recentScannedTargets;
+
   const LiveBrewMirrorState({
     this.activeSession,
     this.branding,
@@ -77,10 +90,27 @@ class LiveBrewMirrorState {
     this.recentReactions = const [],
     this.broadcastError,
     this.studioError,
+    this.tableOrders = const [],
+    this.isLoadingOrders = false,
+    this.isMutatingOrder = false,
+    this.ordersError,
+    this.draftRecipe,
+    this.draftBean,
+    this.draftCustomerName = 'Tamu Slow Bar',
+    this.selectedOrderItemId,
+    this.recentScannedTargets = const [],
   });
 
   /// Backwards-compatible getter.
   String? get errorMessage => broadcastError ?? studioError;
+
+  int get activeProcessingItemsCount {
+    var total = 0;
+    for (final ord in tableOrders) {
+      total += ord.processingCount;
+    }
+    return total;
+  }
 
   LiveBrewMirrorState copyWith({
     LiveSessionMirrorSnapshot? activeSession,
@@ -104,6 +134,17 @@ class LiveBrewMirrorState {
     String? studioError,
     bool clearStudioError = false,
     bool clearAllErrors = false,
+    List<TableLiveOrderModel>? tableOrders,
+    bool? isLoadingOrders,
+    bool? isMutatingOrder,
+    String? ordersError,
+    bool clearOrdersError = false,
+    Map<String, dynamic>? draftRecipe,
+    Map<String, dynamic>? draftBean,
+    String? draftCustomerName,
+    String? selectedOrderItemId,
+    bool clearSelectedOrderItem = false,
+    List<String>? recentScannedTargets,
   }) {
     return LiveBrewMirrorState(
       activeSession: clearSession ? null : (activeSession ?? this.activeSession),
@@ -128,6 +169,19 @@ class LiveBrewMirrorState {
       studioError: (clearStudioError || clearAllErrors)
           ? null
           : (studioError ?? this.studioError),
+      tableOrders: tableOrders ?? this.tableOrders,
+      isLoadingOrders: isLoadingOrders ?? this.isLoadingOrders,
+      isMutatingOrder: isMutatingOrder ?? this.isMutatingOrder,
+      ordersError: (clearOrdersError || clearAllErrors)
+          ? null
+          : (ordersError ?? this.ordersError),
+      draftRecipe: draftRecipe ?? this.draftRecipe,
+      draftBean: draftBean ?? this.draftBean,
+      draftCustomerName: draftCustomerName ?? this.draftCustomerName,
+      selectedOrderItemId: clearSelectedOrderItem
+          ? null
+          : (selectedOrderItemId ?? this.selectedOrderItemId),
+      recentScannedTargets: recentScannedTargets ?? this.recentScannedTargets,
     );
   }
 }
@@ -207,6 +261,7 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
   }
 
   Future<void> loadBusinessStudio() async {
+    await _loadRecentScannedTargets();
     state = state.copyWith(isLoadingBusiness: true, clearStudioError: true);
     try {
       final token = await AuthService.getToken();
@@ -236,16 +291,33 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
         return;
       }
 
-      final branding = await _api.getMyBranding();
-      final seats = await _api.listMySeats();
-      state = state.copyWith(
-        isAuthenticated: true,
-        requiresAuthRelogin: false,
-        isBusinessUser: true,
-        branding: branding,
-        seats: seats,
-        isLoadingBusiness: false,
-      );
+      try {
+        final ws = await _api.getBusinessWorkspace();
+        state = state.copyWith(
+          isAuthenticated: true,
+          requiresAuthRelogin: false,
+          isBusinessUser: true,
+          branding: ws.branding,
+          seats: ws.seats,
+          tableOrders: ws.activeOrders,
+          isLoadingBusiness: false,
+        );
+      } on DioException catch (e) {
+        if (e.response?.statusCode == 404) {
+          final branding = await _api.getMyBranding();
+          final seats = await _api.listMySeats();
+          state = state.copyWith(
+            isAuthenticated: true,
+            requiresAuthRelogin: false,
+            isBusinessUser: true,
+            branding: branding,
+            seats: seats,
+            isLoadingBusiness: false,
+          );
+        } else {
+          rethrow;
+        }
+      }
     } catch (e) {
       final mapped = mapFriendlyError(
         e,
@@ -613,12 +685,15 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
   Future<void> completeAndServe({
     required double finalWeightG,
     double accuracyScorePct = 97.5,
-  }) {
-    return dispatchCommand({
+  }) async {
+    await dispatchCommand({
       'cmd': 'COMPLETE_AND_SERVE',
       'final_weight_g': finalWeightG,
       'accuracy_score_pct': accuracyScorePct,
     });
+    if (state.isBusinessUser && state.isAuthenticated) {
+      unawaited(refreshTableOrders());
+    }
   }
 
   Future<void> stopBroadcast() async {
@@ -839,6 +914,280 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
       state = state.copyWith(seats: all, clearStudioError: true);
       return true;
     } catch (_) {
+      return false;
+    }
+  }
+
+  static const String _recentScanKey = 'coffeehub_livebrew_recent_scans';
+
+  Future<void> _loadRecentScannedTargets() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(_recentScanKey);
+      if (saved != null && saved.isNotEmpty) {
+        state = state.copyWith(recentScannedTargets: saved.take(6).toList());
+      }
+    } catch (_) {}
+  }
+
+  Future<void> recordScannedTarget(String rawTarget) async {
+    final cleaned = rawTarget.trim();
+    if (cleaned.isEmpty) return;
+    final next = [
+      cleaned,
+      ...state.recentScannedTargets.where((e) => e != cleaned),
+    ].take(6).toList();
+    state = state.copyWith(recentScannedTargets: next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_recentScanKey, next);
+    } catch (_) {}
+  }
+
+  void setDraftCustomerName(String name) {
+    state = state.copyWith(draftCustomerName: name);
+  }
+
+  Future<void> setDraftRecipe(Map<String, dynamic> recipe) async {
+    state = state.copyWith(draftRecipe: recipe);
+    if (state.activeSession != null) {
+      final method = (recipe['method'] ?? recipe['category'] ?? 'V60').toString();
+      final title = (recipe['title'] ?? 'Manual Brew').toString();
+      await broadcastRecipeSelection(
+        methodId: method.toLowerCase().replaceAll(' ', '_'),
+        methodName: method,
+        recipeTitle: title,
+        recipeSnapshot: recipe,
+      );
+    }
+  }
+
+  Future<void> setDraftBean(Map<String, dynamic> bean) async {
+    state = state.copyWith(draftBean: bean);
+    if (state.activeSession != null) {
+      await broadcastBeanSelection(bean);
+    }
+  }
+
+  void selectSeatAndOrderItem({
+    String? seatId,
+    String? orderItemId,
+    String? customerName,
+  }) {
+    state = state.copyWith(
+      selectedSeatId: seatId,
+      clearSelectedSeat: seatId == null,
+      selectedOrderItemId: orderItemId,
+      clearSelectedOrderItem: orderItemId == null,
+      draftCustomerName: customerName ?? state.draftCustomerName,
+    );
+  }
+
+  Future<LiveSessionMirrorSnapshot?> startDraftLiveBrewSession({
+    Map<String, dynamic>? fallbackRecipe,
+    Map<String, dynamic>? fallbackBean,
+  }) async {
+    final recipe = state.draftRecipe ?? fallbackRecipe;
+    final bean = state.draftBean ?? fallbackBean;
+    final method = (recipe?['method'] ?? recipe?['category'] ?? 'V60').toString();
+    final title = (recipe?['title'] ?? 'Manual Brew').toString();
+
+    final linkedItemId = state.selectedOrderItemId;
+    if (linkedItemId != null && linkedItemId.isNotEmpty) {
+      state = state.copyWith(isStartingSession: true, clearBroadcastError: true);
+      try {
+        await _calibrateNtpViaRest();
+        final snap = await _api.startLiveBrewForOrderItem(
+          itemId: linkedItemId,
+          methodId: method.toLowerCase().replaceAll(' ', '_'),
+          methodName: method,
+          recipeTitle: title,
+          recipeSnapshot: recipe,
+          beanSnapshot: bean,
+        );
+        timerEngine.applyAuthoritativeSnapshot(snap, forceReset: true);
+        state = state.copyWith(
+          activeSession: snap,
+          isStartingSession: false,
+          clearSelectedOrderItem: true,
+          clockOffsetMs: timerEngine.clockOffsetMs,
+        );
+        await _connectBrewerWs(snap.sessionId);
+        unawaited(refreshTableOrders());
+        return snap;
+      } catch (e) {
+        final mapped = mapFriendlyError(
+          e,
+          fallback: 'Gagal memulai Live Brew untuk item pesanan.',
+        );
+        state = state.copyWith(
+          isStartingSession: false,
+          broadcastError: mapped.message,
+        );
+        return null;
+      }
+    }
+
+    final ok = await startRealSession(
+      seatId: state.selectedSeatId,
+      customerName: state.draftCustomerName.trim().isEmpty
+          ? 'Tamu Coffee Labs'
+          : state.draftCustomerName.trim(),
+      methodId: method.toLowerCase().replaceAll(' ', '_'),
+      methodName: method,
+      recipeTitle: title,
+      recipeSnapshot: recipe,
+      beanSnapshot: bean,
+      initialTempC: ((recipe?['waterTempCelsius'] as num?) ?? 92).toDouble(),
+    );
+    return ok ? state.activeSession : null;
+  }
+
+  Future<void> refreshTableOrders() async {
+    if (!state.isBusinessUser || !state.isAuthenticated) return;
+    state = state.copyWith(isLoadingOrders: true, clearOrdersError: true);
+    try {
+      final ws = await _api.getBusinessWorkspace();
+      state = state.copyWith(
+        branding: ws.branding,
+        seats: ws.seats,
+        tableOrders: ws.activeOrders,
+        isLoadingOrders: false,
+      );
+    } catch (e) {
+      final mapped = mapFriendlyError(
+        e,
+        fallback: 'Gagal memuat pesanan meja.',
+      );
+      state = state.copyWith(
+        isLoadingOrders: false,
+        ordersError: mapped.message,
+      );
+    }
+  }
+
+  Future<TableLiveOrderModel?> addOrderItemsToSeat({
+    required String seatId,
+    String? customerName,
+    String? customerNotes,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    state = state.copyWith(isMutatingOrder: true, clearOrdersError: true);
+    try {
+      final updatedOrder = await _api.addSeatOrderItems(
+        seatId: seatId,
+        customerName: customerName,
+        customerNotes: customerNotes,
+        items: items,
+      );
+      final others =
+          state.tableOrders.where((o) => o.id != updatedOrder.id).toList();
+      state = state.copyWith(
+        tableOrders: [updatedOrder, ...others],
+        isMutatingOrder: false,
+      );
+      unawaited(_refreshSeatsSilently());
+      return updatedOrder;
+    } catch (e) {
+      final mapped = mapFriendlyError(
+        e,
+        fallback: 'Gagal menambah pesanan ke meja.',
+      );
+      state = state.copyWith(
+        isMutatingOrder: false,
+        ordersError: mapped.message,
+      );
+      return null;
+    }
+  }
+
+  Future<bool> updateOrderItem({
+    required String itemId,
+    TableOrderItemStatus? status,
+    int? estimatedMinutes,
+    int? deltaMinutes,
+  }) async {
+    state = state.copyWith(isMutatingOrder: true, clearOrdersError: true);
+    try {
+      final updatedItem = await _api.updateOrderItem(
+        itemId: itemId,
+        status: status,
+        estimatedMinutes: estimatedMinutes,
+        deltaMinutes: deltaMinutes,
+      );
+      final nextOrders = state.tableOrders.map((ord) {
+        final idx = ord.items.indexWhere((it) => it.id == updatedItem.id);
+        if (idx == -1) return ord;
+        final nextItems = [...ord.items];
+        if (updatedItem.status == TableOrderItemStatus.cancelled) {
+          nextItems.removeAt(idx);
+        } else {
+          nextItems[idx] = updatedItem;
+        }
+        return TableLiveOrderModel(
+          id: ord.id,
+          storeId: ord.storeId,
+          seatId: ord.seatId,
+          seatLabel: ord.seatLabel,
+          zoneArea: ord.zoneArea,
+          orderNumber: ord.orderNumber,
+          customerName: ord.customerName,
+          customerNotes: ord.customerNotes,
+          overallStatus: ord.overallStatus,
+          aggregateVersion: ord.aggregateVersion + 1,
+          items: nextItems,
+        );
+      }).toList();
+      state = state.copyWith(tableOrders: nextOrders, isMutatingOrder: false);
+      unawaited(_refreshSeatsSilently());
+      return true;
+    } catch (e) {
+      final mapped = mapFriendlyError(
+        e,
+        fallback: 'Gagal memperbarui status pesanan.',
+      );
+      state = state.copyWith(
+        isMutatingOrder: false,
+        ordersError: mapped.message,
+      );
+      return false;
+    }
+  }
+
+  Future<bool> cancelOrderItem(String itemId) async {
+    return updateOrderItem(
+      itemId: itemId,
+      status: TableOrderItemStatus.cancelled,
+    );
+  }
+
+  Future<bool> clearSeatWorkspace(String seatId) async {
+    state = state.copyWith(isMutatingOrder: true, clearStudioError: true);
+    try {
+      await _api.clearSeat(seatId);
+      final nextOrders =
+          state.tableOrders.where((o) => o.seatId != seatId).toList();
+      final wasActiveOnSeat = state.activeSession?.seatId == seatId;
+      if (wasActiveOnSeat) {
+        await _closeSocket();
+        timerEngine.reset();
+      }
+      state = state.copyWith(
+        tableOrders: nextOrders,
+        isMutatingOrder: false,
+        clearSession: wasActiveOnSeat,
+      );
+      await _refreshSeatsSilently();
+      return true;
+    } catch (e) {
+      final mapped = mapFriendlyError(
+        e,
+        fallback: 'Gagal mengosongkan meja.',
+      );
+      state = state.copyWith(
+        isMutatingOrder: false,
+        studioError: mapped.message,
+      );
       return false;
     }
   }

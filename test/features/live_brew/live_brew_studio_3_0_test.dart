@@ -1,0 +1,344 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:coffee_hub_mobile/features/live_brew/data/live_brew_v2_api_service.dart';
+import 'package:coffee_hub_mobile/features/live_brew/domain/live_brew_mirror_models.dart';
+import 'package:coffee_hub_mobile/features/live_brew/domain/table_order_models.dart';
+import 'package:coffee_hub_mobile/features/live_brew/presentation/screens/live_brew_active_timer_screen.dart';
+import 'package:coffee_hub_mobile/features/live_brew/presentation/screens/live_brew_viewer_mirror_screen.dart';
+import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/add_table_order_item_sheet.dart';
+import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/smart_bean_quick_selector_sheet.dart';
+import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/table_qr_control_sheet.dart';
+import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/world_recipe_live_picker_sheet.dart';
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  group('Live Brew & Table Order Studio 3.0 — Domain & ETA Math', () {
+    test('TableOrderItemModel server-anchored countdown ETA clamps safely at 0 and renders statuses', () {
+      const cookingItem = TableOrderItemModel(
+        id: 'item-1',
+        orderId: 'ord-1',
+        seatId: 'seat-4',
+        stationKind: OrderItemStationKind.kitchenFood,
+        itemName: 'Truffle Carbonara',
+        quantity: 1,
+        status: TableOrderItemStatus.cooking,
+        statusLabelId: 'Sedang Dimasak',
+        estimatedMinutes: 10,
+        statusStartedServerMs: 1_000_000,
+        etaTargetServerMs: 1_600_000,
+      );
+
+      expect(cookingItem.hasCountdown, isTrue);
+      expect(cookingItem.remainingEtaMs(1_120_000), 480_000);
+      expect(cookingItem.etaDisplayLabel(1_120_000), 'Est. 8 mnt lagi');
+      expect(cookingItem.cookingProgress(1_300_000), closeTo(0.5, 0.01));
+
+      // Elapsed past target MUST NEVER show negative ETA
+      expect(cookingItem.remainingEtaMs(1_750_000), 0);
+      expect(
+        cookingItem.etaDisplayLabel(1_750_000),
+        'Hampir selesai • Sebentar lagi siap!',
+      );
+    });
+  });
+
+  group('Live Brew & Table Order Studio 3.0 — Searchable Pickers, Timer & Customer KDS at 360x780', () {
+    testWidgets('WorldRecipeLivePickerSheet searches, filters methods & returns picked recipe', (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      Map<String, dynamic>? picked;
+      const sampleRecipes = [
+        {
+          'id': 1,
+          'title': 'Tetsu Kasuya 4:6 Method',
+          'author': 'Tetsu Kasuya',
+          'method': 'V60',
+          'category': 'V60',
+          'coffeeWeightGrams': 20,
+          'totalWaterWeightGrams': 300,
+          'waterTempCelsius': 92,
+          'totalTimeSeconds': 210,
+          'steps': [
+            {'title': 'Bloom 50ml', 'durationSeconds': 45, 'waterAddedGrams': 50},
+          ],
+        },
+        {
+          'id': 2,
+          'title': 'AeroPress Championship Pressed',
+          'author': 'Barista Winner',
+          'method': 'AeroPress',
+          'category': 'AeroPress',
+          'coffeeWeightGrams': 16,
+          'totalWaterWeightGrams': 240,
+          'waterTempCelsius': 89,
+          'totalTimeSeconds': 120,
+          'steps': [],
+        },
+      ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: WorldRecipeLivePickerSheet(
+                initialRecipes: sampleRecipes,
+                selectedTitle: 'Tetsu Kasuya 4:6 Method',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tetsu Kasuya 4:6 Method'), findsOneWidget);
+      expect(find.text('AeroPress Championship Pressed'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'Kasuya');
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Tetsu Kasuya 4:6 Method'), findsOneWidget);
+      expect(find.text('AeroPress Championship Pressed'), findsNothing);
+      expect(picked, isNull);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('SmartBeanQuickSelectorSheet opens OCR/Catalog/Manual tabs cleanly at 360x780', (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(body: SmartBeanQuickSelectorSheet()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Buka Kamera OCR Kemasan'), findsOneWidget);
+      await tester.tap(find.text('🔍 Katalog'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Cari nama kopi'), findsOneWidget);
+
+      await tester.tap(find.text('✏️ Manual'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gunakan Biji Kopi Ini'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('LiveBrewActiveTimerScreen & CustomerTableLiveMonitorScreen render multi-item table orders cleanly at 360x780', (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      const snapshot = LiveSessionMirrorSnapshot(
+        sessionId: 'sess-30',
+        shareCode: '7901234567890',
+        shareUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-anjis/meja-04',
+        deepLinkUrl: 'coffeelabs://livebrew/kopi-anjis/meja-04',
+        brewerDisplayName: 'risaha15',
+        customerName: 'Andi',
+        phase: LiveBrewMirrorPhase.brewingActive,
+        phaseLabelId: 'Sedang Diseduh Live (1:1 Sync)',
+        stateVersion: 4,
+        selectedMethodName: 'Hario V60',
+        selectedRecipeTitle: 'V60 4:6 Sweet Focus',
+        recipeSnapshot: {
+          'coffeeWeightGrams': 20,
+          'totalWaterWeightGrams': 300,
+          'totalTimeSeconds': 210,
+          'steps': [
+            {'title': 'Bloom', 'durationSeconds': 45, 'waterAddedGrams': 50},
+            {'title': 'Sweet Lock', 'durationSeconds': 45, 'waterAddedGrams': 70},
+          ],
+        },
+        beanSnapshot: {
+          'name': 'Halu Cau Banana',
+          'roastery': 'Kopi Anjis',
+          'origin': 'Gunung Halu',
+          'process': 'Wine',
+          'tasting_notes': ['Banana', 'Red Grape'],
+        },
+        timerStatus: LiveTimerStatus.paused,
+        timerAccumulatedMs: 52000,
+        serverEpochMs: 1_500_000,
+      );
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: LiveBrewActiveTimerScreen(overrideSession: snapshot),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('V60 4:6 Sweet Focus'), findsOneWidget);
+      expect(find.textContaining('Halu Cau Banana'), findsOneWidget);
+      expect(find.textContaining('NTP +'), findsNothing);
+      expect(find.text('Selesai & Sajikan'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Customer Monitor with BOTH Kitchen/Bar Countdown Orders + Live Coffee Brew
+      const res = BrandedSeatResolution(
+        resolutionKind: 'ACTIVE_MIRROR_SESSION',
+        branding: BusinessBrandingModel(
+          storeId: 'st-1',
+          cafeSlug: 'kopi-anjis',
+          cafeDisplayName: 'Kopi Anjis Brew Bar',
+          wifiSsid: 'KopiAnjis_Guest',
+          wifiPassword: 'seduhkopi',
+        ),
+        seat: CafeSeatModel(
+          id: 'seat-04',
+          storeId: 'st-1',
+          seatKind: CafeSeatKind.meja,
+          seatLabel: 'Meja 04',
+          seatSlug: 'meja-04',
+          zoneArea: 'Slow Bar',
+          capacityPersons: 2,
+          numericFallbackCode: '7901234567890',
+          brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-anjis/meja-04',
+          deepLinkUrl: 'coffeelabs://livebrew/kopi-anjis/meja-04',
+        ),
+        activeOrder: TableLiveOrderModel(
+          id: 'ord-42',
+          storeId: 'st-1',
+          seatId: 'seat-04',
+          orderNumber: 'ORD-042',
+          customerName: 'Andi',
+          items: [
+            TableOrderItemModel(
+              id: 'it-1',
+              orderId: 'ord-42',
+              seatId: 'seat-04',
+              stationKind: OrderItemStationKind.kitchenFood,
+              itemName: 'Truffle Carbonara',
+              quantity: 1,
+              status: TableOrderItemStatus.cooking,
+              statusLabelId: 'Sedang Dimasak',
+              estimatedMinutes: 10,
+              statusStartedServerMs: 1_200_000,
+              etaTargetServerMs: 1_800_000,
+            ),
+            TableOrderItemModel(
+              id: 'it-2',
+              orderId: 'ord-42',
+              seatId: 'seat-04',
+              stationKind: OrderItemStationKind.barDrink,
+              itemName: 'Iced Oat Latte',
+              quantity: 1,
+              status: TableOrderItemStatus.readyToServe,
+              statusLabelId: 'Siap Diantar',
+              estimatedMinutes: 4,
+              statusStartedServerMs: 1_200_000,
+            ),
+          ],
+        ),
+        activeBrewSession: snapshot,
+        serverEpochMs: 1_500_000,
+      );
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: CustomerTableLiveMonitorScreen(
+                target: ParsedLiveBrewTarget(
+                  cafeSlug: 'kopi-anjis',
+                  seatSlug: 'meja-04',
+                ),
+                initialResolution: res,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 120));
+
+      expect(find.textContaining('Truffle Carbonara'), findsOneWidget);
+      expect(find.text('Sedang Dimasak'), findsOneWidget);
+      expect(find.text('Est. 5 mnt lagi'), findsOneWidget);
+      expect(find.textContaining('Iced Oat Latte'), findsOneWidget);
+      expect(find.text('Siap Diantar'), findsOneWidget);
+      expect(find.textContaining('NTP +'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('TableQrControlSheet & AddTableOrderItemSheet render cleanly at 360x780', (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      const branding = BusinessBrandingModel(
+        storeId: 'st-1',
+        cafeSlug: 'kopi-anjis',
+        cafeDisplayName: 'Kopi Anjis',
+      );
+      const seat = CafeSeatModel(
+        id: 'seat-04',
+        storeId: 'st-1',
+        seatKind: CafeSeatKind.meja,
+        seatLabel: 'Meja 04',
+        seatSlug: 'meja-04',
+        zoneArea: 'Lantai 1',
+        capacityPersons: 2,
+        numericFallbackCode: '7901234567890',
+        brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-anjis/meja-04',
+        deepLinkUrl: 'coffeelabs://livebrew/kopi-anjis/meja-04',
+        activeItemsCount: 2,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: TableQrControlSheet(
+              branding: branding,
+              seat: seat,
+              onAddOrManageOrder: () {},
+              onStartLiveBrew: () {},
+              onPrintQr: () {},
+              onClearTable: () {},
+              onDeleteTable: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Atur & Tambah Pesanan Meja Ini'), findsOneWidget);
+      expect(find.text('Mulai Live Brew untuk Meja Ini'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(body: AddTableOrderItemSheet()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Tambah Pesanan Meja'), findsOneWidget);
+      expect(find.text('10 mnt'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

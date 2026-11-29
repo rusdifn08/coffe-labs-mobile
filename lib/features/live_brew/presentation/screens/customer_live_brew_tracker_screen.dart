@@ -6,18 +6,22 @@ import '../../../../theme/app_theme.dart';
 import '../../data/live_brew_v2_api_service.dart';
 import '../../domain/live_brew_mirror_models.dart';
 import '../controllers/live_brew_mirror_controller.dart';
+import '../screens/live_brew_active_timer_screen.dart';
 import '../widgets/brewer_live_studio_tab.dart';
 import '../widgets/business_seat_studio_tab.dart';
 import '../widgets/live_brew_qr_scanner_modal.dart';
+import '../widgets/table_orders_kds_tab.dart';
 import 'live_brew_viewer_mirror_screen.dart';
 
-/// Alias resmi LiveBrewHubScreen (Live Brewing 2.0 — Bright Specialty UI).
+/// Canonical Shell Aliases (Backwards-compatible with router & toolkit).
+typedef LiveBrewWorkspaceShellScreen = CustomerLiveBrewTrackerScreen;
 typedef LiveBrewHubScreen = CustomerLiveBrewTrackerScreen;
 
-/// Hub Terpadu Live Brewing 2.0 (100% Real-Time, Bright Coffee Labs UI):
-/// - Tab 1 (`Siarkan`): Studio Barista / Home Brewer 1:1 Mirror + NTP Timer Sync
-/// - Tab 2 (`Pindai / Lacak`): Pindai QR Kamera / Input Kode 13-Digit atau `{cafe}/{meja}`
-/// - Tab 3 (`Studio Meja`): Kustomisasi Branding Kafe + Tambah/Generate Massal QR Meja & Cetak
+/// Dedicated 4-Tab Bottom Navbar Live Brew & Table Order Workspace:
+/// - Tab 0 (`Live Brew`): 1-Tap OCR Bean Scanner + World-Recipe Search + Full-Screen Timer
+/// - Tab 1 (`Meja & Pesanan`): Multi-Item Kitchen/Bar/ManualBrew KDS & Live ETA Countdown
+/// - Tab 2 (`QR Meja`): Interactive Seat Directory, Quick Table Controls, Branding & Print
+/// - Tab 3 (`Pindai`): Customer QR Camera Scanner + Recent Target History
 class CustomerLiveBrewTrackerScreen extends ConsumerStatefulWidget {
   final String? addressCode;
   final String? cafeSlug;
@@ -38,10 +42,16 @@ class CustomerLiveBrewTrackerScreen extends ConsumerStatefulWidget {
 }
 
 class _CustomerLiveBrewTrackerScreenState
-    extends ConsumerState<CustomerLiveBrewTrackerScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+    extends ConsumerState<CustomerLiveBrewTrackerScreen> {
+  static const List<String> _tabTitles = [
+    'Live Brew',
+    'Meja & Pesanan',
+    'QR Meja',
+    'Pindai',
+  ];
+
   final TextEditingController _inputCtrl = TextEditingController();
+  late int _currentIndex;
   ParsedLiveBrewTarget? _activeTarget;
   String? _inputError;
 
@@ -55,11 +65,7 @@ class _CustomerLiveBrewTrackerScreenState
           ? '${initialTarget.cafeSlug}/${initialTarget.seatSlug}'
           : (initialTarget.shareCode ?? '');
     }
-    _tabController = TabController(
-      length: 3,
-      vsync: this,
-      initialIndex: initialTarget != null ? 1 : 0,
-    );
+    _currentIndex = initialTarget != null ? 3 : 0;
   }
 
   ParsedLiveBrewTarget? _resolveInitialTarget() {
@@ -81,7 +87,6 @@ class _CustomerLiveBrewTrackerScreenState
 
   @override
   void dispose() {
-    _tabController.dispose();
     _inputCtrl.dispose();
     super.dispose();
   }
@@ -91,10 +96,15 @@ class _CustomerLiveBrewTrackerScreenState
     if (!parsed.isValid) {
       setState(() {
         _inputError =
-            'Masukkan kode 13 digit, slug kafe (mis. kopi-senja/meja-01), atau tempel link Live Brew.';
+            'Masukkan kode 13 digit, slug kafe (cth. kopi-senja/meja-01), atau tautan Live Brew.';
       });
       return;
     }
+    ref.read(liveBrewMirrorProvider.notifier).recordScannedTarget(
+          parsed.isBrandedSeat
+              ? '${parsed.cafeSlug}/${parsed.seatSlug}'
+              : (parsed.shareCode ?? raw.trim()),
+        );
     setState(() {
       _inputError = null;
       _activeTarget = parsed;
@@ -114,6 +124,7 @@ class _CustomerLiveBrewTrackerScreenState
   Widget build(BuildContext context) {
     final mirrorState = ref.watch(liveBrewMirrorProvider);
     final isLive = mirrorState.activeSession != null;
+    final activeOrderCount = mirrorState.activeProcessingItemsCount;
 
     return Scaffold(
       backgroundColor: AppTheme.bgCream,
@@ -122,7 +133,6 @@ class _CustomerLiveBrewTrackerScreenState
         foregroundColor: AppTheme.textDark,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        iconTheme: const IconThemeData(color: AppTheme.textDark),
         leading: Navigator.canPop(context)
             ? IconButton(
                 tooltip: 'Kembali',
@@ -143,35 +153,39 @@ class _CustomerLiveBrewTrackerScreenState
                 borderRadius: BorderRadius.circular(9),
               ),
               child: const Icon(
-                Icons.qr_code_2_rounded,
+                Icons.coffee_maker_rounded,
                 color: AppTheme.primaryBrown,
                 size: 18,
               ),
             ),
             const SizedBox(width: 9),
-            const Flexible(
+            Flexible(
               child: Text(
-                'Live Brewing 2.0',
+                _tabTitles[_currentIndex],
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
+                style: const TextStyle(
                   color: AppTheme.textDark,
                   fontSize: 16.5,
                   fontWeight: FontWeight.w800,
                 ),
               ),
             ),
-            if (isLive) ...[
+            if (isLive || activeOrderCount > 0) ...[
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDC2626),
+                  color: isLive
+                      ? const Color(0xFFDC2626)
+                      : const Color(0xFFEA580C),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Text(
-                  'ON AIR',
-                  style: TextStyle(
+                child: Text(
+                  isLive
+                      ? '● LIVE'
+                      : '$activeOrderCount Aktif',
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 9.5,
                     fontWeight: FontWeight.w900,
@@ -181,79 +195,83 @@ class _CustomerLiveBrewTrackerScreenState
             ],
           ],
         ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(50),
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppTheme.borderWarm),
-              boxShadow: [
-                BoxShadow(
-                  color: AppTheme.primaryBrown.withValues(alpha: 0.04),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: TabBar(
-              controller: _tabController,
-              dividerColor: Colors.transparent,
-              indicatorSize: TabBarIndicatorSize.tab,
-              indicator: BoxDecoration(
-                color: AppTheme.primaryBrown,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              labelColor: Colors.white,
-              unselectedLabelColor: AppTheme.textMuted,
-              labelStyle: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-              ),
-              unselectedLabelStyle: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-              ),
-              tabs: const [
-                Tab(height: 36, text: 'Siarkan'),
-                Tab(height: 36, text: 'Pindai / Lacak'),
-                Tab(height: 36, text: 'Studio Meja'),
-              ],
-            ),
-          ),
-        ),
       ),
-      body: TabBarView(
-        controller: _tabController,
+      body: IndexedStack(
+        index: _currentIndex,
         children: [
           const BrewerLiveStudioTab(),
-          _buildScanAndTrackTab(),
-          BusinessSeatStudioTab(
-            onStartBrewForSeat: (seat) {
-              ref
-                  .read(liveBrewMirrorProvider.notifier)
-                  .selectSeatForBroadcast(seat.id);
-              _tabController.animateTo(0);
+          TableOrdersKdsTab(
+            onLaunchBrewForOrderItem: (item) {
+              final ordMatches = mirrorState.tableOrders
+                  .where((o) => o.id == item.orderId)
+                  .toList();
+              final guest = ordMatches.isNotEmpty
+                  ? ordMatches.first.customerName
+                  : 'Tamu Meja';
+              ref.read(liveBrewMirrorProvider.notifier).selectSeatAndOrderItem(
+                    seatId: item.seatId,
+                    orderItemId: item.id,
+                    customerName: guest,
+                  );
+              setState(() => _currentIndex = 0);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   behavior: SnackBarBehavior.floating,
                   content: Text(
-                    'Meja ${seat.seatLabel} dipilih — siap mulai siaran Live Brew!',
+                    'Siap seduh "${item.itemName}" — pilih Biji & Resep lalu Mulai Live Brew!',
                   ),
                 ),
               );
             },
+            onOpenActiveTimer: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const LiveBrewActiveTimerScreen(),
+              ),
+            ),
           ),
+          BusinessSeatStudioTab(
+            onStartBrewForSeat: (seat) {
+              final ordMatches = mirrorState.tableOrders
+                  .where((o) => o.seatId == seat.id)
+                  .toList();
+              final guest = ordMatches.isNotEmpty
+                  ? ordMatches.first.customerName
+                  : 'Tamu ${seat.seatLabel}';
+              ref.read(liveBrewMirrorProvider.notifier).selectSeatAndOrderItem(
+                    seatId: seat.id,
+                    customerName: guest,
+                  );
+              setState(() => _currentIndex = 0);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  content: Text(
+                    '${seat.seatLabel} dipilih — siap mulai siaran Live Brew!',
+                  ),
+                ),
+              );
+            },
+            onManageOrderForSeat: (_) => setState(() => _currentIndex = 1),
+          ),
+          _buildScanAndTrackTab(mirrorState),
         ],
+      ),
+      bottomNavigationBar: _WorkspaceBottomNavBar(
+        currentIndex: _currentIndex,
+        processingOrderBadge: activeOrderCount,
+        onTap: (idx) {
+          setState(() => _currentIndex = idx);
+          if (idx == 1) {
+            ref.read(liveBrewMirrorProvider.notifier).refreshTableOrders();
+          }
+        },
       ),
     );
   }
 
-  Widget _buildScanAndTrackTab() {
+  Widget _buildScanAndTrackTab(LiveBrewMirrorState mirrorState) {
     if (_activeTarget != null) {
-      return LiveBrewViewerMirrorScreen(
+      return CustomerTableLiveMonitorScreen(
         target: _activeTarget!,
         initialResolution: widget.initialResolution,
         onClose: () => setState(() => _activeTarget = null),
@@ -261,21 +279,14 @@ class _CustomerLiveBrewTrackerScreenState
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
         Container(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: AppTheme.borderWarm),
-            boxShadow: [
-              BoxShadow(
-                color: AppTheme.primaryBrown.withValues(alpha: 0.05),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -283,15 +294,15 @@ class _CustomerLiveBrewTrackerScreenState
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(11),
+                    padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: AppTheme.primaryBrown.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(13),
                     ),
                     child: const Icon(
                       Icons.qr_code_scanner_rounded,
                       color: AppTheme.primaryBrown,
-                      size: 24,
+                      size: 22,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -300,27 +311,23 @@ class _CustomerLiveBrewTrackerScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Lacak Seduhan Barista 1:1',
+                          'Lacak Meja & Seduhan 1:1',
                           style: TextStyle(
                             color: AppTheme.textDark,
-                            fontSize: 16,
+                            fontSize: 15.5,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        SizedBox(height: 2),
                         Text(
-                          'Pindai QR meja/kursi kafe atau masukkan kode siaran langsung dari barista.',
-                          style: TextStyle(
-                            color: AppTheme.textMuted,
-                            fontSize: 11.5,
-                          ),
+                          'Pindai QR meja untuk melihat estimasi makanan, minuman, & timer seduhan live.',
+                          style: TextStyle(color: AppTheme.textMuted, fontSize: 11.5),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
                 height: 48,
@@ -337,33 +344,18 @@ class _CustomerLiveBrewTrackerScreenState
                   icon: const Icon(Icons.camera_alt_rounded, size: 19),
                   label: const Text(
                     'Pindai QR dengan Kamera',
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
                   ),
                 ),
               ),
-              const SizedBox(height: 18),
-              const Text(
-                'Atau Masukkan Kode / Link Live Brew',
-                style: TextStyle(
-                  color: AppTheme.textDark,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 16),
               TextField(
                 controller: _inputCtrl,
                 style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
                 onSubmitted: _openTargetFromRaw,
                 decoration: InputDecoration(
-                  hintText: 'Contoh: 3123456789012 atau kopi-senja/meja-01',
-                  hintStyle: const TextStyle(
-                    color: AppTheme.textMuted,
-                    fontSize: 12,
-                  ),
+                  hintText: 'Kode 13-digit atau cafe/meja (cth. kopi-senja/meja-04)',
+                  hintStyle: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
                   filled: true,
                   fillColor: AppTheme.bgCream,
                   contentPadding: const EdgeInsets.symmetric(
@@ -384,7 +376,7 @@ class _CustomerLiveBrewTrackerScreenState
                   errorText: _inputError,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
                 height: 44,
@@ -399,7 +391,7 @@ class _CustomerLiveBrewTrackerScreenState
                   onPressed: () => _openTargetFromRaw(_inputCtrl.text),
                   icon: const Icon(CupertinoIcons.arrow_right_circle_fill, size: 17),
                   label: const Text(
-                    'Hubungkan ke Live Mirror',
+                    'Hubungkan ke Live Monitor',
                     style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
@@ -407,40 +399,165 @@ class _CustomerLiveBrewTrackerScreenState
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppTheme.borderWarm),
+        if (mirrorState.recentScannedTargets.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          const Text(
+            'RIWAYAT PINDAI TERAKHIR',
+            style: TextStyle(
+              color: AppTheme.textMuted,
+              fontSize: 10.8,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.4,
+            ),
           ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Format Alamat yang Didukung (100% Real-Time)',
-                style: TextStyle(
-                  color: AppTheme.primaryBrown,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: mirrorState.recentScannedTargets
+                .map(
+                  (t) => ActionChip(
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: AppTheme.borderWarm),
+                    avatar: const Icon(
+                      Icons.history_rounded,
+                      size: 15,
+                      color: AppTheme.primaryBrown,
+                    ),
+                    label: Text(
+                      t,
+                      style: const TextStyle(
+                        color: AppTheme.textDark,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    onPressed: () => _openTargetFromRaw(t),
+                  ),
+                )
+                .toList(),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _WorkspaceBottomNavBar extends StatelessWidget {
+  final int currentIndex;
+  final int processingOrderBadge;
+  final ValueChanged<int> onTap;
+
+  const _WorkspaceBottomNavBar({
+    required this.currentIndex,
+    required this.processingOrderBadge,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [
+      (icon: Icons.coffee_maker_rounded, label: 'Live Brew'),
+      (icon: Icons.restaurant_menu_rounded, label: 'Meja & Pesanan'),
+      (icon: Icons.qr_code_2_rounded, label: 'QR Meja'),
+      (icon: Icons.qr_code_scanner_rounded, label: 'Pindai'),
+    ];
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppTheme.borderWarm)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 62,
+          child: Row(
+            children: List.generate(items.length, (idx) {
+              final it = items[idx];
+              final selected = currentIndex == idx;
+              return Expanded(
+                child: InkWell(
+                  onTap: () => onTap(idx),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: selected
+                                    ? AppTheme.primaryBrown.withValues(alpha: 0.14)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                it.icon,
+                                size: 20,
+                                color: selected
+                                    ? AppTheme.primaryBrown
+                                    : AppTheme.textMuted,
+                              ),
+                            ),
+                            if (idx == 1 && processingOrderBadge > 0)
+                              Positioned(
+                                right: 2,
+                                top: -2,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4.5,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEA580C),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    processingOrderBadge > 9
+                                        ? '9+'
+                                        : '$processingOrderBadge',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            it.label,
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight:
+                                  selected ? FontWeight.w800 : FontWeight.w600,
+                              color: selected
+                                  ? AppTheme.primaryBrown
+                                  : AppTheme.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-              SizedBox(height: 8),
-              Text(
-                '• Link Web Live: https://brewingcoffee.vercel.app/livebrew/{kode}\n'
-                '• Link Kafe Bisnis: https://brewingcoffee.vercel.app/livebrew/{kafe}/{meja}\n'
-                '• Slug Cepat: kopi-senja/meja-01 atau kopi-senja/kursi-bar-02',
-                style: TextStyle(
-                  color: AppTheme.textMuted,
-                  fontSize: 11.5,
-                  height: 1.55,
-                ),
-              ),
-            ],
+              );
+            }),
           ),
         ),
-      ],
+      ),
     );
   }
 }

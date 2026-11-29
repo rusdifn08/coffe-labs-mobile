@@ -6,7 +6,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 class _FakeLiveBrewApiService extends LiveBrewApiService {
   _FakeLiveBrewApiService() : super(Dio());
@@ -67,24 +66,23 @@ void main() {
       expect(tbl.deepLinkUrl, 'coffeelabs://livebrew/7104928374615');
     });
 
-    testWidgets('CustomerLiveBrewTrackerScreen runs Live Simulation cleanly', (tester) async {
+    testWidgets('CustomerLiveBrewTrackerScreen renders 4-Tab Live Brew Workspace cleanly', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [liveBrewApiProvider.overrideWithValue(_FakeLiveBrewApiService())],
           child: const MaterialApp(home: CustomerLiveBrewTrackerScreen()),
         ),
       );
-      await tester.pump();
-      expect(find.text('Lacak Seduhan Barista Live (10Hz)'), findsOneWidget);
-
-      await tester.tap(find.text('Jalankan Simulasi Live Brew'));
-      await tester.pump();
-      expect(find.text('Malabar Wine Dual-Temp V60'), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(find.text('Live Brew'), findsWidgets);
+      expect(find.text('Meja & Pesanan'), findsOneWidget);
+      expect(find.text('QR Meja'), findsOneWidget);
+      expect(find.text('Pindai'), findsOneWidget);
+      expect(find.textContaining('Jalankan Simulasi'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('TableQrManagerModal renders QR & Static Table list cleanly', (tester) async {
+    testWidgets('TableQrManagerModal renders bright Live Brew broadcast sheet cleanly', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [liveBrewApiProvider.overrideWithValue(_FakeLiveBrewApiService())],
@@ -94,10 +92,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Live Brew QR & Meja Slow Bar'), findsOneWidget);
-      expect(find.byType(QrImageView), findsOneWidget);
-      expect(find.textContaining('coffeelabs.app/livebrew/'), findsOneWidget);
-      expect(find.text('Meja 04 • 710492..'), findsOneWidget);
+      expect(find.text('Live Brew & Bagikan QR'), findsOneWidget);
+      expect(find.text('Mulai Siaran Live & Buat QR'), findsOneWidget);
+      expect(find.textContaining('Live Brewing 2.0'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   });
