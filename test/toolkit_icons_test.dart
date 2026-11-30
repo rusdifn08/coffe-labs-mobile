@@ -123,6 +123,8 @@ void main() {
         find.text('Asisten dial-in, matriks klik grinder, kalkulator 4:6, kimia air, dan kurva degassing.'),
         findsNothing,
       );
+      await tester.scrollUntilVisible(find.text('Marketplace Kopi'), 250);
+      await tester.pumpAndSettle();
       expect(find.text('Marketplace Kopi'), findsOneWidget);
       expect(find.text('Belanja biji kopi specialty & checkout'), findsOneWidget);
       expect(find.text('Coffee Roastery'), findsOneWidget);

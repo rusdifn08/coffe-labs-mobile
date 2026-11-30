@@ -2,12 +2,14 @@ import 'package:flutter/foundation.dart';
 
 /// Canonical section identifiers used across the Barista Toolkit.
 abstract final class ToolkitSectionIds {
+  static const String proBusinessSuite = 'PRO_BUSINESS_SUITE';
   static const String learningBrew = 'LEARNING_BREW';
   static const String ecosystem = 'EKOSISTEM_KOMUNITAS';
   static const String extractionAi = 'LAB_EKSTRAKSI_AI';
   static const String coffeeScience = 'SAINS_KOPI';
 
   static const List<String> canonicalOrder = [
+    proBusinessSuite,
     learningBrew,
     ecosystem,
     extractionAi,
@@ -15,6 +17,10 @@ abstract final class ToolkitSectionIds {
   ];
 
   static const Map<String, List<String>> canonicalItemsBySection = {
+    proBusinessSuite: [
+      'PRO_PLAN_HUB',
+      'BUSINESS_PLAN_HUB',
+    ],
     learningBrew: [
       'GAME_BREW_3D',
       'EBOOK_DRM_LIBRARY',
@@ -286,6 +292,10 @@ class ToolkitLayoutConfig {
           schemaVersion: currentSchemaVersion,
           sections: List<ToolkitSectionLayout>.unmodifiable([
             const ToolkitSectionLayout(
+              sectionId: ToolkitSectionIds.proBusinessSuite,
+              itemKeys: ['PRO_PLAN_HUB', 'BUSINESS_PLAN_HUB'],
+            ),
+            const ToolkitSectionLayout(
               sectionId: ToolkitSectionIds.extractionAi,
               itemKeys: [
                 'SMART_BREW_AI',
@@ -342,6 +352,10 @@ class ToolkitLayoutConfig {
         return ToolkitLayoutConfig(
           schemaVersion: currentSchemaVersion,
           sections: List<ToolkitSectionLayout>.unmodifiable([
+            const ToolkitSectionLayout(
+              sectionId: ToolkitSectionIds.proBusinessSuite,
+              itemKeys: ['BUSINESS_PLAN_HUB', 'PRO_PLAN_HUB'],
+            ),
             const ToolkitSectionLayout(
               sectionId: ToolkitSectionIds.ecosystem,
               itemKeys: [
@@ -400,6 +414,10 @@ class ToolkitLayoutConfig {
           schemaVersion: currentSchemaVersion,
           sections: List<ToolkitSectionLayout>.unmodifiable([
             const ToolkitSectionLayout(
+              sectionId: ToolkitSectionIds.proBusinessSuite,
+              itemKeys: ['PRO_PLAN_HUB', 'BUSINESS_PLAN_HUB'],
+            ),
+            const ToolkitSectionLayout(
               sectionId: ToolkitSectionIds.coffeeScience,
               itemKeys: [
                 'WATER_CHEMISTRY',
@@ -453,6 +471,10 @@ class ToolkitLayoutConfig {
         return ToolkitLayoutConfig(
           schemaVersion: currentSchemaVersion,
           sections: List<ToolkitSectionLayout>.unmodifiable([
+            const ToolkitSectionLayout(
+              sectionId: ToolkitSectionIds.proBusinessSuite,
+              itemKeys: ['PRO_PLAN_HUB', 'BUSINESS_PLAN_HUB'],
+            ),
             const ToolkitSectionLayout(
               sectionId: ToolkitSectionIds.learningBrew,
               itemKeys: [

@@ -18,19 +18,19 @@ void main() {
   });
 
   group('ToolkitLayoutEngine Domain Unit Tests', () {
-    test('default layout exposes all 4 canonical sections and all 22 unique tools',
+    test('default layout exposes all 5 canonical sections and all 24 unique tools',
         () {
       final defaults = ToolkitLayoutConfig.defaults();
-      expect(defaults.sections.length, 4);
+      expect(defaults.sections.length, 5);
       expect(defaults.isCustomized, isFalse);
-      expect(defaults.visibleSectionCount, 4);
-      expect(defaults.visibleToolCount, 22);
-      expect(defaults.totalToolCount, 22);
+      expect(defaults.visibleSectionCount, 5);
+      expect(defaults.visibleToolCount, 24);
+      expect(defaults.totalToolCount, 24);
 
       final collectedKeys = <String>[
         for (final s in defaults.sections) ...s.itemKeys,
       ];
-      expect(collectedKeys.length, 22);
+      expect(collectedKeys.length, 24);
       expect(collectedKeys.toSet(), ToolkitSectionIds.allCanonicalItemKeys);
     });
 
@@ -69,8 +69,8 @@ void main() {
 
       final reconciled = ToolkitLayoutEngine.reconcile(corrupted);
 
-      // All 4 sections exist and remain unique
-      expect(reconciled.sections.length, 4);
+      // All 5 sections exist and remain unique
+      expect(reconciled.sections.length, 5);
       expect(
         reconciled.sections.map((s) => s.sectionId).toSet(),
         ToolkitSectionIds.canonicalOrder.toSet(),
@@ -83,7 +83,7 @@ void main() {
       expect(ecoSection.itemKeys, contains('SMART_BREW_AI'));
 
       final allKeys = [for (final s in reconciled.sections) ...s.itemKeys];
-      expect(allKeys.length, 22);
+      expect(allKeys.length, 24);
       expect(allKeys.toSet(), ToolkitSectionIds.allCanonicalItemKeys);
 
       // Unknown / duplicate pin entries cleaned
@@ -112,7 +112,7 @@ void main() {
         () {
       var cfg = ToolkitLayoutConfig.defaults();
 
-      // Move EKOSISTEM_KOMUNITAS to top
+      // Move PRO_BUSINESS_SUITE / EKOSISTEM_KOMUNITAS ordering test
       final moveRes = ToolkitLayoutEngine.moveSectionStep(
         cfg,
         ToolkitSectionIds.ecosystem,
@@ -120,7 +120,7 @@ void main() {
       );
       expect(moveRes.changed, isTrue);
       cfg = moveRes.config;
-      expect(cfg.sections.first.sectionId, ToolkitSectionIds.ecosystem);
+      expect(cfg.sections[1].sectionId, ToolkitSectionIds.ecosystem);
       expect(cfg.isCustomized, isTrue);
 
       // Transfer LIVE_BREW_QR from EKOSISTEM_KOMUNITAS to LEARNING_BREW index 0
@@ -186,7 +186,7 @@ void main() {
       for (final preset in ToolkitPresetId.values) {
         final cfg = ToolkitLayoutConfig.fromPreset(preset);
         final reconciled = ToolkitLayoutEngine.reconcile(cfg);
-        expect(reconciled.visibleToolCount, 22);
+        expect(reconciled.visibleToolCount, 24);
       }
 
       final cafePreset =
@@ -213,8 +213,8 @@ void main() {
       final loadedB = await repo.load(userId: 'barista_b');
       final loadedGuest = await repo.load(userId: 'guest');
 
-      expect(loadedA.sections.first.sectionId, ToolkitSectionIds.extractionAi);
-      expect(loadedB.sections.first.sectionId, ToolkitSectionIds.learningBrew);
+      expect(loadedA.sections[1].sectionId, ToolkitSectionIds.extractionAi);
+      expect(loadedB.sections[1].sectionId, ToolkitSectionIds.learningBrew);
       expect(loadedGuest.isCustomized, isFalse);
     });
 
@@ -230,7 +230,7 @@ void main() {
 
       ctrl.moveSectionStep(ToolkitSectionIds.ecosystem, -1);
       expect(
-        container.read(toolkitLayoutProvider).config.sections.first.sectionId,
+        container.read(toolkitLayoutProvider).config.sections[1].sectionId,
         ToolkitSectionIds.ecosystem,
       );
       expect(container.read(toolkitLayoutProvider).canUndo, isTrue);
@@ -383,8 +383,24 @@ void main() {
             .tap(find.byKey(const Key('toolkit_layout_settings_button')));
         await tester.pumpAndSettle();
 
-        // Switch to Posisi Alat tab and move GAME_BREW_3D to EKOSISTEM_KOMUNITAS
+        // Switch to Posisi Alat tab, select LEARNING_BREW, and move GAME_BREW_3D to EKOSISTEM_KOMUNITAS
         await tester.tap(find.byKey(const Key('layout_tab_tools')));
+        await tester.pumpAndSettle();
+
+        final learningChip = find.byKey(
+            const Key('section_filter_${ToolkitSectionIds.learningBrew}'));
+        await tester.scrollUntilVisible(
+          learningChip,
+          120,
+          scrollable: find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(learningChip);
         await tester.pumpAndSettle();
 
         final moveGameBrew = find.byKey(const Key('tool_move_GAME_BREW_3D'));

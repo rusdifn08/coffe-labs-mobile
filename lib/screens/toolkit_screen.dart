@@ -34,6 +34,8 @@ import '../features/barista_toolkit/presentation/ebook_reader/ebook_library_scre
 import '../features/game_brew/presentation/screens/game_brew_dual_hub_screen.dart';
 import '../features/barista_toolkit/presentation/lms_academy/barista_lms_courses_screen.dart';
 import '../features/live_brew/presentation/screens/customer_live_brew_tracker_screen.dart';
+import '../features/plan_hub/presentation/screens/business_plan_hub_screen.dart';
+import '../features/plan_hub/presentation/screens/pro_plan_hub_screen.dart';
 
 class ToolkitScreen extends StatefulWidget {
   const ToolkitScreen({super.key});
@@ -87,6 +89,36 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
     required bool lockLab,
   }) {
     final items = <ToolkitItem>[
+      // 0. Pro & Business Plan Suite
+      ToolkitItem(
+        featureKey: 'PRO_PLAN_HUB',
+        title: 'Pro Plan',
+        subtitle: isEn
+            ? 'Pro settings, calibration & smart tools'
+            : 'Pengaturan Pro, Smart Brew & kalibrasi',
+        iconType: 'pro_plan',
+        fallbackIcon: CupertinoIcons.rosette,
+        primaryColor: const Color(0xFF8D4E00),
+        secondaryColor: const Color(0xFFECA400),
+        gradientColors: const [Color(0xFFFFF8E1), Color(0xFFFFE082)],
+        destination: const ProPlanHubScreen(),
+        isLocked: false,
+      ),
+      ToolkitItem(
+        featureKey: 'BUSINESS_PLAN_HUB',
+        title: 'Business Plan',
+        subtitle: isEn
+            ? 'Google Review QR, Marketplace, Radar & POS'
+            : 'Google Review QR, Marketplace, Radar & POS',
+        iconType: 'business_plan',
+        fallbackIcon: CupertinoIcons.building_2_fill,
+        primaryColor: const Color(0xFF5C3A21),
+        secondaryColor: const Color(0xFFD4AF37),
+        gradientColors: const [Color(0xFFEFEBE9), Color(0xFFD7CCC8)],
+        destination: const BusinessPlanHubScreen(),
+        isLocked: false,
+      ),
+
       // 1. Lab Ekstraksi & AI
       ToolkitItem(
         featureKey: 'SMART_BREW_AI',
@@ -410,6 +442,26 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
 
   Map<String, ToolkitSectionMeta> _buildSectionMetaMap(bool isEn) {
     return {
+      ToolkitSectionIds.proBusinessSuite: ToolkitSectionMeta(
+        sectionId: ToolkitSectionIds.proBusinessSuite,
+        title: 'Pro & Business',
+        subtitle: isEn
+            ? 'Pro Plan settings & Business Cafe growth suite'
+            : 'Pengaturan Pro Plan & paket Business kafe',
+        icon: const Icon(
+          Icons.workspace_premium_rounded,
+          size: 19,
+          color: Color(0xFF8D4E00),
+        ),
+        badgeBg: const Color(0xFFFFF8E1),
+        borderColor: const Color(0xFFFFD54F),
+        trailingBuilder: (_, _) => _SectionBadgePill(
+          label: 'PLAN SUITE',
+          bg: const Color(0xFFFFF8E1),
+          border: const Color(0xFFFFD54F),
+          textColor: const Color(0xFF8D4E00),
+        ),
+      ),
       ToolkitSectionIds.learningBrew: ToolkitSectionMeta(
         sectionId: ToolkitSectionIds.learningBrew,
         title: 'Learning Brew',
