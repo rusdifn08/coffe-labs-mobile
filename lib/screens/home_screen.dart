@@ -218,7 +218,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Quick Access Section (Social, Marketplace, Beans Radar)
+                  // Quick Access Section (Social, Live Brew, Beans Radar)
                   HomeQuickAccessSection(isEn: isEn),
                   if (_isAdmin) ...[
                     const SizedBox(height: 14),
