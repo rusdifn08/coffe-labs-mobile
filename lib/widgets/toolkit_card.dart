@@ -46,6 +46,8 @@ class ToolkitSectionHeader extends StatelessWidget {
   final Color badgeBg;
   final Color borderColor;
   final Widget? trailing;
+  final VoidCallback? onTap;
+  final bool? isCollapsed;
 
   const ToolkitSectionHeader({
     super.key,
@@ -55,11 +57,13 @@ class ToolkitSectionHeader extends StatelessWidget {
     required this.badgeBg,
     required this.borderColor,
     this.trailing,
+    this.onTap,
+    this.isCollapsed,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final row = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Container(
@@ -80,6 +84,8 @@ class ToolkitSectionHeader extends StatelessWidget {
             children: [
               Text(
                 title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 14,
@@ -102,16 +108,51 @@ class ToolkitSectionHeader extends StatelessWidget {
             ],
           ),
         ),
-        ?trailing,
+        if (trailing != null) ...[
+          const SizedBox(width: 6),
+          trailing!,
+        ],
+        if (onTap != null || isCollapsed != null) ...[
+          const SizedBox(width: 4),
+          Icon(
+            isCollapsed == true
+                ? Icons.keyboard_arrow_down_rounded
+                : Icons.keyboard_arrow_up_rounded,
+            size: 18,
+            color: AppTheme.textMuted,
+          ),
+        ],
       ],
+    );
+
+    if (onTap == null) return row;
+
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: row,
+        ),
+      ),
     );
   }
 }
 
 class ToolkitCard extends StatelessWidget {
   final ToolkitItem tool;
+  final bool compact;
+  final bool listMode;
 
-  const ToolkitCard({super.key, required this.tool});
+  const ToolkitCard({
+    super.key,
+    required this.tool,
+    this.compact = false,
+    this.listMode = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -123,16 +164,30 @@ class ToolkitCard extends StatelessWidget {
     if (hasProviderScope &&
         tool.featureKey != null &&
         tool.featureKey!.isNotEmpty) {
-      return _LiveLockedToolkitCard(tool: tool);
+      return _LiveLockedToolkitCard(
+        tool: tool,
+        compact: compact,
+        listMode: listMode,
+      );
     }
-    return _ToolkitCardSurface(tool: tool);
+    return _ToolkitCardSurface(
+      tool: tool,
+      compact: compact,
+      listMode: listMode,
+    );
   }
 }
 
 class _LiveLockedToolkitCard extends ConsumerWidget {
   final ToolkitItem tool;
+  final bool compact;
+  final bool listMode;
 
-  const _LiveLockedToolkitCard({required this.tool});
+  const _LiveLockedToolkitCard({
+    required this.tool,
+    this.compact = false,
+    this.listMode = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -163,6 +218,8 @@ class _LiveLockedToolkitCard extends ConsumerWidget {
 
     return _ToolkitCardSurface(
       tool: tool,
+      compact: compact,
+      listMode: listMode,
       control: effectiveControl,
       isAdmin: isAdmin,
       onRefreshStatus: () =>
@@ -184,6 +241,8 @@ class _LiveLockedToolkitCard extends ConsumerWidget {
 
 class _ToolkitCardSurface extends StatelessWidget {
   final ToolkitItem tool;
+  final bool compact;
+  final bool listMode;
   final FeatureControlItem? control;
   final bool isAdmin;
   final VoidCallback? onRefreshStatus;
@@ -191,6 +250,8 @@ class _ToolkitCardSurface extends StatelessWidget {
 
   const _ToolkitCardSurface({
     required this.tool,
+    this.compact = false,
+    this.listMode = false,
     this.control,
     this.isAdmin = false,
     this.onRefreshStatus,
@@ -283,154 +344,235 @@ class _ToolkitCardSurface extends StatelessWidget {
               _defaultNavigate(context);
             }
           },
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 9),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Opacity(
-                      opacity: adminLocked ? 0.72 : 1.0,
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: tool.gradientColors,
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        alignment: Alignment.center,
-                        child: tool.fallbackIcon != null
-                            ? Icon(tool.fallbackIcon,
-                                color: tool.primaryColor, size: 18)
-                            : ToolkitVectorIcon(
-                                type: tool.iconType,
-                                size: 18,
-                                primaryColor: tool.primaryColor,
-                                secondaryColor: tool.secondaryColor,
-                              ),
+          child: listMode
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      _buildIconBox(
+                        boxSize: 36,
+                        iconSize: 19,
+                        adminLocked: adminLocked,
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    if (adminLocked)
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: pillBg,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: borderColor,
-                              width: 0.9,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                CupertinoIcons.lock_fill,
-                                size: 9,
-                                color: statusAccent,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              tool.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: adminLocked
+                                    ? AppTheme.textDark.withValues(alpha: 0.82)
+                                    : AppTheme.textDark,
+                                letterSpacing: -0.2,
                               ),
-                              const SizedBox(width: 2.5),
-                              Flexible(
-                                child: Text(
-                                  control!.effectiveBadgeLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 8,
-                                    fontWeight: FontWeight.w900,
-                                    color: statusAccent,
-                                    letterSpacing: 0.3,
-                                  ),
+                            ),
+                            if (effectiveSubtitle.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                effectiveSubtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: adminLocked
+                                      ? FontWeight.w700
+                                      : FontWeight.normal,
+                                  color: adminLocked
+                                      ? statusAccent
+                                      : AppTheme.textMuted,
                                 ),
                               ),
                             ],
-                          ),
-                        ),
-                      )
-                    else if (tool.isLocked)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF3E0),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                              color: const Color(0xFFFFB74D), width: 0.8),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(CupertinoIcons.lock_fill,
-                                size: 9, color: Color(0xFFE65100)),
-                            SizedBox(width: 2.5),
-                            Text(
-                              'PRO',
-                              style: TextStyle(
-                                fontSize: 8.5,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFFE65100),
-                                letterSpacing: 0.4,
-                              ),
-                            ),
                           ],
                         ),
-                      )
-                    else
-                      Icon(
-                        CupertinoIcons.chevron_forward,
-                        size: 13,
-                        color: AppTheme.textMuted.withValues(alpha: 0.45),
                       ),
-                  ],
+                      const SizedBox(width: 8),
+                      _buildTrailingIndicator(
+                        adminLocked: adminLocked,
+                        statusAccent: statusAccent,
+                        pillBg: pillBg,
+                        borderColor: borderColor,
+                      ),
+                    ],
+                  ),
+                )
+              : Padding(
+                  padding: compact
+                      ? const EdgeInsets.fromLTRB(9, 8, 9, 7)
+                      : const EdgeInsets.fromLTRB(12, 10, 12, 9),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          _buildIconBox(
+                            boxSize: compact ? 28 : 32,
+                            iconSize: compact ? 15 : 18,
+                            adminLocked: adminLocked,
+                          ),
+                          const SizedBox(width: 4),
+                          _buildTrailingIndicator(
+                            adminLocked: adminLocked,
+                            statusAccent: statusAccent,
+                            pillBg: pillBg,
+                            borderColor: borderColor,
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: compact ? 6 : 7),
+                      Text(
+                        tool.title,
+                        maxLines: compact ? 2 : 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: compact ? 11 : 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: adminLocked
+                              ? AppTheme.textDark.withValues(alpha: 0.82)
+                              : AppTheme.textDark,
+                          letterSpacing: -0.2,
+                          height: 1.15,
+                        ),
+                      ),
+                      if (!compact && effectiveSubtitle.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          effectiveSubtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: adminLocked
+                                ? FontWeight.w700
+                                : FontWeight.normal,
+                            color: adminLocked
+                                ? statusAccent
+                                : AppTheme.textMuted,
+                            height: 1.2,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 7),
-                Text(
-                  tool.title,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildIconBox({
+    required double boxSize,
+    required double iconSize,
+    required bool adminLocked,
+  }) {
+    return Opacity(
+      opacity: adminLocked ? 0.72 : 1.0,
+      child: Container(
+        width: boxSize,
+        height: boxSize,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: tool.gradientColors,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(9),
+        ),
+        alignment: Alignment.center,
+        child: tool.fallbackIcon != null
+            ? Icon(tool.fallbackIcon, color: tool.primaryColor, size: iconSize)
+            : ToolkitVectorIcon(
+                type: tool.iconType,
+                size: iconSize,
+                primaryColor: tool.primaryColor,
+                secondaryColor: tool.secondaryColor,
+              ),
+      ),
+    );
+  }
+
+  Widget _buildTrailingIndicator({
+    required bool adminLocked,
+    required Color statusAccent,
+    required Color pillBg,
+    required Color borderColor,
+  }) {
+    if (adminLocked) {
+      return Flexible(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+          decoration: BoxDecoration(
+            color: pillBg,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: borderColor, width: 0.9),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(CupertinoIcons.lock_fill, size: 9, color: statusAccent),
+              const SizedBox(width: 2.5),
+              Flexible(
+                child: Text(
+                  control!.effectiveBadgeLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: adminLocked
-                        ? AppTheme.textDark.withValues(alpha: 0.82)
-                        : AppTheme.textDark,
-                    letterSpacing: -0.2,
-                    height: 1.15,
+                    fontSize: 8,
+                    fontWeight: FontWeight.w900,
+                    color: statusAccent,
+                    letterSpacing: 0.3,
                   ),
                 ),
-                if (effectiveSubtitle.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    effectiveSubtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight:
-                          adminLocked ? FontWeight.w700 : FontWeight.normal,
-                      color: adminLocked ? statusAccent : AppTheme.textMuted,
-                      height: 1.2,
-                    ),
-                  ),
-                ],
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-      ),
+      );
+    }
+    if (tool.isLocked) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF3E0),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: const Color(0xFFFFB74D), width: 0.8),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(CupertinoIcons.lock_fill, size: 9, color: Color(0xFFE65100)),
+            SizedBox(width: 2.5),
+            Text(
+              'PRO',
+              style: TextStyle(
+                fontSize: 8.5,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFFE65100),
+                letterSpacing: 0.4,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Icon(
+      CupertinoIcons.chevron_forward,
+      size: 13,
+      color: AppTheme.textMuted.withValues(alpha: 0.45),
     );
   }
 }

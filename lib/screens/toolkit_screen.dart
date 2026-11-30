@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/auth_service.dart';
 import '../services/language_service.dart';
 import '../services/trial_service.dart';
@@ -23,6 +25,10 @@ import 'social_coffee_screen.dart';
 import 'tds_extraction_screen.dart';
 import 'water_recipe_screen.dart';
 import '../features/annotation_studio/presentation/studio_ai_hub_screen.dart';
+import '../features/barista_toolkit/layout/controllers/toolkit_layout_controller.dart';
+import '../features/barista_toolkit/layout/domain/toolkit_layout_models.dart';
+import '../features/barista_toolkit/layout/presentation/screens/toolkit_layout_settings_screen.dart';
+import '../features/barista_toolkit/layout/presentation/toolkit_catalog_snapshot.dart';
 import '../features/barista_toolkit/presentation/brew_doctor/brew_doctor_compass_screen.dart';
 import '../features/barista_toolkit/presentation/ebook_reader/ebook_library_screen.dart';
 import '../features/game_brew/presentation/screens/game_brew_dual_hub_screen.dart';
@@ -65,7 +71,8 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       setState(() {
         _currentUser = user;
         _isTrial = trial &&
-            (user == null || (!user.isPro && !user.isBusiness && !user.isAdmin));
+            (user == null ||
+                (!user.isPro && !user.isBusiness && !user.isAdmin));
       });
     }
   }
@@ -74,26 +81,19 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
     if (mounted) setState(() {});
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final isEn = LanguageService.isEnglish;
-    final lockSmartBrew = TrialService.isToolkitItemLocked(
-      isTrial: _isTrial,
-      sectionId: 'smart_brew',
-      user: _currentUser,
-    );
-    final lockLab = TrialService.isToolkitItemLocked(
-      isTrial: _isTrial,
-      sectionId: 'lab',
-      user: _currentUser,
-    );
-
-    // 1. Lab Ekstraksi & AI
-    final List<ToolkitItem> extractionTools = [
+  Map<String, ToolkitItem> _buildItemRegistry({
+    required bool isEn,
+    required bool lockSmartBrew,
+    required bool lockLab,
+  }) {
+    final items = <ToolkitItem>[
+      // 1. Lab Ekstraksi & AI
       ToolkitItem(
         featureKey: 'SMART_BREW_AI',
         title: isEn ? 'Smart Brew Dial-In' : 'Smart Brew AI',
-        subtitle: isEn ? 'Roast, process & cup prediction' : 'Kalkulator Smart Brew & profil rasa',
+        subtitle: isEn
+            ? 'Roast, process & cup prediction'
+            : 'Kalkulator Smart Brew & profil rasa',
         iconType: 'smart_brew_ai',
         fallbackIcon: Icons.auto_awesome_rounded,
         primaryColor: AppTheme.primaryBrown,
@@ -105,7 +105,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'AI_BEAN_SCANNER',
         title: isEn ? 'AI Bean Studio' : 'Studio AI',
-        subtitle: isEn ? 'Train custom coffee bag models' : 'Latih AI kenali kemasan kopi baru',
+        subtitle: isEn
+            ? 'Train custom coffee bag models'
+            : 'Latih AI kenali kemasan kopi baru',
         iconType: 'studio_ai',
         fallbackIcon: CupertinoIcons.camera_viewfinder,
         primaryColor: const Color(0xFFD4AF37),
@@ -117,7 +119,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'DIAL_IN_ASSISTANT',
         title: isEn ? 'Dial-In Assistant' : 'Asisten Dial-In',
-        subtitle: isEn ? 'Fix sour, bitter & channeling' : 'Solusi asam, pahit & channeling',
+        subtitle: isEn
+            ? 'Fix sour, bitter & channeling'
+            : 'Solusi asam, pahit & channeling',
         iconType: 'dialin',
         fallbackIcon: Icons.tune_rounded,
         primaryColor: const Color(0xFFC2185B),
@@ -129,7 +133,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'GRINDER_MATRIX',
         title: isEn ? 'Grinder Click Matrix' : 'Matriks Grinder',
-        subtitle: isEn ? 'C40, 1Zpresso, Timemore, Ode' : 'Konversi klik C40, 1Zpresso, Ode',
+        subtitle: isEn
+            ? 'C40, 1Zpresso, Timemore, Ode'
+            : 'Konversi klik C40, 1Zpresso, Ode',
         iconType: 'grinder',
         fallbackIcon: Icons.grain_rounded,
         primaryColor: const Color(0xFF4527A0),
@@ -141,7 +147,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'FOUR_SIX_CALC',
         title: isEn ? '4:6 Method Calc' : 'Kalkulator 4:6',
-        subtitle: isEn ? 'Kasuya 4:6 sweet/acid & body' : 'Metode Kasuya 40% rasa & 60% body',
+        subtitle: isEn
+            ? 'Kasuya 4:6 sweet/acid & body'
+            : 'Metode Kasuya 40% rasa & 60% body',
         iconType: 'foursix',
         fallbackIcon: Icons.calculate_rounded,
         primaryColor: const Color(0xFFE65100),
@@ -153,7 +161,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'TDS_EXTRACTION',
         title: isEn ? 'SCA TDS & Extraction' : 'Ekstraksi & TDS',
-        subtitle: isEn ? 'Extraction yield % & Golden Cup' : 'Kalkulator EY (%) & Golden Cup SCA',
+        subtitle: isEn
+            ? 'Extraction yield % & Golden Cup'
+            : 'Kalkulator EY (%) & Golden Cup SCA',
         iconType: 'tds',
         fallbackIcon: Icons.science_rounded,
         primaryColor: const Color(0xFF2E7D32),
@@ -162,14 +172,14 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         destination: const TdsExtractionScreen(),
         isLocked: lockLab,
       ),
-    ];
 
-    // 2. Coffee Science & Beans
-    final List<ToolkitItem> scienceTools = [
+      // 2. Coffee Science & Beans
       ToolkitItem(
         featureKey: 'WATER_CHEMISTRY',
         title: isEn ? 'Water Chemistry' : 'Kimia Air Seduh',
-        subtitle: isEn ? 'SCA, Rao & Lotus drops recipe' : 'Resep mineral air SCA & Lotus',
+        subtitle: isEn
+            ? 'SCA, Rao & Lotus drops recipe'
+            : 'Resep mineral air SCA & Lotus',
         iconType: 'water',
         fallbackIcon: CupertinoIcons.drop_fill,
         primaryColor: const Color(0xFF00838F),
@@ -181,7 +191,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'BEAN_FRESHNESS',
         title: isEn ? 'Bean Freshness' : 'Kesegaran Biji',
-        subtitle: isEn ? 'CO2 degassing & peak flavor' : 'Kurva degassing & puncak rasa',
+        subtitle: isEn
+            ? 'CO2 degassing & peak flavor'
+            : 'Kurva degassing & puncak rasa',
         iconType: 'freshness',
         fallbackIcon: Icons.show_chart_rounded,
         primaryColor: const Color(0xFFD84315),
@@ -193,7 +205,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'SMART_SCALE',
         title: isEn ? 'Smart Scale' : 'Smart Scale Brew',
-        subtitle: isEn ? 'Bluetooth scale & live flow rate' : 'Timbangan Bluetooth & flow-rate',
+        subtitle: isEn
+            ? 'Bluetooth scale & live flow rate'
+            : 'Timbangan Bluetooth & flow-rate',
         iconType: 'scale',
         fallbackIcon: Icons.scale_rounded,
         primaryColor: const Color(0xFF00796B),
@@ -205,7 +219,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'CUPPING_FLAVOR',
         title: isEn ? 'Cupping Flavor' : 'Cupping Flavour',
-        subtitle: isEn ? 'SCA flavor wheel & sensory notes' : 'Roda rasa SCA & profil sensorik',
+        subtitle: isEn
+            ? 'SCA flavor wheel & sensory notes'
+            : 'Roda rasa SCA & profil sensorik',
         iconType: 'cupping',
         fallbackIcon: Icons.donut_large_rounded,
         primaryColor: const Color(0xFFF57C00),
@@ -214,10 +230,8 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         destination: const FlavorWheelScreen(),
         isLocked: lockLab,
       ),
-    ];
 
-    // 3. Ecosystem & Community (Terbuka Bebas untuk Pengunjung)
-    final List<ToolkitItem> ecosystemTools = [
+      // 3. Ecosystem & Community
       ToolkitItem(
         featureKey: 'MARKETPLACE_KOPI',
         title: isEn ? 'Marketplace' : 'Marketplace Kopi',
@@ -234,7 +248,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ),
       ToolkitItem(
         featureKey: 'COFFEE_ROASTERY',
-        title: isEn ? 'Coffee Roastery' : 'Coffee Roastery',
+        title: 'Coffee Roastery',
         subtitle: isEn
             ? 'Roastery directory, lineups & Business Studio'
             : 'Direktori roastery, lineup & Studio Bisnis',
@@ -248,7 +262,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ),
       ToolkitItem(
         featureKey: 'BEANS_RADAR',
-        title: isEn ? 'Beans Radar' : 'Beans Radar',
+        title: 'Beans Radar',
         subtitle: isEn
             ? 'Roasteries & specialty bean sellers'
             : 'Roastery & kafe penjual biji kopi',
@@ -262,7 +276,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ),
       ToolkitItem(
         featureKey: 'CAFE_RADAR',
-        title: isEn ? 'Cafe Radar' : 'Cafe Radar',
+        title: 'Cafe Radar',
         subtitle: isEn
             ? 'Explore cafes, coffee shops & slow bars'
             : 'Jelajahi cafe, resto & tempat ngopi',
@@ -277,7 +291,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'JURNAL_BREW',
         title: isEn ? 'Brew Journal' : 'Jurnal Brew',
-        subtitle: isEn ? 'Extraction logs & sensory ratings' : 'Catatan ekstraksi & log seduh',
+        subtitle: isEn
+            ? 'Extraction logs & sensory ratings'
+            : 'Catatan ekstraksi & log seduh',
         iconType: 'journal',
         fallbackIcon: Icons.menu_book_rounded,
         primaryColor: const Color(0xFF303F9F),
@@ -288,8 +304,10 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ),
       ToolkitItem(
         featureKey: 'SOCIAL_COFFEE',
-        title: isEn ? 'Social Coffee' : 'Social Coffee',
-        subtitle: isEn ? 'Barista community & recipe sharing' : 'Komunitas barista & diskusi resep',
+        title: 'Social Coffee',
+        subtitle: isEn
+            ? 'Barista community & recipe sharing'
+            : 'Komunitas barista & diskusi resep',
         iconType: 'social',
         fallbackIcon: CupertinoIcons.chat_bubble_2_fill,
         primaryColor: const Color(0xFFAD1457),
@@ -301,7 +319,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'FAVORITE_RECIPES',
         title: isEn ? 'Favorites' : 'Favorite',
-        subtitle: isEn ? 'Saved champion recipes collection' : 'Koleksi resep seduh favorit Anda',
+        subtitle: isEn
+            ? 'Saved champion recipes collection'
+            : 'Koleksi resep seduh favorit Anda',
         iconType: 'favorite',
         fallbackIcon: CupertinoIcons.heart_fill,
         primaryColor: const Color(0xFFD32F2F),
@@ -313,7 +333,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'LIVE_BREW_QR',
         title: 'Live Brew QR',
-        subtitle: isEn ? 'Track live barista pour & cheers' : 'Lacak seduhan barista live via QR',
+        subtitle: isEn
+            ? 'Track live barista pour & cheers'
+            : 'Lacak seduhan barista live via QR',
         iconType: 'live_brew',
         fallbackIcon: Icons.qr_code_2_rounded,
         primaryColor: const Color(0xFF8D4E00),
@@ -322,16 +344,12 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         destination: const CustomerLiveBrewTrackerScreen(),
         isLocked: false,
       ),
-    ];
 
-    // 4. Learning Brew (4 Cards: Game Brew V60, E-Book DRM, Akademi LMS, Brew Doctor)
-    final List<ToolkitItem> learningBrewTools = [
+      // 4. Learning Brew
       ToolkitItem(
         featureKey: 'GAME_BREW_3D',
         title: isEn ? 'Game Brew Studio' : 'Game Brew 3D',
-        subtitle: isEn
-            ? 'Manual Brew 3D & Latte Art CFD'
-            : 'Manual Brew 3D & Latte Art CFD',
+        subtitle: 'Manual Brew 3D & Latte Art CFD',
         iconType: 'game_brew',
         fallbackIcon: Icons.videogame_asset_rounded,
         primaryColor: const Color(0xFF7B3F00),
@@ -343,7 +361,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'EBOOK_DRM_LIBRARY',
         title: isEn ? 'Coffee E-Book Library' : 'Pustaka E-Book Kopi',
-        subtitle: isEn ? '12 full-length PDF & EPUB3 books' : '12 buku kopi asli PDF & EPUB3',
+        subtitle: isEn
+            ? '12 full-length PDF & EPUB3 books'
+            : '12 buku kopi asli PDF & EPUB3',
         iconType: 'ebook_drm',
         fallbackIcon: CupertinoIcons.book_circle_fill,
         primaryColor: const Color(0xFF4E342E),
@@ -355,7 +375,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'LMS_EBOOK_ACADEMY',
         title: isEn ? 'Barista LMS Academy' : 'Akademi Barista LMS',
-        subtitle: isEn ? 'HD video courses, labs & quizzes' : 'Kursus video HD, lab & kuis',
+        subtitle: isEn
+            ? 'HD video courses, labs & quizzes'
+            : 'Kursus video HD, lab & kuis',
         iconType: 'lms_academy',
         fallbackIcon: Icons.school_rounded,
         primaryColor: const Color(0xFF0369A1),
@@ -367,7 +389,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ToolkitItem(
         featureKey: 'BREW_DOCTOR',
         title: isEn ? 'Brew Doctor & Compass' : 'Brew Doctor & Kompas',
-        subtitle: isEn ? 'Fix sour, bitter & SCA plot' : 'Diagnosa asam, pahit & kompas SCA',
+        subtitle: isEn
+            ? 'Fix sour, bitter & SCA plot'
+            : 'Diagnosa asam, pahit & kompas SCA',
         iconType: 'brew_doctor',
         fallbackIcon: Icons.medical_services_rounded,
         primaryColor: const Color(0xFF2E7D32),
@@ -378,257 +402,610 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
       ),
     ];
 
-    return Scaffold(
-      backgroundColor: AppTheme.bgCream,
-      appBar: AppBar(
-        title: Text(isEn ? 'Barista Precision Toolkit' : 'Barista Toolkit'),
-        centerTitle: true,
-      ),
-      body: CustomScrollView(
-        cacheExtent: 640,
-        physics: const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics(),
-        ),
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Header Card (Compact Professional Suite Banner without description)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          AppTheme.primaryBrown,
-                          AppTheme.primaryBrown.withValues(alpha: 0.9),
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.primaryBrown.withValues(alpha: 0.16),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: AppTheme.accentGold.withValues(alpha: 0.22),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: const Text(
-                                  'PROFESSIONAL PRO SUITE',
-                                  style: TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.7,
-                                    color: AppTheme.accentGold,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                isEn ? 'Complete Barista Suite' : 'Peralatan Presisi Barista',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(CupertinoIcons.sparkles, color: AppTheme.accentGold, size: 20),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
+    return {
+      for (final item in items)
+        if (item.featureKey != null) item.featureKey!: item,
+    };
+  }
 
-                  // Section 1: Learning Brew (4 Cards)
-                  ToolkitSectionHeader(
-                    icon: const Icon(Icons.auto_stories_rounded, size: 19, color: Color(0xFF5C3A21)),
-                    title: 'Learning Brew',
-                    subtitle: isEn ? 'Game V60, DRM e-books, HLS LMS & Brew Doctor' : 'Game V60, E-Book DRM, Video LMS & Brew Doctor',
-                    badgeBg: const Color(0xFFFFF8E1),
-                    borderColor: const Color(0xFFFFE082),
-                    trailing: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF8E1),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: const Color(0xFFFFD54F), width: 0.8),
-                      ),
-                      child: const Text(
-                        '4 MODUL',
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF8D4E00),
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
+  Map<String, ToolkitSectionMeta> _buildSectionMetaMap(bool isEn) {
+    return {
+      ToolkitSectionIds.learningBrew: ToolkitSectionMeta(
+        sectionId: ToolkitSectionIds.learningBrew,
+        title: 'Learning Brew',
+        subtitle: isEn
+            ? 'Game V60, DRM e-books, HLS LMS & Brew Doctor'
+            : 'Game V60, E-Book DRM, Video LMS & Brew Doctor',
+        icon: const Icon(
+          Icons.auto_stories_rounded,
+          size: 19,
+          color: Color(0xFF5C3A21),
+        ),
+        badgeBg: const Color(0xFFFFF8E1),
+        borderColor: const Color(0xFFFFE082),
+        trailingBuilder: (visibleCount, _) => _SectionBadgePill(
+          label: '$visibleCount MODUL',
+          bg: const Color(0xFFFFF8E1),
+          border: const Color(0xFFFFD54F),
+          textColor: const Color(0xFF8D4E00),
+        ),
+      ),
+      ToolkitSectionIds.ecosystem: ToolkitSectionMeta(
+        sectionId: ToolkitSectionIds.ecosystem,
+        title: isEn ? 'Ecosystem & Community' : 'Ekosistem & Komunitas',
+        subtitle: isEn
+            ? 'Marketplace, roasteries & radar'
+            : 'Marketplace, roastery, radar & komunitas',
+        icon: const EcosystemSectionIcon(size: 20),
+        badgeBg: const Color(0xFFEFEBE9),
+        borderColor: const Color(0xFFD7CCC8),
+        trailingBuilder: (_, _) => _SectionBadgePill(
+          label: isEn ? 'FREE ACCESS' : 'AKSES BEBAS',
+          bg: const Color(0xFFE8F5E9),
+          border: const Color(0xFFA5D6A7),
+          textColor: const Color(0xFF2E7D32),
+        ),
+      ),
+      ToolkitSectionIds.extractionAi: ToolkitSectionMeta(
+        sectionId: ToolkitSectionIds.extractionAi,
+        title: isEn ? 'Extraction & AI Lab' : 'Lab Ekstraksi & AI',
+        subtitle: isEn
+            ? 'Smart AI, clicks & yield'
+            : 'Smart AI, kalibrasi rasa & yield',
+        icon: const LabSectionIcon(size: 20),
+        badgeBg: const Color(0xFFFCE4EC),
+        borderColor: const Color(0xFFF8BBD0),
+        trailingBuilder: (_, isTrial) =>
+            isTrial ? const _ProSectionBadge() : null,
+      ),
+      ToolkitSectionIds.coffeeScience: ToolkitSectionMeta(
+        sectionId: ToolkitSectionIds.coffeeScience,
+        title: isEn ? 'Coffee Science & Freshness' : 'Sains Kopi & Kesegaran',
+        subtitle: isEn
+            ? 'Water minerals & degassing'
+            : 'Mineral air, degassing & sensorik',
+        icon: const ScienceSectionIcon(size: 20),
+        badgeBg: const Color(0xFFE0F7FA),
+        borderColor: const Color(0xFFB2EBF2),
+        trailingBuilder: (_, isTrial) =>
+            isTrial ? const _ProSectionBadge() : null,
+      ),
+    };
+  }
+
+  ToolkitCatalogSnapshot _buildCatalogSnapshot({
+    required bool isEn,
+    required Map<String, ToolkitSectionMeta> sectionsById,
+    required Map<String, ToolkitItem> itemByKey,
+  }) {
+    final toolsByKey = <String, ToolkitToolMeta>{
+      for (final entry in itemByKey.entries)
+        entry.key: ToolkitToolMeta(
+          featureKey: entry.key,
+          title: entry.value.title,
+          subtitle: entry.value.subtitle,
+          iconType: entry.value.iconType,
+          fallbackIcon: entry.value.fallbackIcon,
+          primaryColor: entry.value.primaryColor,
+          secondaryColor: entry.value.secondaryColor,
+          gradientColors: entry.value.gradientColors,
+        ),
+    };
+    return ToolkitCatalogSnapshot(
+      sectionsById: sectionsById,
+      toolsByKey: toolsByKey,
+      isEn: isEn,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEn = LanguageService.isEnglish;
+    final lockSmartBrew = TrialService.isToolkitItemLocked(
+      isTrial: _isTrial,
+      sectionId: 'smart_brew',
+      user: _currentUser,
+    );
+    final lockLab = TrialService.isToolkitItemLocked(
+      isTrial: _isTrial,
+      sectionId: 'lab',
+      user: _currentUser,
+    );
+
+    final itemByKey = _buildItemRegistry(
+      isEn: isEn,
+      lockSmartBrew: lockSmartBrew,
+      lockLab: lockLab,
+    );
+    final sectionMetaById = _buildSectionMetaMap(isEn);
+    final catalogSnapshot = _buildCatalogSnapshot(
+      isEn: isEn,
+      sectionsById: sectionMetaById,
+      itemByKey: itemByKey,
+    );
+
+    return _ToolkitLayoutConsumer(
+      builder: (context, layoutConfig, layoutController) {
+        final pinnedItems = <ToolkitItem>[
+          for (final key in layoutConfig.pinnedItemKeys)
+            if (!layoutConfig.hiddenItemKeys.contains(key) &&
+                itemByKey.containsKey(key))
+              itemByKey[key]!,
+        ];
+
+        final resolvedSections = <({
+          ToolkitSectionLayout layout,
+          ToolkitSectionMeta meta,
+          List<ToolkitItem> items,
+        })>[];
+
+        for (final section in layoutConfig.sections) {
+          if (!section.isVisible) continue;
+          final meta = sectionMetaById[section.sectionId];
+          if (meta == null) continue;
+          final visibleItems = <ToolkitItem>[
+            for (final key in section.itemKeys)
+              if (!layoutConfig.hiddenItemKeys.contains(key) &&
+                  itemByKey.containsKey(key))
+                itemByKey[key]!,
+          ];
+          if (visibleItems.isEmpty) continue;
+          resolvedSections.add((
+            layout: section,
+            meta: meta,
+            items: visibleItems,
+          ));
+        }
+
+        final slivers = <Widget>[];
+
+        if (layoutConfig.showBanner) {
+          slivers.add(
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              sliver: SliverToBoxAdapter(
+                child: _buildSuiteBanner(isEn),
               ),
             ),
-          ),
-          _buildSliverGrid(learningBrewTools),
+          );
+        }
 
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-            sliver: SliverToBoxAdapter(
-              child: ToolkitSectionHeader(
-                icon: const EcosystemSectionIcon(size: 20),
-                title: isEn ? 'Ecosystem & Community' : 'Ekosistem & Komunitas',
-                subtitle: isEn ? 'Marketplace, roasteries & radar' : 'Marketplace, roastery, radar & komunitas',
-                badgeBg: const Color(0xFFEFEBE9),
-                borderColor: const Color(0xFFD7CCC8),
-                trailing: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8F5E9),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFA5D6A7), width: 0.8),
+        if (pinnedItems.isNotEmpty) {
+          slivers.add(
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                layoutConfig.showBanner ? 12 : 8,
+                16,
+                10,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: ToolkitSectionHeader(
+                  icon: const Icon(
+                    Icons.push_pin_rounded,
+                    size: 18,
+                    color: Color(0xFF8D4E00),
                   ),
-                  child: Text(
-                    isEn ? 'FREE ACCESS' : 'AKSES BEBAS',
-                    style: const TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF2E7D32),
-                      letterSpacing: 0.4,
-                    ),
+                  title: isEn ? 'Pinned Shortcuts' : 'Disematkan',
+                  subtitle: isEn
+                      ? 'Your priority barista tools'
+                      : 'Akses cepat alat prioritas Anda',
+                  badgeBg: const Color(0xFFFFF8E1),
+                  borderColor: const Color(0xFFFFD54F),
+                  trailing: _SectionBadgePill(
+                    label: '${pinnedItems.length} PIN',
+                    bg: const Color(0xFFFFF8E1),
+                    border: const Color(0xFFFFD54F),
+                    textColor: const Color(0xFF8D4E00),
                   ),
                 ),
               ),
             ),
-          ),
-          _buildSliverGrid(ecosystemTools),
+          );
+          slivers.add(
+            _buildItemsSliver(
+              pinnedItems,
+              density: layoutConfig.gridDensity,
+            ),
+          );
+        }
 
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-            sliver: SliverToBoxAdapter(
-              child: ToolkitSectionHeader(
-                icon: const LabSectionIcon(size: 20),
-                title: isEn ? 'Extraction & AI Lab' : 'Lab Ekstraksi & AI',
-                subtitle: isEn ? 'Smart AI, clicks & yield' : 'Smart AI, kalibrasi rasa & yield',
-                badgeBg: const Color(0xFFFCE4EC),
-                borderColor: const Color(0xFFF8BBD0),
-                trailing: _isTrial
-                    ? Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF3E0),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFFFB74D), width: 0.8),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(CupertinoIcons.lock_fill, size: 10, color: Color(0xFFE65100)),
-                            SizedBox(width: 3),
-                            Text(
-                              'BARISTA PRO',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFFE65100),
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    : null,
+        for (var i = 0; i < resolvedSections.length; i++) {
+          final entry = resolvedSections[i];
+          final isFirstHeader =
+              i == 0 && !layoutConfig.showBanner && pinnedItems.isEmpty;
+          final topSpacing = i == 0 && layoutConfig.showBanner && pinnedItems.isEmpty
+              ? 12.0
+              : (isFirstHeader ? 8.0 : 16.0);
+
+          slivers.add(
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                topSpacing,
+                16,
+                entry.layout.isCollapsed ? 0 : 10,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: ToolkitSectionHeader(
+                  icon: entry.meta.icon,
+                  title: entry.meta.title,
+                  subtitle: entry.meta.subtitle,
+                  badgeBg: entry.meta.badgeBg,
+                  borderColor: entry.meta.borderColor,
+                  trailing: entry.meta.trailingBuilder?.call(
+                    entry.items.length,
+                    _isTrial,
+                  ),
+                  isCollapsed: entry.layout.isCollapsed,
+                  onTap: layoutController == null
+                      ? null
+                      : () => layoutController
+                          .toggleSectionCollapsed(entry.layout.sectionId),
+                ),
               ),
             ),
-          ),
-          _buildSliverGrid(extractionTools),
+          );
 
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
-            sliver: SliverToBoxAdapter(
-              child: ToolkitSectionHeader(
-                icon: const ScienceSectionIcon(size: 20),
-                title: isEn ? 'Coffee Science & Freshness' : 'Sains Kopi & Kesegaran',
-                subtitle: isEn ? 'Water minerals & degassing' : 'Mineral air, degassing & sensorik',
-                badgeBg: const Color(0xFFE0F7FA),
-                borderColor: const Color(0xFFB2EBF2),
-                trailing: _isTrial
-                    ? Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF3E0),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: const Color(0xFFFFB74D), width: 0.8),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(CupertinoIcons.lock_fill, size: 10, color: Color(0xFFE65100)),
-                            SizedBox(width: 3),
-                            Text(
-                              'BARISTA PRO',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFFE65100),
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                      )
-                    : null,
+          if (!entry.layout.isCollapsed) {
+            slivers.add(
+              _buildItemsSliver(
+                entry.items,
+                density: layoutConfig.gridDensity,
               ),
+            );
+          }
+        }
+
+        slivers.add(
+          const SliverToBoxAdapter(
+            child: SizedBox(height: 24),
+          ),
+        );
+
+        return Scaffold(
+          backgroundColor: AppTheme.bgCream,
+          appBar: AppBar(
+            title: Text(isEn ? 'Barista Precision Toolkit' : 'Barista Toolkit'),
+            centerTitle: true,
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: _ToolkitSettingsActionButton(
+                  isCustomized: layoutConfig.isCustomized,
+                  tooltip: isEn
+                      ? 'Customize Toolkit Layout'
+                      : 'Atur Urutan & Posisi Toolkit',
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ToolkitLayoutSettingsScreen(
+                          catalog: catalogSnapshot,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+          body: CustomScrollView(
+            scrollCacheExtent: const ScrollCacheExtent.pixels(640),
+            physics: const BouncingScrollPhysics(
+              parent: AlwaysScrollableScrollPhysics(),
+            ),
+            slivers: slivers,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildSuiteBanner(bool isEn) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppTheme.primaryBrown,
+            AppTheme.primaryBrown.withValues(alpha: 0.9),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.primaryBrown.withValues(alpha: 0.16),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentGold.withValues(alpha: 0.22),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: const Text(
+                    'PROFESSIONAL PRO SUITE',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.7,
+                      color: AppTheme.accentGold,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  isEn ? 'Complete Barista Suite' : 'Peralatan Presisi Barista',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
             ),
           ),
-          _buildSliverGrid(scienceTools, bottomPadding: 24),
+          const SizedBox(width: 10),
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              CupertinoIcons.sparkles,
+              color: AppTheme.accentGold,
+              size: 20,
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildSliverGrid(List<ToolkitItem> items, {double bottomPadding = 0}) {
-    return SliverPadding(
-      padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPadding),
-      sliver: SliverGrid(
-        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: 260,
-          mainAxisExtent: 106,
-          crossAxisSpacing: 10,
-          mainAxisSpacing: 10,
-        ),
-        delegate: SliverChildBuilderDelegate(
-          (context, index) => RepaintBoundary(
-            child: ToolkitCard(tool: items[index]),
+  Widget _buildItemsSliver(
+    List<ToolkitItem> items, {
+    required ToolkitGridDensity density,
+  }) {
+    switch (density) {
+      case ToolkitGridDensity.comfortable2Col:
+        return SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 260,
+              mainAxisExtent: 106,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => RepaintBoundary(
+                child: ToolkitCard(tool: items[index]),
+              ),
+              childCount: items.length,
+            ),
           ),
-          childCount: items.length,
+        );
+      case ToolkitGridDensity.compact3Col:
+        final width = MediaQuery.sizeOf(context).width;
+        final cols = width >= 600 ? 4 : 3;
+        return SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverGrid(
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: cols,
+              mainAxisExtent: 98,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+            ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => RepaintBoundary(
+                child: ToolkitCard(
+                  tool: items[index],
+                  compact: true,
+                ),
+              ),
+              childCount: items.length,
+            ),
+          ),
+        );
+      case ToolkitGridDensity.list1Col:
+        return SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          sliver: SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => Padding(
+                padding: EdgeInsets.only(
+                  bottom: index == items.length - 1 ? 0 : 8,
+                ),
+                child: RepaintBoundary(
+                  child: ToolkitCard(
+                    tool: items[index],
+                    listMode: true,
+                  ),
+                ),
+              ),
+              childCount: items.length,
+            ),
+          ),
+        );
+    }
+  }
+}
+
+class _ToolkitLayoutConsumer extends StatelessWidget {
+  final Widget Function(
+    BuildContext context,
+    ToolkitLayoutConfig config,
+    ToolkitLayoutController? controller,
+  ) builder;
+
+  const _ToolkitLayoutConsumer({required this.builder});
+
+  @override
+  Widget build(BuildContext context) {
+    final hasProviderScope =
+        context.findAncestorWidgetOfExactType<UncontrolledProviderScope>() !=
+                null ||
+            context.findAncestorWidgetOfExactType<ProviderScope>() != null;
+
+    if (!hasProviderScope) {
+      return builder(context, ToolkitLayoutConfig.defaults(), null);
+    }
+
+    return Consumer(
+      builder: (context, ref, _) {
+        final config = ref.watch(
+          toolkitLayoutProvider.select((s) => s.config),
+        );
+        final ctrl = ref.read(toolkitLayoutProvider.notifier);
+        return builder(context, config, ctrl);
+      },
+    );
+  }
+}
+
+class _ToolkitSettingsActionButton extends StatelessWidget {
+  final bool isCustomized;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  const _ToolkitSettingsActionButton({
+    required this.isCustomized,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Material(
+            color: AppTheme.surfaceWhite,
+            borderRadius: BorderRadius.circular(11),
+            child: InkWell(
+              key: const Key('toolkit_layout_settings_button'),
+              borderRadius: BorderRadius.circular(11),
+              onTap: onPressed,
+              child: Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: isCustomized
+                        ? AppTheme.accentAmber.withValues(alpha: 0.75)
+                        : AppTheme.borderWarm,
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: const Icon(
+                  Icons.settings_rounded,
+                  size: 20,
+                  color: AppTheme.primaryBrown,
+                ),
+              ),
+            ),
+          ),
+          if (isCustomized)
+            Positioned(
+              top: -2,
+              right: -2,
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: AppTheme.accentAmber,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppTheme.bgCream, width: 1.5),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionBadgePill extends StatelessWidget {
+  final String label;
+  final Color bg;
+  final Color border;
+  final Color textColor;
+
+  const _SectionBadgePill({
+    required this.label,
+    required this.bg,
+    required this.border,
+    required this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: border, width: 0.8),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 9.5,
+          fontWeight: FontWeight.w800,
+          color: textColor,
+          letterSpacing: 0.4,
         ),
+      ),
+    );
+  }
+}
+
+class _ProSectionBadge extends StatelessWidget {
+  const _ProSectionBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF3E0),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFFFB74D), width: 0.8),
+      ),
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(CupertinoIcons.lock_fill, size: 10, color: Color(0xFFE65100)),
+          SizedBox(width: 3),
+          Text(
+            'BARISTA PRO',
+            style: TextStyle(
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFFE65100),
+              letterSpacing: 0.4,
+            ),
+          ),
+        ],
       ),
     );
   }
