@@ -9,6 +9,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/models/notification_models.dart';
+import '../../../waiter_call/data/waiter_call_push_handler.dart';
 import 'notification_api_service.dart';
 
 final localPushOrchestratorProvider = Provider<LocalPushOrchestrator>((ref) {
@@ -24,6 +25,37 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       await Firebase.initializeApp();
     }
   } catch (_) {}
+
+  final type = (message.data['type'] ?? '').toString().trim().toUpperCase();
+  if (type == 'WAITER_CALL_RING') {
+    final plugin = FlutterLocalNotificationsPlugin();
+    await plugin.initialize(
+      settings: LocalPushOrchestrator.buildInitSettings(),
+    );
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      await plugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(WaiterCallPushHandler.androidChannel);
+    }
+    await WaiterCallPushHandler.showUrgentWaiterNotification(
+      plugin,
+      {
+        ...message.data,
+        if (message.notification?.title != null)
+          'title': message.notification!.title!,
+        if (message.notification?.body != null)
+          'body': message.notification!.body!,
+      },
+    );
+    return;
+  }
+  if (type == 'STOP_WAITER_RING') {
+    final plugin = FlutterLocalNotificationsPlugin();
+    final callId = (message.data['call_id'] ?? '').toString();
+    await WaiterCallPushHandler.cancelCallNotification(plugin, callId);
+    return;
+  }
 
   final payload = PushDeepLinkPayload.fromDataMap({
     ...message.data,
@@ -42,6 +74,13 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 @pragma('vm:entry-point')
 void notificationTapBackgroundHandler(NotificationResponse response) {
   final actionId = response.actionId;
+  if (actionId == WaiterCallPushHandler.actionAckOnTheWay ||
+      actionId == WaiterCallPushHandler.actionAckWait2Min) {
+    unawaited(
+      WaiterCallPushHandler.handleActionResponse(actionId!, response.payload),
+    );
+    return;
+  }
   final payload = PushDeepLinkPayload.tryParsePayload(response.payload);
   if (payload == null || actionId == null || actionId.isEmpty) return;
   if (actionId == 'QUICK_FOLLBACK' ||
@@ -153,10 +192,14 @@ class LocalPushOrchestrator {
         defaultTargetPlatform == TargetPlatform.windows;
   }
 
+  static InitializationSettings buildInitSettings() =>
+      _buildInitializationSettings();
+
   static InitializationSettings _buildInitializationSettings() {
     const android = AndroidInitializationSettings('@mipmap/ic_launcher');
 
     final iosCategories = <DarwinNotificationCategory>[
+      WaiterCallPushHandler.buildIosCategory(),
       DarwinNotificationCategory(
         'SOCIAL_CHAT',
         actions: <DarwinNotificationAction>[
@@ -232,6 +275,9 @@ class LocalPushOrchestrator {
         await androidPlugin.createNotificationChannel(_graphChannel);
         await androidPlugin.createNotificationChannel(_threadsChannel);
         await androidPlugin.createNotificationChannel(_billingChannel);
+        await androidPlugin.createNotificationChannel(
+          WaiterCallPushHandler.androidChannel,
+        );
       }
     }
     _initialized = true;
@@ -285,10 +331,16 @@ class LocalPushOrchestrator {
   }
 
   void _handleForegroundNotificationResponse(NotificationResponse response) {
+    final actionId = response.actionId;
+    if (actionId == WaiterCallPushHandler.actionAckOnTheWay ||
+        actionId == WaiterCallPushHandler.actionAckWait2Min) {
+      unawaited(
+        WaiterCallPushHandler.handleActionResponse(actionId!, response.payload),
+      );
+      return;
+    }
     final payload = PushDeepLinkPayload.tryParsePayload(response.payload);
     if (payload == null) return;
-
-    final actionId = response.actionId;
     if (actionId == 'QUICK_FOLLBACK' ||
         actionId == 'INLINE_REPLY' ||
         actionId == 'MARK_AS_READ') {
@@ -377,6 +429,9 @@ class LocalPushOrchestrator {
         await androidPlugin.createNotificationChannel(_graphChannel);
         await androidPlugin.createNotificationChannel(_threadsChannel);
         await androidPlugin.createNotificationChannel(_billingChannel);
+        await androidPlugin.createNotificationChannel(
+          WaiterCallPushHandler.androidChannel,
+        );
       }
     }
     await _showWithPlugin(plugin, payload);

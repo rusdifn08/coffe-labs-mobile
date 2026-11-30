@@ -1,0 +1,444 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
+
+import '../../../../theme/app_theme.dart';
+import '../../../live_brew/data/live_brew_v2_api_service.dart';
+import '../../../live_brew/domain/live_brew_mirror_models.dart';
+import '../../data/waiter_call_qr_exporter.dart';
+import '../../domain/waiter_call_models.dart';
+
+class WaiterQrStickersTab extends ConsumerStatefulWidget {
+  const WaiterQrStickersTab({super.key});
+
+  @override
+  ConsumerState<WaiterQrStickersTab> createState() => _WaiterQrStickersTabState();
+}
+
+class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
+  final GlobalKey _stickerBoundaryKey = GlobalKey();
+  WaiterStickerTemplate _template = WaiterStickerTemplate.darkAcrylic;
+  String _cafeName = 'Coffee Labs Slow Bar';
+  String _cafeSlug = 'coffee-labs';
+  List<CafeSeatModel> _seats = const [];
+  CafeSeatModel? _selectedSeat;
+  bool _loadingSeats = false;
+  bool _exporting = false;
+
+  static const CafeSeatModel _fallbackSeat = CafeSeatModel(
+    id: 'preview-meja-01',
+    storeId: 'preview-store',
+    seatKind: CafeSeatKind.meja,
+    seatLabel: 'Meja 01',
+    seatSlug: 'meja-01',
+    zoneArea: 'Indoor',
+    capacityPersons: 2,
+    numericFallbackCode: '000000',
+    brandedUrl: 'https://brewingcoffee.vercel.app/call/coffee-labs/meja-01',
+    deepLinkUrl: 'coffeelabs://livebrew/coffee-labs/meja-01',
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _loadWorkspaceSeats();
+  }
+
+  Future<void> _loadWorkspaceSeats() async {
+    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
+      setState(() {
+        _seats = const [_fallbackSeat];
+        _selectedSeat = _fallbackSeat;
+      });
+      return;
+    }
+    setState(() => _loadingSeats = true);
+    try {
+      final ws = await ref.read(liveBrewV2ApiProvider).getBusinessWorkspace();
+      if (!mounted) return;
+      final seatList = ws.seats.isNotEmpty ? ws.seats : const [_fallbackSeat];
+      setState(() {
+        _cafeName = ws.branding.cafeDisplayName;
+        _cafeSlug = ws.branding.cafeSlug.isEmpty ? 'coffee-labs' : ws.branding.cafeSlug;
+        _seats = seatList;
+        _selectedSeat = seatList.first;
+        _loadingSeats = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _seats = const [_fallbackSeat];
+        _selectedSeat = _fallbackSeat;
+        _loadingSeats = false;
+      });
+    }
+  }
+
+  Future<void> _addQuickSeat() async {
+    final ctrl = TextEditingController();
+    final createdLabel = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tambah Meja Baru'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'Contoh: Meja 05',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('Tambah'),
+          ),
+        ],
+      ),
+    );
+    if (createdLabel == null || createdLabel.isEmpty || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final seat = await ref
+          .read(liveBrewV2ApiProvider)
+          .createSeat(seatLabel: createdLabel, zoneArea: 'Indoor');
+      if (!mounted) return;
+      setState(() {
+        _seats = [..._seats.where((s) => s.id != _fallbackSeat.id), seat];
+        _selectedSeat = seat;
+      });
+      messenger.showSnackBar(
+        SnackBar(content: Text('Meja "${seat.seatLabel}" berhasil dibuat!')),
+      );
+    } catch (_) {
+      final slug = createdLabel
+          .toLowerCase()
+          .replaceAll(RegExp(r'[^a-z0-9]+'), '-');
+      final localSeat = CafeSeatModel(
+        id: 'local-$slug',
+        storeId: 'local',
+        seatKind: CafeSeatKind.meja,
+        seatLabel: createdLabel,
+        seatSlug: slug,
+        zoneArea: 'Indoor',
+        capacityPersons: 2,
+        numericFallbackCode: '000001',
+        brandedUrl: buildPublicWaiterCallUrl(_cafeSlug, slug),
+        deepLinkUrl: 'coffeelabs://livebrew/$_cafeSlug/$slug',
+      );
+      setState(() {
+        _seats = [..._seats, localSeat];
+        _selectedSeat = localSeat;
+      });
+    }
+  }
+
+  Future<void> _exportPng() async {
+    final seat = _selectedSeat ?? _fallbackSeat;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _exporting = true);
+    try {
+      final msg = await WaiterCallQrExporter.saveStickerPngFromKey(
+        _stickerBoundaryKey,
+        seat.seatSlug,
+      );
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text(msg)));
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text('Gagal ekspor PNG: $e')));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Future<void> _exportPdf({required bool bulkA4}) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final seat = _selectedSeat ?? _fallbackSeat;
+    final specs = (bulkA4 ? _seats : [seat])
+        .map(
+          (s) => WaiterStickerPrintSpec(
+            seatLabel: s.seatLabel,
+            zoneArea: s.zoneArea,
+            callUrl: buildPublicWaiterCallUrl(_cafeSlug, s.seatSlug),
+          ),
+        )
+        .toList();
+    setState(() => _exporting = true);
+    try {
+      await WaiterCallQrExporter.printPdf(
+        cafeName: _cafeName,
+        seats: specs,
+        template: _template,
+        bulkGridA4: bulkA4,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text('Gagal cetak PDF: $e')));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
+  Future<void> _printThermal() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final seat = _selectedSeat ?? _fallbackSeat;
+    final url = buildPublicWaiterCallUrl(_cafeSlug, seat.seatSlug);
+    try {
+      final granted = await PrintBluetoothThermal.isPermissionBluetoothGranted;
+      final enabled = await PrintBluetoothThermal.bluetoothEnabled;
+      if (!granted || !enabled) {
+        if (!mounted) return;
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Aktifkan Bluetooth & izin printer terlebih dahulu.')),
+        );
+        return;
+      }
+      final paired = await PrintBluetoothThermal.pairedBluetooths;
+      if (!mounted) return;
+      if (paired.isEmpty) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Belum ada printer thermal Bluetooth yang terpasang.')),
+        );
+        return;
+      }
+      final chosen = await showModalBottomSheet<BluetoothInfo>(
+        context: context,
+        builder: (ctx) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(14),
+                child: Text(
+                  'Pilih Printer Thermal Bluetooth',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                ),
+              ),
+              for (final p in paired)
+                ListTile(
+                  leading: const Icon(Icons.print_rounded),
+                  title: Text(p.name),
+                  subtitle: Text(p.macAdress),
+                  onTap: () => Navigator.pop(ctx, p),
+                ),
+            ],
+          ),
+        ),
+      );
+      if (chosen == null || !mounted) return;
+      final ok = await WaiterCallQrExporter.printThermalQrSlip(
+        macAddress: chosen.macAdress,
+        cafeName: _cafeName,
+        seatLabel: '${seat.seatLabel} (${seat.zoneArea})',
+        callUrl: url,
+      );
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(ok ? 'QR meja berhasil dicetak!' : 'Gagal terhubung ke printer.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(content: Text('Printer thermal gagal: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final seat = _selectedSeat ?? _fallbackSeat;
+    final callUrl = buildPublicWaiterCallUrl(_cafeSlug, seat.seatSlug);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Pilih Meja untuk Stiker QR',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.textDark,
+                ),
+              ),
+            ),
+            TextButton.icon(
+              key: const Key('waiter_add_seat_btn'),
+              onPressed: _addQuickSeat,
+              icon: const Icon(Icons.add_rounded, size: 17),
+              label: const Text(
+                'Tambah Meja',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+        if (_loadingSeats)
+          const LinearProgressIndicator(minHeight: 2)
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: _seats.map((s) {
+              final selected = s.id == seat.id;
+              return ChoiceChip(
+                label: Text('${s.seatLabel} (${s.zoneArea})'),
+                selected: selected,
+                onSelected: (_) => setState(() => _selectedSeat = s),
+                selectedColor: AppTheme.primaryBrown,
+                labelStyle: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : AppTheme.textDark,
+                ),
+              );
+            }).toList(),
+          ),
+        const SizedBox(height: 14),
+        const Text(
+          'Tema Stiker / Tent-Card Meja',
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w800,
+            color: AppTheme.textDark,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: WaiterStickerTemplate.values.map((t) {
+            final selected = t == _template;
+            return ChoiceChip(
+              label: Text(t.label),
+              selected: selected,
+              onSelected: (_) => setState(() => _template = t),
+              selectedColor: const Color(0xFF2C1810),
+              labelStyle: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : AppTheme.textDark,
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: RepaintBoundary(
+            key: _stickerBoundaryKey,
+            child: WaiterCallStickerWidget(
+              cafeName: _cafeName,
+              seatLabel: seat.seatLabel,
+              zoneArea: seat.zoneArea,
+              callUrl: callUrl,
+              template: _template,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFECE2D6)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  callUrl,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.primaryBrown,
+                  ),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Salin Link',
+                onPressed: () {
+                  final messenger = ScaffoldMessenger.of(context);
+                  Clipboard.setData(ClipboardData(text: callUrl));
+                  messenger.showSnackBar(
+                    const SnackBar(content: Text('URL Panggil Waiters disalin!')),
+                  );
+                },
+                icon: const Icon(Icons.copy_rounded, size: 17),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            FilledButton.icon(
+              key: const Key('waiter_export_png_btn'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.primaryBrown,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              ),
+              onPressed: _exporting ? null : _exportPng,
+              icon: const Icon(Icons.image_rounded, size: 17),
+              label: const Text(
+                'Simpan PNG 300 DPI',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            OutlinedButton.icon(
+              key: const Key('waiter_export_pdf_a6_btn'),
+              onPressed: _exporting ? null : () => _exportPdf(bulkA4: false),
+              icon: const Icon(Icons.picture_as_pdf_rounded, size: 17),
+              label: const Text(
+                'PDF A6 Meja Ini',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            OutlinedButton.icon(
+              key: const Key('waiter_export_pdf_a4_btn'),
+              onPressed: _exporting ? null : () => _exportPdf(bulkA4: true),
+              icon: const Icon(Icons.grid_view_rounded, size: 17),
+              label: Text(
+                'Cetak Massal A4 (${_seats.length})',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            OutlinedButton.icon(
+              key: const Key('waiter_export_thermal_btn'),
+              onPressed: _exporting ? null : _printThermal,
+              icon: const Icon(Icons.print_rounded, size: 17),
+              label: const Text(
+                'Thermal 58/80mm',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

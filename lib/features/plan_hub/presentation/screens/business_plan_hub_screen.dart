@@ -16,6 +16,7 @@ import '../../../live_brew/presentation/screens/customer_live_brew_tracker_scree
 import '../../../profile/widgets/subscription_checkout_sheet.dart';
 import '../../../review_studio/presentation/screens/google_review_qr_studio_screen.dart';
 import '../../../roastery/screens/business_roastery_studio_screen.dart';
+import '../../../waiter_call/presentation/screens/waiter_call_studio_screen.dart';
 
 class BusinessPlanHubScreen extends ConsumerStatefulWidget {
   const BusinessPlanHubScreen({super.key});
@@ -124,8 +125,8 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
                     ? 'Business Growth & Cafe Setup'
                     : 'Pengaturan Bisnis & Kafe',
                 subtitle: isEn
-                    ? 'Google Review QR, Live Brew tables, Marketplace & Radar'
-                    : 'Stiker Google Review, Meja Live Brew, Marketplace & Radar',
+                    ? 'Google Review QR, Waiter Bell QR, Live Brew & Radar'
+                    : 'QR Google Review, Panggil Waiters, Live Brew & Radar',
                 badgeBg: const Color(0xFFFFF8E1),
                 borderColor: const Color(0xFFFFE082),
               ),
@@ -153,6 +154,19 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
                   badgeBg: const Color(0xFFFFF8E1),
                   badgeFg: const Color(0xFF8D4E00),
                   onTap: () => _openGoogleReviewStudio(hasBusinessAccess),
+                ),
+                _BusinessHubCard(
+                  key: const Key('biz_card_waiter_call'),
+                  icon: Icons.notifications_active_rounded,
+                  iconColor: const Color(0xFFB91C1C),
+                  gradientColors: const [Color(0xFFFEE2E2), Color(0xFFFDE68A)],
+                  title: 'QR Panggil Waiters',
+                  subtitle:
+                      'Bel meja QR real-time & balas cepat 1-tap "Baik, Ditunggu!"',
+                  badgeLabel: 'REAL-TIME',
+                  badgeBg: const Color(0xFFFEF2F2),
+                  badgeFg: const Color(0xFFB91C1C),
+                  onTap: () => _openWaiterCallStudio(hasBusinessAccess),
                 ),
                 _BusinessHubCard(
                   key: const Key('biz_card_live_brew'),
@@ -348,6 +362,122 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _openWaiterCallStudio(bool hasBusinessAccess) async {
+    if (hasBusinessAccess) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const WaiterCallStudioScreen(),
+        ),
+      );
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.surfaceWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.notifications_active_rounded,
+                      color: Color(0xFFB91C1C), size: 24),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'QR Panggil Waiters — Business Plan',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Sistem bel panggilan meja real-time via QR, balas cepat 1-tap "Baik, Ditunggu!", anti-iseng geofence & stiker meja 300 DPI tersedia penuh untuk akun Business. Anda bisa mencoba pratinjau studio terlebih dahulu.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppTheme.textMuted,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const Key('biz_preview_waiter_call_btn'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.primaryBrown,
+                        side: const BorderSide(color: AppTheme.primaryBrown),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(sheetCtx);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const WaiterCallStudioScreen(
+                              previewOnly: true,
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Coba Pratinjau',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primaryBrown,
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(sheetCtx);
+                        SubscriptionCheckoutSheet.show(
+                          context,
+                          plan: SubscriptionPlan.business,
+                        );
+                      },
+                      child: const Text(
+                        'Upgrade Business',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

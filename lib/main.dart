@@ -25,6 +25,7 @@ import 'features/notifications/presentation/controllers/notification_deep_link_c
 import 'features/notifications/presentation/widgets/in_app_push_banner_overlay.dart';
 import 'features/scanner/data/local/prototype_database.dart';
 import 'features/social_chat/presentation/controllers/chat_controllers.dart';
+import 'features/waiter_call/presentation/widgets/global_waiter_call_overlay_host.dart';
 import 'services/user_cloud_sync_service.dart';
 import 'theme/app_theme.dart';
 
@@ -176,7 +177,9 @@ class CoffeeHubApp extends ConsumerWidget {
           router: router,
           child: CommunityDeepLinkListener(
             child: InAppPushBannerOverlay(
-              child: GlobalGamificationOverlayHost(child: content),
+              child: GlobalWaiterCallOverlayHost(
+                child: GlobalGamificationOverlayHost(child: content),
+              ),
             ),
           ),
         );
