@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../../../core/utils/external_url_launcher.dart';
 import '../../../../core/widgets/optimized_coffee_image.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../marketplace/utils/currency_formatter.dart';
 import '../../data/beans_radar_repository.dart';
 import '../../models/beans_radar_models.dart';
 
@@ -253,14 +254,103 @@ class _CoffeePlaceDetailBodyState extends State<_CoffeePlaceDetailBody> {
                       ),
                     ),
                     const SizedBox(height: 14),
-
-                    Text(
-                      place.name,
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
-                        color: AppTheme.textDark,
+                    if (place.isBusinessPriority) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF059669),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            (place.priorityBadgeLabel ?? '').trim().isEmpty
+                                ? '✓ Rekomendasi'
+                                : (place.priorityBadgeLabel!
+                                        .trim()
+                                        .startsWith('✓')
+                                    ? place.priorityBadgeLabel!.trim()
+                                    : '✓ ${place.priorityBadgeLabel!.trim()}'),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
                       ),
+                    ],
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        if ((place.logoUrl ?? '').trim().isNotEmpty) ...[
+                          Container(
+                            width: 42,
+                            height: 42,
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: place.isBusinessPriority
+                                    ? const Color(0xFF10B981)
+                                    : AppTheme.primaryBrown.withValues(alpha: 0.3),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: ClipOval(
+                              child: OptimizedCoffeeImage(
+                                imageUrlOrAsset: place.logoUrl!,
+                                width: 38,
+                                height: 38,
+                                fit: BoxFit.cover,
+                                errorWidget: const Icon(
+                                  Icons.storefront_rounded,
+                                  size: 20,
+                                  color: Color(0xFF059669),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                        ],
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                place.name,
+                                style: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppTheme.textDark,
+                                ),
+                              ),
+                              if ((place.customTagline ?? '')
+                                  .trim()
+                                  .isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  place.customTagline!.trim(),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    fontStyle: FontStyle.italic,
+                                    color: place.isBusinessPriority
+                                        ? const Color(0xFF047857)
+                                        : AppTheme.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 6),
                     Wrap(
@@ -316,6 +406,43 @@ class _CoffeePlaceDetailBodyState extends State<_CoffeePlaceDetailBody> {
                       ],
                     ),
                     const SizedBox(height: 12),
+                    if ((place.appVisitorPromoText ?? '').trim().isNotEmpty) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFECFDF5), Color(0xFFFEF3C7)],
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.local_offer_rounded,
+                              size: 18,
+                              color: Color(0xFF047857),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                place.appVisitorPromoText!.trim(),
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF065F46),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
 
                     // Open Status + Expandable 7-Day Hours Card
                     Container(
@@ -455,9 +582,17 @@ class _CoffeePlaceDetailBodyState extends State<_CoffeePlaceDetailBody> {
                             _ContactActionChip(
                               icon: Icons.chat_rounded,
                               label: 'WhatsApp',
-                              onTap: () => _openExternalUrl(
-                                'https://wa.me/${_detail!.whatsappNumber}',
-                              ),
+                              onTap: () {
+                                if (place.isBusinessPriority) {
+                                  widget.repository.trackBusinessRadarEvent(
+                                    place.id,
+                                    'WA_CLICK',
+                                  );
+                                }
+                                _openExternalUrl(
+                                  'https://wa.me/${_detail!.whatsappNumber}',
+                                );
+                              },
                             ),
                           if (_detail!.phoneNumber != null)
                             _ContactActionChip(
@@ -483,6 +618,227 @@ class _CoffeePlaceDetailBodyState extends State<_CoffeePlaceDetailBody> {
                             ),
                         ],
                       ),
+                    ],
+                    if ((_detail?.descriptionAbout ?? '').trim().isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Tentang Tempat Ini',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.textDark,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          _detail!.descriptionAbout.trim(),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppTheme.textDark,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if ((_detail?.card.highlightsTags ?? place.highlightsTags)
+                        .isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Keunggulan & Fasilitas',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.textDark,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final tag in (_detail?.card.highlightsTags ??
+                              place.highlightsTags))
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFECFDF5),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: const Color(0xFFA7F3D0),
+                                ),
+                              ),
+                              child: Text(
+                                tag,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF047857),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                    if ((_detail?.galleryPhotos ?? const []).isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Galeri Foto',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.textDark,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox(
+                        height: 118,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _detail!.galleryPhotos.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(width: 8),
+                          itemBuilder: (_, idx) {
+                            final item = _detail!.galleryPhotos[idx];
+                            final url = (item['url'] ?? '').toString();
+                            final caption = (item['caption'] ?? '').toString();
+                            return ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: SizedBox(
+                                width: 156,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    OptimizedCoffeeImage(
+                                      imageUrlOrAsset: url,
+                                      width: 156,
+                                      height: 118,
+                                      fit: BoxFit.cover,
+                                      errorWidget: const ColoredBox(
+                                        color: Color(0xFFE7DFD3),
+                                        child: Icon(
+                                          Icons.photo_rounded,
+                                          color: AppTheme.primaryBrown,
+                                        ),
+                                      ),
+                                    ),
+                                    if (caption.isNotEmpty)
+                                      Positioned(
+                                        left: 0,
+                                        right: 0,
+                                        bottom: 0,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          color: Colors.black
+                                              .withValues(alpha: 0.55),
+                                          child: Text(
+                                            caption,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                    if ((_detail?.card.featuredMenus ?? place.featuredMenus)
+                        .isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Menu Unggulan',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.textDark,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      for (final menu in (_detail?.card.featuredMenus ??
+                          place.featuredMenus))
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 7),
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: place.isBusinessPriority
+                                  ? const Color(0xFFA7F3D0)
+                                  : AppTheme.primaryBrown
+                                      .withValues(alpha: 0.12),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.local_cafe_rounded,
+                                size: 17,
+                                color: Color(0xFF059669),
+                              ),
+                              const SizedBox(width: 9),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      (menu['name'] ?? '').toString(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                    if ((menu['category'] ?? '')
+                                        .toString()
+                                        .isNotEmpty)
+                                      Text(
+                                        menu['category'].toString(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppTheme.textMuted,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                CurrencyFormatter.formatRp(
+                                  ((menu['price_idr'] as num?) ?? 0).toInt(),
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF047857),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
 
                     if (!_isLoadingDetail &&

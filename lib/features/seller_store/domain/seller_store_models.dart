@@ -24,6 +24,14 @@ enum SellerAssetBudget {
     aspectRatio: 1.0,
     apiKind: 'products',
     labelId: 'Foto Produk',
+  ),
+  radarPhoto(
+    maxWidth: 960,
+    maxHeight: 720,
+    targetMaxBytes: 85 * 1024,
+    aspectRatio: 4 / 3,
+    apiKind: 'radar_photos',
+    labelId: 'Foto Kafe',
   );
 
   final int maxWidth;

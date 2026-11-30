@@ -12,6 +12,7 @@ import '../../../../widgets/toolkit_card.dart';
 import '../../../auth/controllers/auth_controller.dart';
 import '../../../beans_radar/models/beans_radar_models.dart';
 import '../../../business_pos/screens/business_main_layout.dart';
+import '../../../business_radar/presentation/screens/business_radar_manager_screen.dart';
 import '../../../live_brew/presentation/screens/customer_live_brew_tracker_screen.dart';
 import '../../../profile/widgets/subscription_checkout_sheet.dart';
 import '../../../review_studio/presentation/screens/google_review_qr_studio_screen.dart';
@@ -226,6 +227,19 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
                       ),
                     ),
                   ),
+                ),
+                _BusinessHubCard(
+                  key: const Key('biz_card_radar_priority'),
+                  icon: Icons.gps_fixed_rounded,
+                  iconColor: const Color(0xFF059669),
+                  gradientColors: const [Color(0xFFECFDF5), Color(0xFFA7F3D0)],
+                  title: 'Pengaturan Radar',
+                  subtitle:
+                      'Prioritas Cafe & Beans Radar 5–10 km, Badge ✓ Rekomendasi & ROI',
+                  badgeLabel: 'PRIORITAS',
+                  badgeBg: const Color(0xFFECFDF5),
+                  badgeFg: const Color(0xFF047857),
+                  onTap: () => _openBusinessRadarManager(hasBusinessAccess),
                 ),
                 _BusinessHubCard(
                   key: const Key('biz_card_pos_aod'),
@@ -667,6 +681,122 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
                           context,
                           MaterialPageRoute(
                             builder: (_) => const SellerStoreHubScreen(
+                              previewOnly: true,
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Coba Pratinjau',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primaryBrown,
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(sheetCtx);
+                        SubscriptionCheckoutSheet.show(
+                          context,
+                          plan: SubscriptionPlan.business,
+                        );
+                      },
+                      child: const Text(
+                        'Upgrade Business',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openBusinessRadarManager(bool hasBusinessAccess) async {
+    if (hasBusinessAccess) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const BusinessRadarManagerScreen(),
+        ),
+      );
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.surfaceWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.gps_fixed_rounded,
+                      color: Color(0xFF059669), size: 24),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Pengaturan Radar Prioritas',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Tampilkan Kafe & Roastery Anda di urutan teratas Cafe Radar dan Beans Radar dalam radius 5–10 km lengkap dengan badge ✓ Rekomendasi, galeri WebP, menu unggulan & analitik ROI.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppTheme.textMuted,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const Key('biz_preview_radar_manager_btn'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF059669),
+                        side: const BorderSide(color: Color(0xFF059669)),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(sheetCtx);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const BusinessRadarManagerScreen(
                               previewOnly: true,
                             ),
                           ),

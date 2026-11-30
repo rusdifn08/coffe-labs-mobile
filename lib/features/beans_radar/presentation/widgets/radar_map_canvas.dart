@@ -444,9 +444,11 @@ class _RadarMapCanvasState extends State<RadarMapCanvas> {
     final focusOnlyRouteDestination = widget.isRouteHudActive;
 
     // Saat sedang merutekan, sembunyikan seluruh titik cafe lain agar peta bersih fokus ke rute tujuan.
-    final markers = focusOnlyRouteDestination
+    final organicMarkers = focusOnlyRouteDestination
         ? const <Marker>[]
-        : widget.places.map((place) {
+        : widget.places
+            .where((place) => !place.isBusinessPriority)
+            .map((place) {
             final isSelected = place.id == widget.selectedPlaceId ||
                 place.id == route?.destination.id;
             return Marker(
@@ -458,6 +460,29 @@ class _RadarMapCanvasState extends State<RadarMapCanvas> {
                 key: ValueKey('pin_${place.id}'),
                 onTap: () => widget.onPlaceTapped(place),
                 child: _CoffeePinPill(place: place, isSelected: isSelected),
+              ),
+            );
+          }).toList();
+
+    final priorityMarkers = focusOnlyRouteDestination
+        ? const <Marker>[]
+        : widget.places
+            .where((place) => place.isBusinessPriority)
+            .map((place) {
+            final isSelected = place.id == widget.selectedPlaceId ||
+                place.id == route?.destination.id;
+            return Marker(
+              point: LatLng(place.latitude, place.longitude),
+              width: isSelected ? 104 : 90,
+              height: isSelected ? 46 : 40,
+              alignment: Alignment.topCenter,
+              child: GestureDetector(
+                key: ValueKey('pin_${place.id}'),
+                onTap: () => widget.onPlaceTapped(place),
+                child: _EmeraldPriorityPinPill(
+                  place: place,
+                  isSelected: isSelected,
+                ),
               ),
             );
           }).toList();
@@ -570,12 +595,12 @@ class _RadarMapCanvasState extends State<RadarMapCanvas> {
                   ],
                 ),
 
-              if (markers.isNotEmpty)
+              if (organicMarkers.isNotEmpty)
                 SuperclusterLayer.immutable(
                   key: ValueKey(
                     'radar_pins_${widget.filterSignature}',
                   ),
-                  initialMarkers: markers,
+                  initialMarkers: organicMarkers,
                   indexBuilder: IndexBuilders.rootIsolate,
                   maxClusterRadius: 70,
                   clusterWidgetSize: const Size(42, 42),
@@ -603,6 +628,9 @@ class _RadarMapCanvasState extends State<RadarMapCanvas> {
                     ),
                   ),
                 ),
+
+              if (priorityMarkers.isNotEmpty)
+                MarkerLayer(markers: priorityMarkers),
             ],
           ),
 
@@ -1027,6 +1055,74 @@ class _CoffeePinPill extends StatelessWidget {
                 color: fgColor,
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _EmeraldPriorityPinPill extends StatelessWidget {
+  final RadarPlaceCard place;
+  final bool isSelected;
+
+  const _EmeraldPriorityPinPill({
+    required this.place,
+    required this.isSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedScale(
+      scale: isSelected ? 1.12 : 1.0,
+      duration: const Duration(milliseconds: 180),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF10B981), Color(0xFF047857)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? const Color(0xFFFEF08A) : Colors.white,
+            width: isSelected ? 2.2 : 1.8,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF10B981).withValues(
+                alpha: isSelected ? 0.55 : 0.36,
+              ),
+              blurRadius: isSelected ? 14 : 10,
+              spreadRadius: isSelected ? 2 : 1,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.verified_rounded,
+              size: 13,
+              color: Color(0xFFD1FAE5),
+            ),
+            const SizedBox(width: 3),
+            const Icon(
+              CupertinoIcons.star_fill,
+              size: 10,
+              color: Color(0xFFFDE68A),
+            ),
+            const SizedBox(width: 2),
+            Text(
+              place.rating > 0 ? place.rating.toStringAsFixed(1) : '•',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w900,
               ),
             ),
           ],

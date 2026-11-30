@@ -377,6 +377,14 @@ class RadarPlaceCard {
   final String? googleMapsUrl;
   final String? thumbnailUrl;
   final bool isVerifiedPartner;
+  final bool isBusinessPriority;
+  final String? priorityBadgeLabel;
+  final double? priorityBoostRadiusKm;
+  final String? logoUrl;
+  final String? customTagline;
+  final String? appVisitorPromoText;
+  final List<String> highlightsTags;
+  final List<Map<String, dynamic>> featuredMenus;
 
   const RadarPlaceCard({
     required this.id,
@@ -409,6 +417,14 @@ class RadarPlaceCard {
     this.googleMapsUrl,
     this.thumbnailUrl,
     required this.isVerifiedPartner,
+    this.isBusinessPriority = false,
+    this.priorityBadgeLabel,
+    this.priorityBoostRadiusKm,
+    this.logoUrl,
+    this.customTagline,
+    this.appVisitorPromoText,
+    this.highlightsTags = const [],
+    this.featuredMenus = const [],
   });
 
   bool matchesRadarMode(RadarAppMode mode) {
@@ -525,6 +541,22 @@ class RadarPlaceCard {
       thumbnailUrl: (json['thumbnail_url'] ?? json['image_url'])?.toString(),
       isVerifiedPartner:
           json['is_verified_partner'] == true || json['is_verified'] == true,
+      isBusinessPriority: json['is_business_priority'] == true,
+      priorityBadgeLabel: json['priority_badge_label']?.toString(),
+      priorityBoostRadiusKm:
+          (json['priority_boost_radius_km'] as num?)?.toDouble(),
+      logoUrl: json['logo_url']?.toString(),
+      customTagline: json['custom_tagline']?.toString(),
+      appVisitorPromoText: json['app_visitor_promo_text']?.toString(),
+      highlightsTags: (json['highlights_tags'] as List?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      featuredMenus: (json['featured_menus'] as List?)
+              ?.whereType<Map>()
+              .map((e) => e.cast<String, dynamic>())
+              .toList() ??
+          const [],
     );
   }
 
@@ -729,6 +761,9 @@ class RadarPlaceDetail {
   final String? instagramHandle;
   final String? websiteUrl;
   final bool isFavorite;
+  final String descriptionAbout;
+  final List<Map<String, dynamic>> galleryPhotos;
+  final String? googleReviewPlaceId;
   final List<RadarLineupPreview> linkedRoasteryLineups;
 
   const RadarPlaceDetail({
@@ -741,6 +776,9 @@ class RadarPlaceDetail {
     this.instagramHandle,
     this.websiteUrl,
     required this.isFavorite,
+    this.descriptionAbout = '',
+    this.galleryPhotos = const [],
+    this.googleReviewPlaceId,
     required this.linkedRoasteryLineups,
   });
 
@@ -768,6 +806,13 @@ class RadarPlaceDetail {
       instagramHandle: json['instagram_handle']?.toString(),
       websiteUrl: json['website_url']?.toString(),
       isFavorite: json['is_favorite'] == true,
+      descriptionAbout: (json['description_about'] ?? '').toString(),
+      galleryPhotos: (json['gallery_photos'] as List?)
+              ?.whereType<Map>()
+              .map((e) => e.cast<String, dynamic>())
+              .toList() ??
+          const [],
+      googleReviewPlaceId: json['google_review_place_id']?.toString(),
       linkedRoasteryLineups: (json['linked_roastery_lineups'] as List?)
               ?.whereType<Map>()
               .map((e) => RadarLineupPreview.fromJson(e.cast<String, dynamic>()))

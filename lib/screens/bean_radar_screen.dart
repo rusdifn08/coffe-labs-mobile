@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -42,6 +44,9 @@ class _BeanRadarScreenState extends ConsumerState<BeanRadarScreen> {
   final TextEditingController _searchController = TextEditingController();
   final DraggableScrollableController _sheetController =
       DraggableScrollableController();
+  final Set<String> _trackedImpressionIds = <String>{};
+  String _pendingImpressionSig = '';
+  Timer? _impressionTimer;
 
   @override
   void initState() {
@@ -55,10 +60,35 @@ class _BeanRadarScreenState extends ConsumerState<BeanRadarScreen> {
 
   @override
   void dispose() {
+    _impressionTimer?.cancel();
     _sheetController.dispose();
     _searchController.dispose();
     _mapController.dispose();
     super.dispose();
+  }
+
+  void _schedulePriorityImpressions(List<RadarPlaceCard> places) {
+    final pendingIds = places
+        .where((p) => p.isBusinessPriority && !_trackedImpressionIds.contains(p.id))
+        .map((p) => p.id)
+        .take(6)
+        .toList();
+    if (pendingIds.isEmpty) return;
+    final sig = pendingIds.join(',');
+    if (sig == _pendingImpressionSig && (_impressionTimer?.isActive ?? false)) {
+      return;
+    }
+    _pendingImpressionSig = sig;
+    _impressionTimer?.cancel();
+    _impressionTimer = Timer(const Duration(milliseconds: 500), () {
+      if (!mounted) return;
+      final repo = ref.read(beansRadarRepositoryProvider);
+      for (final id in pendingIds) {
+        if (_trackedImpressionIds.add(id)) {
+          unawaited(repo.trackBusinessRadarEvent(id, 'IMPRESSION'));
+        }
+      }
+    });
   }
 
   void _safeMoveMap(double lat, double lng, {double zoom = 13.8}) {
@@ -107,6 +137,13 @@ class _BeanRadarScreenState extends ConsumerState<BeanRadarScreen> {
 
   void _requestRouteFocused(RadarPlaceCard place) {
     _collapseSheetForRoute();
+    if (place.isBusinessPriority) {
+      unawaited(
+        ref
+            .read(beansRadarRepositoryProvider)
+            .trackBusinessRadarEvent(place.id, 'ROUTE_CLICK'),
+      );
+    }
     ref.read(beansRadarGpsProvider.notifier).requestInAppRoute(place);
   }
 
@@ -219,6 +256,13 @@ class _BeanRadarScreenState extends ConsumerState<BeanRadarScreen> {
     final ctrl = ref.read(beansRadarGpsProvider.notifier);
     ctrl.selectPlace(place.id);
     _safeMoveMap(place.latitude, place.longitude, zoom: 15.0);
+    if (place.isBusinessPriority) {
+      unawaited(
+        ref
+            .read(beansRadarRepositoryProvider)
+            .trackBusinessRadarEvent(place.id, 'DETAIL_CLICK'),
+      );
+    }
     await CoffeePlaceDetailSheet.show(
       context: context,
       place: place,
@@ -241,6 +285,7 @@ class _BeanRadarScreenState extends ConsumerState<BeanRadarScreen> {
     final liveNavState = ref.watch(liveNavigationProvider);
     final liveNavCtrl = ref.read(liveNavigationProvider.notifier);
     final syncedState = radarState.copyWith(places: strictPlaces);
+    _schedulePriorityImpressions(strictPlaces);
 
     ref.listen<RadarGpsState>(beansRadarGpsProvider, (prev, next) {
       if (prev != null &&

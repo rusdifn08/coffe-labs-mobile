@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/assets/cloud_dataset_service.dart';
@@ -154,7 +156,41 @@ class BeansRadarRepository {
     );
 
     if (_api != null) {
-      // 1. Utamakan Endpoint PostGIS Unified (`/api/v1/radar/nearby`) dengan Strict Category Filter
+      // 1. Utamakan Endpoint Beans Radar R*-Tree Bitmask + Business Priority 5-10km (`/api/v1/beans-radar/nearby`)
+      try {
+        final raw = await _api.get(
+          '/api/v1/beans-radar/nearby',
+          queryParameters: {
+            'lat': lat,
+            'lng': lng,
+            'radius_km': radiusKm,
+            'radar_scope': radarMode.apiValue,
+            'strict_category': strictCategory.apiValue,
+            'category': category.apiValue,
+            if (openNowOnly) 'open_now': true,
+            if (minRating > 0) 'min_rating': minRating,
+            if (sellsBeansOnly || radarMode == RadarAppMode.beans)
+              'sells_beans': true,
+            'sort': sort.apiValue,
+            if (search.trim().isNotEmpty) 'search': search.trim(),
+            'limit': limit,
+          },
+        );
+        if (raw is Map<String, dynamic> && raw['data'] is Map) {
+          final data = (raw['data'] as Map).cast<String, dynamic>();
+          final meta = RadarSearchMeta.fromJson(data);
+          final items = (data['items'] as List? ?? const [])
+              .whereType<Map>()
+              .map((e) => RadarPlaceCard.fromJson(e.cast<String, dynamic>()))
+              .where(filterState.matchesPlace)
+              .toList();
+          if (items.isNotEmpty || meta.totalIndexedPlaces > 0) {
+            return RadarNearbyResult(meta: meta, items: items);
+          }
+        }
+      } catch (_) {}
+
+      // 2. Fallback ke Endpoint PostGIS Unified (`/api/v1/radar/nearby`)
       try {
         final raw = await _api.get(
           '/api/v1/radar/nearby',
@@ -192,40 +228,6 @@ class BeansRadarRepository {
               ),
               items: items,
             );
-          }
-        }
-      } catch (_) {}
-
-      // 2. Fallback ke Endpoint Beans Radar R*-Tree Bitmask (`/api/v1/beans-radar/nearby`)
-      try {
-        final raw = await _api.get(
-          '/api/v1/beans-radar/nearby',
-          queryParameters: {
-            'lat': lat,
-            'lng': lng,
-            'radius_km': radiusKm,
-            'radar_scope': radarMode.apiValue,
-            'strict_category': strictCategory.apiValue,
-            'category': category.apiValue,
-            if (openNowOnly) 'open_now': true,
-            if (minRating > 0) 'min_rating': minRating,
-            if (sellsBeansOnly || radarMode == RadarAppMode.beans)
-              'sells_beans': true,
-            'sort': sort.apiValue,
-            if (search.trim().isNotEmpty) 'search': search.trim(),
-            'limit': limit,
-          },
-        );
-        if (raw is Map<String, dynamic> && raw['data'] is Map) {
-          final data = (raw['data'] as Map).cast<String, dynamic>();
-          final meta = RadarSearchMeta.fromJson(data);
-          final items = (data['items'] as List? ?? const [])
-              .whereType<Map>()
-              .map((e) => RadarPlaceCard.fromJson(e.cast<String, dynamic>()))
-              .where(filterState.matchesPlace)
-              .toList();
-          if (items.isNotEmpty || meta.totalIndexedPlaces > 0) {
-            return RadarNearbyResult(meta: meta, items: items);
           }
         }
       } catch (_) {}
@@ -353,12 +355,38 @@ class BeansRadarRepository {
     return null;
   }
 
+  static final RegExp _uuidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  Future<void> trackBusinessRadarEvent(
+    String placeId,
+    String eventType,
+  ) async {
+    if (_api == null) return;
+    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) return;
+    if (!_uuidPattern.hasMatch(placeId)) return;
+    try {
+      await _api.post(
+        '/api/v1/business-radar/track-event',
+        body: {
+          'place_id': placeId,
+          'event_type': eventType,
+        },
+      );
+    } catch (_) {}
+  }
+
   void _sortCards(List<RadarPlaceCard> cards, RadarSortMode sort) {
-    if (sort == RadarSortMode.rating) {
-      cards.sort((a, b) => b.bayesianScore.compareTo(a.bayesianScore));
-    } else {
-      cards.sort((a, b) => a.distanceMeters.compareTo(b.distanceMeters));
-    }
+    cards.sort((a, b) {
+      if (a.isBusinessPriority != b.isBusinessPriority) {
+        return a.isBusinessPriority ? -1 : 1;
+      }
+      if (sort == RadarSortMode.rating) {
+        return b.bayesianScore.compareTo(a.bayesianScore);
+      }
+      return a.distanceMeters.compareTo(b.distanceMeters);
+    });
   }
 
   Future<RadarNearbyResult> _offlineFallback({
