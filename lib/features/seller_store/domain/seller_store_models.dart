@@ -32,6 +32,22 @@ enum SellerAssetBudget {
     aspectRatio: 4 / 3,
     apiKind: 'radar_photos',
     labelId: 'Foto Kafe',
+  ),
+  proAvatar(
+    maxWidth: 400,
+    maxHeight: 400,
+    targetMaxBytes: 40 * 1024,
+    aspectRatio: 1.0,
+    apiKind: 'pro_avatar',
+    labelId: 'Foto Profil Pro',
+  ),
+  proBanner(
+    maxWidth: 1200,
+    maxHeight: 525,
+    targetMaxBytes: 75 * 1024,
+    aspectRatio: 16 / 7,
+    apiKind: 'pro_banner',
+    labelId: 'Banner Profil Pro',
   );
 
   final int maxWidth;

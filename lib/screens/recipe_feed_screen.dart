@@ -5,9 +5,13 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../core/entitlements/entitlement_matrix.dart';
 import '../core/router/app_router.dart';
 import '../features/bean_scanner/controllers/selected_brew_bean_controller.dart';
 import '../features/bean_scanner/models/resolved_coffee_bean.dart';
+import '../features/creator_recipes/presentation/controllers/creator_recipe_controller.dart';
+import '../features/pro_studio/domain/pro_studio_models.dart';
+import '../features/pro_studio/presentation/controllers/pro_studio_controller.dart';
 import '../features/recipes/controllers/recipe_list_controller.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -55,6 +59,7 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
   String _selectedNoteFilter = 'Semua';
   String _selectedOriginFilter = 'Semua';
   String _selectedNoteCategoryTab = 'floral';
+  String _creatorSourceFilter = 'ALL';
   RecipeSortOption _selectedSort = RecipeSortOption.defaultCurated;
   bool _isSplitMode = false;
   dynamic _selectedInspectionRecipe;
@@ -82,6 +87,9 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
     TrialService.changeNotifier.addListener(_onTrialChanged);
     LanguageService.changeNotifier.addListener(_onLanguageChanged);
     _checkTrial();
+    Future.microtask(
+      () => ref.read(creatorRecipeControllerProvider.notifier).refreshCatalog(),
+    );
   }
 
   void _onLanguageChanged() {
@@ -314,9 +322,18 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
       ),
       data: (allRecipes) {
         final scannedBean = ref.watch(selectedBrewBeanProvider);
+        final creatorState = ref.watch(creatorRecipeControllerProvider);
+        ref.watch(proStudioControllerProvider);
         final policy = TrialService.currentPolicySync;
         final filterSig =
-            '$_searchQuery|$_selectedMethodFilter|$_selectedCategory|$_selectedPourFilter|$_selectedDripperFilter|$_selectedBaristaFilter|$_selectedNoteFilter|$_selectedOriginFilter|${_selectedSort.name}|${scannedBean?.fullDisplayName ?? ''}|${policy.maxFreeRecipes}|${policy.unlockAllRecipes}';
+            '$_searchQuery|$_selectedMethodFilter|$_selectedCategory|$_selectedPourFilter|$_selectedDripperFilter|$_selectedBaristaFilter|$_selectedNoteFilter|$_selectedOriginFilter|$_creatorSourceFilter|${creatorState.worldRecipes.length}|${_selectedSort.name}|${scannedBean?.fullDisplayName ?? ''}|${policy.maxFreeRecipes}|${policy.unlockAllRecipes}';
+
+        final mergedCatalog = creatorState.worldRecipes.isEmpty
+            ? allRecipes
+            : <dynamic>[
+                ...creatorState.worldRecipes.map((e) => e.toRecipeFeedMap()),
+                ...allRecipes,
+              ];
 
         if (!identical(_lastRawRecipesRef, allRecipes) ||
             _lastRawRecipesLength != allRecipes.length) {
@@ -329,7 +346,19 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
 
         if (_lastFilterSignature != filterSig) {
           _lastFilterSignature = filterSig;
-          final computed = allRecipes.where((raw) {
+          final computed = mergedCatalog.where((raw) {
+            final isCreator = raw is Map && raw['is_creator_recipe'] == true;
+            if (_creatorSourceFilter == 'CHAMPIONS' && isCreator) return false;
+            if (_creatorSourceFilter == 'PRO_CREATORS' &&
+                !(isCreator &&
+                    (raw['creator_tier'] ?? '').toString() == 'Pro')) {
+              return false;
+            }
+            if (_creatorSourceFilter == 'BUSINESS_ROASTERIES' &&
+                !(isCreator &&
+                    (raw['creator_tier'] ?? '').toString() == 'Business')) {
+              return false;
+            }
             final r = ApiService.sanitizeRecipe(raw);
             final catLower = _selectedCategory.toLowerCase();
             bool matchesCategory = _selectedCategory == 'All' ||
@@ -655,6 +684,7 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
                       onRemoveOriginFilter: () => setState(() => _selectedOriginFilter = LanguageService.isEnglish ? 'All' : 'Semua'),
                       onResetAll: _resetAllFilters,
                     ),
+                    _buildCreatorSourceChips(),
                     if (scannedBean != null) _buildScannedBeanBanner(scannedBean),
                     if (_selectedMethodFilter != 'All') _buildMethodFilterBanner(isEn),
                     const SizedBox(height: 4),
@@ -716,6 +746,43 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
             child: const Icon(CupertinoIcons.xmark_circle_fill, size: 16, color: AppTheme.primaryBrown),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCreatorSourceChips() {
+    const tabs = [
+      (id: 'ALL', label: 'Semua'),
+      (id: 'CHAMPIONS', label: '🏆 Juara Dunia'),
+      (id: 'PRO_CREATORS', label: '🔵 Kreator Pro'),
+      (id: 'BUSINESS_ROASTERIES', label: '🟡 Roastery Bisnis'),
+    ];
+    return SizedBox(
+      height: 38,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
+        scrollDirection: Axis.horizontal,
+        itemCount: tabs.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, idx) {
+          final item = tabs[idx];
+          final selected = _creatorSourceFilter == item.id;
+          return ChoiceChip(
+            label: Text(
+              item.label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: selected ? Colors.white : AppTheme.primaryBrown,
+              ),
+            ),
+            selected: selected,
+            selectedColor: const Color(0xFF2563EB),
+            backgroundColor: AppTheme.surfaceWhite,
+            visualDensity: VisualDensity.compact,
+            onSelected: (_) => setState(() => _creatorSourceFilter = item.id),
+          );
+        },
       ),
     );
   }
@@ -862,12 +929,39 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
         _selectedInspectionRecipe != null &&
         _selectedInspectionRecipe['id'] == recipe['id'];
 
+    String? translatedGrind;
+    final tier = EntitlementMatrix.fromAuthUser(
+      _currentUser,
+      localSubActive: !_isTrial,
+    );
+    final proLab = ref.read(proStudioControllerProvider);
+    if (tier >= AccountTier.pro && proLab.lab.autoScaleWorldRecipes) {
+      final microns = (rawRecipe is Map
+              ? (rawRecipe['target_grind_microns'] as num?)?.toInt()
+              : null) ??
+          650;
+      final activeGrinder = ProLabMath.resolveGrinder(
+        proLab.lab,
+        proLab.grinders,
+      );
+      final translated = ProLabMath.translateMicrons(
+        targetMicrons: microns,
+        grinder: activeGrinder,
+        userZeroOffset: proLab.lab.userZeroClickOffset,
+      );
+      final shortBrand = activeGrinder.brandName;
+      final unit = translated.displayUnit == 'Clicks' ? 'Klik' : translated.displayUnit;
+      translatedGrind =
+          '$shortBrand ${translated.settingValue.round()} $unit';
+    }
+
     return RecipeFeedGridCard(
       rawRecipe: rawRecipe,
       index: index,
       isTrial: _isTrial,
       isLockedOverride: isLocked,
       isSelected: isSelected,
+      translatedGrindLabel: translatedGrind,
       onTap: () {
         if (isLocked) {
           _showTrialLockDialog();

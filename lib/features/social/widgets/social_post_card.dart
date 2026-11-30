@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/entitlements/entitlement_matrix.dart';
 import '../../../../core/moderation/content_moderation_guard.dart';
 import '../../../../models/social_coffee.dart';
 import '../../../../theme/app_theme.dart';
-import '../../../../widgets/user_avatar_circle.dart';
+import '../../pro_studio/presentation/widgets/social_identity_avatar_and_badge.dart';
 import '../utils/social_time_formatter.dart';
 import 'social_embedded_recipe_card.dart';
 
@@ -320,8 +321,19 @@ class SocialPostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasReplies = post.commentsCount > 0;
-    final hasCustomRole = post.authorRole.trim().isNotEmpty &&
-        post.authorRole.toLowerCase() != 'barista';
+    final tier = EntitlementMatrix.parseTier(
+      rawTier: post.authorTier,
+      role: post.authorRole,
+    );
+    final effectiveCustomTitle = (post.customBaristaTitle ?? '').trim().isNotEmpty
+        ? post.customBaristaTitle!.trim()
+        : (post.authorRole.trim().isNotEmpty &&
+                post.authorRole.toLowerCase() != 'barista' &&
+                post.authorRole.toLowerCase() != 'trial'
+            ? post.authorRole.trim()
+            : null);
+    final hasCustomRole =
+        effectiveCustomTitle != null && tier != AccountTier.trial;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -369,10 +381,11 @@ class SocialPostCard extends StatelessWidget {
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
-                            UserAvatarCircle(
-                              avatarUrl: post.authorAvatar,
+                            SocialIdentityAvatar(
                               displayName: post.authorName,
-                              radius: 19,
+                              avatarUrl: post.authorAvatar,
+                              tier: tier,
+                              size: 38,
                             ),
                             if (!isOwnPost)
                               Positioned(
@@ -440,12 +453,13 @@ class SocialPostCard extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 5),
-                                const Icon(
-                                  CupertinoIcons.checkmark_seal_fill,
-                                  size: 13.5,
-                                  color: AppTheme.primaryBrown,
-                                ),
+                                if (tier != AccountTier.trial) ...[
+                                  const SizedBox(width: 5),
+                                  SocialVerifiedBadgeIcon(
+                                    tier: tier,
+                                    size: 13.5,
+                                  ),
+                                ],
                                 const SizedBox(width: 6),
                                 Text(
                                   SocialTimeFormatter.formatRelative(
@@ -487,25 +501,10 @@ class SocialPostCard extends StatelessWidget {
 
                       if (hasCustomRole) ...[
                         const SizedBox(height: 3),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryBrown.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            post.authorRole,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.primaryBrown,
-                            ),
-                          ),
+                        SocialCustomTitlePill(
+                          tier: tier,
+                          customTitle: effectiveCustomTitle,
+                          titleIconKey: post.customTitleIcon,
                         ),
                       ],
                       const SizedBox(height: 5),

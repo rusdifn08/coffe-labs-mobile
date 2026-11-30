@@ -6,6 +6,10 @@ class SocialPost {
   final String authorName;
   final String authorAvatar;
   final String authorRole;
+  final String authorTier;
+  final String? customBaristaTitle;
+  final String customTitleIcon;
+  final String profileTheme;
   String content;
   final int? recipeId;
   Map<String, dynamic>? recipeSnapshot;
@@ -27,6 +31,10 @@ class SocialPost {
     required this.authorName,
     required this.authorAvatar,
     required this.authorRole,
+    this.authorTier = 'Trial',
+    this.customBaristaTitle,
+    this.customTitleIcon = 'sparkles',
+    this.profileTheme = 'STANDARD_CREAM',
     required this.content,
     this.recipeId,
     this.recipeSnapshot,
@@ -80,6 +88,10 @@ class SocialPost {
       authorName: json['author_name']?.toString() ?? 'Barista',
       authorAvatar: json['author_avatar']?.toString() ?? 'assets/images/characters/avatar_1.png',
       authorRole: json['author_role']?.toString() ?? 'Barista',
+      authorTier: (json['author_tier'] ?? json['tier'] ?? 'Trial').toString(),
+      customBaristaTitle: json['custom_barista_title']?.toString(),
+      customTitleIcon: (json['custom_title_icon'] ?? 'sparkles').toString(),
+      profileTheme: (json['profile_theme'] ?? 'STANDARD_CREAM').toString(),
       content: json['content']?.toString() ?? '',
       recipeId: json['recipe_id'] as int?,
       recipeSnapshot: recipeSnap,

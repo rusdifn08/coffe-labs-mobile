@@ -160,7 +160,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Pengaturan Pro Plan'), findsOneWidget);
-        expect(find.text('Smart Brew AI'), findsOneWidget);
+        expect(find.text('Studio Identitas & Profil Sosial'), findsOneWidget);
+        expect(find.text('Smart Brew AI'), findsNothing);
         expect(errors, isEmpty);
       } finally {
         await tester.binding.setSurfaceSize(null);

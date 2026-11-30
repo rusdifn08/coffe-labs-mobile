@@ -1,8 +1,10 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/entitlements/entitlement_matrix.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../utils/barista_utils.dart';
+import '../../../pro_studio/presentation/widgets/social_identity_avatar_and_badge.dart';
 import '../../domain/models/social_profile_models.dart';
 
 class BaristaRankShowcaseHeader extends StatelessWidget {
@@ -31,6 +33,7 @@ class BaristaRankShowcaseHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final gradient = profile.tierRingGradient;
     final xpPct = (profile.levelProgressRatio * 100).round().clamp(0, 100);
+    final tier = EntitlementMatrix.parseTier(rawTier: profile.accountTier);
 
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 10),
@@ -82,6 +85,10 @@ class BaristaRankShowcaseHeader extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (tier != AccountTier.trial) ...[
+                          const SizedBox(width: 5),
+                          SocialVerifiedBadgeIcon(tier: tier, size: 16),
+                        ],
                         const SizedBox(width: 6),
                         _TierPill(tier: profile.accountTier),
                       ],

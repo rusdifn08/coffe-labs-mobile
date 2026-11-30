@@ -17,6 +17,7 @@ class RecipeFeedGridCard extends StatelessWidget {
   final bool isTrial;
   final bool? isLockedOverride;
   final bool isSelected;
+  final String? translatedGrindLabel;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final VoidCallback onBaristaTap;
@@ -29,6 +30,7 @@ class RecipeFeedGridCard extends StatelessWidget {
     required this.isTrial,
     this.isLockedOverride,
     this.isSelected = false,
+    this.translatedGrindLabel,
     required this.onTap,
     this.onLongPress,
     required this.onBaristaTap,
@@ -344,9 +346,15 @@ class RecipeFeedGridCard extends StatelessWidget {
                           const SizedBox(width: 3),
                           Flexible(
                             child: Text(
-                              shortGrind,
+                              (translatedGrindLabel ?? '').isNotEmpty
+                                  ? translatedGrindLabel!
+                                  : shortGrind,
                               style: TextStyle(
-                                color: isLocked ? Colors.grey.shade700 : AppTheme.primaryBrown,
+                                color: isLocked
+                                    ? Colors.grey.shade700
+                                    : ((translatedGrindLabel ?? '').isNotEmpty
+                                        ? const Color(0xFF1D4ED8)
+                                        : AppTheme.primaryBrown),
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                               ),

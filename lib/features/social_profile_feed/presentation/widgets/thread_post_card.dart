@@ -1,7 +1,9 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/entitlements/entitlement_matrix.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../pro_studio/presentation/widgets/social_identity_avatar_and_badge.dart';
 import '../../../social/utils/social_time_formatter.dart';
 import '../../domain/models/social_thread_models.dart';
 import 'thread_pouring_curve_card.dart';
@@ -129,10 +131,7 @@ class ThreadPostCard extends StatelessWidget {
   }
 
   Widget _buildAuthorHeader() {
-    final avatar = thread.authorAvatarUrl;
-    final hasAsset = avatar != null && avatar.startsWith('assets/');
-    final hasNet = avatar != null &&
-        (avatar.startsWith('http://') || avatar.startsWith('https://'));
+    final tier = EntitlementMatrix.parseTier(rawTier: thread.authorTier);
 
     return InkWell(
       onTap: onTapAuthor,
@@ -140,23 +139,11 @@ class ThreadPostCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          CircleAvatar(
-            radius: compact ? 18 : 20,
-            backgroundColor: AppTheme.primaryBrown.withValues(alpha: 0.14),
-            backgroundImage: hasAsset
-                ? CloudAssetManager.imageProvider(avatar)
-                : (hasNet ? NetworkImage(avatar) : null),
-            child: (!hasAsset && !hasNet)
-                ? Text(
-                    thread.authorDisplayName.isNotEmpty
-                        ? thread.authorDisplayName[0].toUpperCase()
-                        : 'B',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.primaryBrown,
-                    ),
-                  )
-                : null,
+          SocialIdentityAvatar(
+            displayName: thread.authorDisplayName,
+            avatarUrl: thread.authorAvatarUrl,
+            tier: tier,
+            size: compact ? 36 : 40,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -177,6 +164,10 @@ class ThreadPostCard extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (tier != AccountTier.trial) ...[
+                      const SizedBox(width: 4),
+                      SocialVerifiedBadgeIcon(tier: tier, size: 13.5),
+                    ],
                     const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(

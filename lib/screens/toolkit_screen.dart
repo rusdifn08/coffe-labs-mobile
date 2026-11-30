@@ -94,8 +94,8 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         featureKey: 'PRO_PLAN_HUB',
         title: 'Pro Plan',
         subtitle: isEn
-            ? 'Pro settings, calibration & smart tools'
-            : 'Pengaturan Pro, Smart Brew & kalibrasi',
+            ? 'Custom Social Identity, World Recipes & Lab'
+            : 'Custom Identitas, World Recipes & Lab Pro',
         iconType: 'pro_plan',
         fallbackIcon: CupertinoIcons.rosette,
         primaryColor: const Color(0xFF8D4E00),
