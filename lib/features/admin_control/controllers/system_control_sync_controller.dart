@@ -74,6 +74,13 @@ final affiliateControlProvider = Provider<AffiliateControlConfig>((ref) {
   );
 });
 
+/// Selector hak akses Live Brew (Free/Pro/Business/Admin) & kuota meja real-time.
+final liveBrewControlProvider = Provider<LiveBrewAccessConfig>((ref) {
+  return ref.watch(
+    systemControlProvider.select((s) => s.snapshot.liveBrewConfig),
+  );
+});
+
 final dynamicPlanPricingProvider =
     Provider.family<DynamicPlanPricingItem?, String>((ref, planCode) {
   final target = planCode.toUpperCase();
@@ -334,6 +341,46 @@ class SystemControlSyncController extends Notifier<SystemControlState> {
     }
   }
 
+  Future<bool> updateLiveBrewConfig({
+    required bool isLiveBrewEnabled,
+    required String broadcastMinTier,
+    required String tableQrStudioMinTier,
+    required bool allowPublicViewerWithoutLogin,
+    required bool allowWorldRecipeLiveBrew,
+    int maxSeatsFree = 4,
+    int maxSeatsPro = 15,
+    int maxSeatsBusiness = 100,
+    int maxActiveSessionsPerUser = 3,
+    String customUpsellMessage = '',
+    String? reasonNote,
+  }) async {
+    state = state.copyWith(isMutating: true, clearError: true);
+    try {
+      final snap = await _api.updateLiveBrewConfig(
+        isLiveBrewEnabled: isLiveBrewEnabled,
+        broadcastMinTier: broadcastMinTier,
+        tableQrStudioMinTier: tableQrStudioMinTier,
+        allowPublicViewerWithoutLogin: allowPublicViewerWithoutLogin,
+        allowWorldRecipeLiveBrew: allowWorldRecipeLiveBrew,
+        maxSeatsFree: maxSeatsFree,
+        maxSeatsPro: maxSeatsPro,
+        maxSeatsBusiness: maxSeatsBusiness,
+        maxActiveSessionsPerUser: maxActiveSessionsPerUser,
+        customUpsellMessage: customUpsellMessage,
+        reasonNote: reasonNote,
+      );
+      applyIncomingSnapshot(snap, force: true);
+      return true;
+    } catch (e) {
+      state = state.copyWith(errorMessage: e.toString());
+      return false;
+    } finally {
+      if (!_disposed) {
+        state = state.copyWith(isMutating: false);
+      }
+    }
+  }
+
   void _connectWs() {
     if (_disposed || _isTestEnv) return;
     _teardownWs();
@@ -384,6 +431,8 @@ class SystemControlSyncController extends Notifier<SystemControlState> {
               connectedClients: clients,
               features: state.snapshot.features,
               plans: state.snapshot.plans,
+              affiliateConfig: state.snapshot.affiliateConfig,
+              liveBrewConfig: state.snapshot.liveBrewConfig,
               updatedAt: state.snapshot.updatedAt,
             ),
           );

@@ -134,6 +134,44 @@ class _FakeAdminControlApiService extends AdminControlApiService {
         allowFreeTierAffiliates: allowFreeTierAffiliates,
         minWithdrawalIdr: minWithdrawalIdr ?? 20000,
       ),
+      liveBrewConfig: currentSnapshot.liveBrewConfig,
+      updatedAt: DateTime.now(),
+    );
+    return currentSnapshot;
+  }
+
+  @override
+  Future<SystemControlSnapshot> updateLiveBrewConfig({
+    required bool isLiveBrewEnabled,
+    required String broadcastMinTier,
+    required String tableQrStudioMinTier,
+    required bool allowPublicViewerWithoutLogin,
+    required bool allowWorldRecipeLiveBrew,
+    int maxSeatsFree = 4,
+    int maxSeatsPro = 15,
+    int maxSeatsBusiness = 100,
+    int maxActiveSessionsPerUser = 3,
+    String customUpsellMessage = '',
+    String? reasonNote,
+  }) async {
+    currentSnapshot = SystemControlSnapshot(
+      configVersion: currentSnapshot.configVersion + 1,
+      connectedClients: currentSnapshot.connectedClients,
+      features: currentSnapshot.features,
+      plans: currentSnapshot.plans,
+      affiliateConfig: currentSnapshot.affiliateConfig,
+      liveBrewConfig: LiveBrewAccessConfig(
+        isLiveBrewEnabled: isLiveBrewEnabled,
+        broadcastMinTier: broadcastMinTier,
+        tableQrStudioMinTier: tableQrStudioMinTier,
+        allowPublicViewerWithoutLogin: allowPublicViewerWithoutLogin,
+        allowWorldRecipeLiveBrew: allowWorldRecipeLiveBrew,
+        maxSeatsFree: maxSeatsFree,
+        maxSeatsPro: maxSeatsPro,
+        maxSeatsBusiness: maxSeatsBusiness,
+        maxActiveSessionsPerUser: maxActiveSessionsPerUser,
+        customUpsellMessage: customUpsellMessage,
+      ),
       updatedAt: DateTime.now(),
     );
     return currentSnapshot;
@@ -512,7 +550,7 @@ void main() {
   );
 
   testWidgets(
-    'AdminControlPanelScreen renders all 3 tabs cleanly at 360x780 without RenderFlex overflow',
+    'AdminControlPanelScreen renders all 4 tabs cleanly at 360x780 without RenderFlex overflow',
     (tester) async {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1.0;
@@ -573,7 +611,17 @@ void main() {
       expect(find.textContaining('Simpan & Update Real-Time'), findsWidgets);
       expect(tester.takeException(), isNull);
 
-      // Tab 3: Audit Logs
+      // Tab 3: Live Brew Access Control (Free / Pro / Business / Admin)
+      await tester.tap(find.text('Live Brew'));
+      await tester.pumpAndSettle();
+      expect(find.text('KONTROL AKSES LIVE BREW'), findsOneWidget);
+      expect(find.text('Free / Semua'), findsWidgets);
+      expect(find.text('Pro & Bisnis'), findsWidgets);
+      expect(find.text('Khusus Bisnis'), findsWidgets);
+      expect(find.text('Simpan & Broadcast Live Brew Real-Time'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Tab 4: Audit Logs
       await tester.tap(find.text('Audit Log'));
       await tester.pumpAndSettle();
       expect(find.text('MARKETPLACE_KOPI'), findsOneWidget);

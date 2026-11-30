@@ -467,6 +467,156 @@ class AffiliateControlConfig {
       };
 }
 
+class LiveBrewAccessConfig {
+  final bool isLiveBrewEnabled;
+  final String broadcastMinTier; // 'free' | 'pro' | 'business' | 'admin'
+  final String tableQrStudioMinTier; // 'free' | 'pro' | 'business' | 'admin'
+  final bool allowPublicViewerWithoutLogin;
+  final bool allowWorldRecipeLiveBrew;
+  final int maxSeatsFree;
+  final int maxSeatsPro;
+  final int maxSeatsBusiness;
+  final int maxActiveSessionsPerUser;
+  final String customUpsellMessage;
+
+  const LiveBrewAccessConfig({
+    this.isLiveBrewEnabled = true,
+    this.broadcastMinTier = 'free',
+    this.tableQrStudioMinTier = 'business',
+    this.allowPublicViewerWithoutLogin = true,
+    this.allowWorldRecipeLiveBrew = true,
+    this.maxSeatsFree = 4,
+    this.maxSeatsPro = 15,
+    this.maxSeatsBusiness = 100,
+    this.maxActiveSessionsPerUser = 3,
+    this.customUpsellMessage = '',
+  });
+
+  static String normalizeTier(String? raw, {String fallback = 'free'}) {
+    switch ((raw ?? '').trim().toLowerCase()) {
+      case 'free':
+      case 'trial':
+      case 'all':
+        return 'free';
+      case 'pro':
+        return 'pro';
+      case 'business':
+      case 'bisnis':
+        return 'business';
+      case 'admin':
+        return 'admin';
+      default:
+        return fallback;
+    }
+  }
+
+  static int tierRank(String? tier, {bool isAdmin = false}) {
+    if (isAdmin) return 4;
+    switch ((tier ?? '').trim().toLowerCase()) {
+      case 'admin':
+        return 4;
+      case 'business':
+      case 'bisnis':
+        return 3;
+      case 'pro':
+        return 2;
+      default:
+        return 1;
+    }
+  }
+
+  static int requiredTierRank(String minTier) {
+    switch (normalizeTier(minTier)) {
+      case 'admin':
+        return 4;
+      case 'business':
+        return 3;
+      case 'pro':
+        return 2;
+      default:
+        return 1;
+    }
+  }
+
+  static String requiredTierLabel(String minTier) {
+    switch (normalizeTier(minTier)) {
+      case 'admin':
+        return 'Admin';
+      case 'business':
+        return 'Business';
+      case 'pro':
+        return 'Pro';
+      default:
+        return 'Free';
+    }
+  }
+
+  static String recommendedUpgradeTier(String minTier) {
+    return normalizeTier(minTier) == 'business' ? 'business' : 'pro';
+  }
+
+  bool canBroadcast({required String? userTier, bool isAdmin = false}) {
+    if (isAdmin) return true;
+    if (!isLiveBrewEnabled) return false;
+    return tierRank(userTier) >= requiredTierRank(broadcastMinTier);
+  }
+
+  bool canUseTableStudio({required String? userTier, bool isAdmin = false}) {
+    if (isAdmin) return true;
+    if (!isLiveBrewEnabled) return false;
+    return tierRank(userTier) >= requiredTierRank(tableQrStudioMinTier);
+  }
+
+  int maxSeatsFor({required String? userTier, bool isAdmin = false}) {
+    switch (tierRank(userTier, isAdmin: isAdmin)) {
+      case 4:
+        return 500;
+      case 3:
+        return maxSeatsBusiness.clamp(1, 500);
+      case 2:
+        return maxSeatsPro.clamp(1, 500);
+      default:
+        return maxSeatsFree.clamp(1, 500);
+    }
+  }
+
+  factory LiveBrewAccessConfig.fromJson(Map<String, dynamic>? j) {
+    if (j == null) return const LiveBrewAccessConfig();
+    return LiveBrewAccessConfig(
+      isLiveBrewEnabled: j['is_live_brew_enabled'] != false,
+      broadcastMinTier: normalizeTier(
+        j['broadcast_min_tier']?.toString(),
+        fallback: 'free',
+      ),
+      tableQrStudioMinTier: normalizeTier(
+        j['table_qr_studio_min_tier']?.toString(),
+        fallback: 'business',
+      ),
+      allowPublicViewerWithoutLogin: j['allow_public_viewer_without_login'] != false,
+      allowWorldRecipeLiveBrew: j['allow_world_recipe_live_brew'] != false,
+      maxSeatsFree: ((j['max_seats_free'] as num?) ?? 4).toInt().clamp(1, 500),
+      maxSeatsPro: ((j['max_seats_pro'] as num?) ?? 15).toInt().clamp(1, 500),
+      maxSeatsBusiness: ((j['max_seats_business'] as num?) ?? 100).toInt().clamp(1, 500),
+      maxActiveSessionsPerUser:
+          ((j['max_active_sessions_per_user'] as num?) ?? 3).toInt().clamp(1, 50),
+      customUpsellMessage: (j['custom_upsell_message'] ?? '').toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'is_live_brew_enabled': isLiveBrewEnabled,
+        'broadcast_min_tier': broadcastMinTier,
+        'table_qr_studio_min_tier': tableQrStudioMinTier,
+        'allow_public_viewer_without_login': allowPublicViewerWithoutLogin,
+        'allow_world_recipe_live_brew': allowWorldRecipeLiveBrew,
+        'max_seats_free': maxSeatsFree,
+        'max_seats_pro': maxSeatsPro,
+        'max_seats_business': maxSeatsBusiness,
+        'max_active_sessions_per_user': maxActiveSessionsPerUser,
+        'custom_upsell_message': customUpsellMessage,
+      };
+}
+
 class SystemControlSnapshot {
   final int configVersion;
   final bool globalMaintenanceMode;
@@ -476,6 +626,7 @@ class SystemControlSnapshot {
   final List<FeatureControlItem> features;
   final List<DynamicPlanPricingItem> plans;
   final AffiliateControlConfig affiliateConfig;
+  final LiveBrewAccessConfig liveBrewConfig;
   final DateTime? updatedAt;
 
   SystemControlSnapshot({
@@ -486,6 +637,7 @@ class SystemControlSnapshot {
     required this.features,
     required this.plans,
     this.affiliateConfig = const AffiliateControlConfig(),
+    this.liveBrewConfig = const LiveBrewAccessConfig(),
     this.updatedAt,
   }) : featuresByKey = {
           for (final f in features) f.featureKey.toUpperCase(): f,
@@ -496,6 +648,7 @@ class SystemControlSnapshot {
         features: defaultToolkitFeatures,
         plans: defaultDynamicPlans,
         affiliateConfig: const AffiliateControlConfig(),
+        liveBrewConfig: const LiveBrewAccessConfig(),
       );
 
   FeatureControlItem? featureForKey(String featureKey) =>
@@ -516,6 +669,9 @@ class SystemControlSnapshot {
     final rawAff = j['affiliate_config'] is Map
         ? Map<String, dynamic>.from(j['affiliate_config'] as Map)
         : null;
+    final rawLiveBrew = j['live_brew_config'] is Map
+        ? Map<String, dynamic>.from(j['live_brew_config'] as Map)
+        : null;
     return SystemControlSnapshot(
       configVersion: ((j['config_version'] as num?) ?? 1).toInt(),
       globalMaintenanceMode: j['global_maintenance_mode'] == true,
@@ -530,6 +686,7 @@ class SystemControlSnapshot {
           .map((e) => DynamicPlanPricingItem.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
       affiliateConfig: AffiliateControlConfig.fromJson(rawAff),
+      liveBrewConfig: LiveBrewAccessConfig.fromJson(rawLiveBrew),
       updatedAt: j['updated_at'] != null
           ? DateTime.tryParse(j['updated_at'].toString())
           : null,
@@ -544,6 +701,7 @@ class SystemControlSnapshot {
         'features': features.map((f) => f.toJson()).toList(),
         'plans': plans.map((p) => p.toJson()).toList(),
         'affiliate_config': affiliateConfig.toJson(),
+        'live_brew_config': liveBrewConfig.toJson(),
         'updated_at': updatedAt?.toUtc().toIso8601String(),
       };
 

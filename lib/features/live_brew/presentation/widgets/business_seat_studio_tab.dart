@@ -4,11 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../theme/app_theme.dart';
+import '../../../admin_control/controllers/system_control_sync_controller.dart';
+import '../../../admin_control/models/admin_control_models.dart';
 import '../../data/live_brew_v2_api_service.dart';
 import '../../domain/live_brew_mirror_models.dart';
 import '../controllers/live_brew_mirror_controller.dart';
 import '../services/cafe_seat_qr_print_service.dart';
 import 'add_table_order_item_sheet.dart';
+import 'live_brew_tier_gate_card.dart';
 import 'table_qr_control_sheet.dart';
 
 /// Tab 3 (`QR Meja`): Interactive Table/Chair Directory + Compact Branding & Print Sheets.
@@ -637,46 +640,23 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
     _hydrateFromBranding(state.branding);
 
     if (!state.isBusinessUser) {
+      final lbCfg = ref.watch(liveBrewControlProvider);
+      final tierLabel = LiveBrewAccessConfig.requiredTierLabel(
+        lbCfg.tableQrStudioMinTier,
+      );
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
-          child: Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppTheme.borderWarm),
+          child: LiveBrewTierGateCard(
+            title: 'Studio Barcode Meja & POS Sync ($tierLabel)',
+            defaultDescription:
+                'Aktifkan Coffee Labs $tierLabel untuk membuat QR Meja kustom, mengatur pesanan meja secara live, cetak PDF Table Tent, & Printer Thermal.',
+            requiredTierLabel: tierLabel,
+            recommendedUpgradeTier: LiveBrewAccessConfig.recommendedUpgradeTier(
+              lbCfg.tableQrStudioMinTier,
             ),
-            child: const Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  CupertinoIcons.building_2_fill,
-                  color: AppTheme.primaryBrown,
-                  size: 40,
-                ),
-                SizedBox(height: 12),
-                Text(
-                  'Studio Barcode Meja & POS Sync (Akun Business)',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppTheme.textDark,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'Upgrade ke Coffee Labs Business untuk membuat QR Meja kustom, mengatur pesanan meja secara live, cetak PDF Table Tent, & Printer Thermal.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppTheme.textMuted,
-                    fontSize: 12.5,
-                    height: 1.45,
-                  ),
-                ),
-              ],
-            ),
+            isDisabledGlobally: !lbCfg.isLiveBrewEnabled,
+            customMessage: lbCfg.customUpsellMessage,
           ),
         ),
       );

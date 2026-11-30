@@ -13,9 +13,11 @@ import 'package:coffee_hub_mobile/features/live_brew/presentation/screens/live_b
 import 'package:coffee_hub_mobile/features/live_brew/presentation/services/cafe_seat_qr_print_service.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/services/live_brew_qr_card_exporter.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/live_brew_reaction_overlay.dart';
+import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/live_brew_seat_grid_picker.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/table_qr_manager_modal.dart';
 import 'package:coffee_hub_mobile/theme/app_theme.dart';
 import 'package:dio/dio.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 LiveSessionMirrorSnapshot _sampleSnapshot({
   int stateVersion = 4,
@@ -366,7 +368,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('TableQrManagerModal renders bright Coffee Labs broadcast modal cleanly at 360x780', (tester) async {
+    testWidgets('TableQrManagerModal renders 2-column seat grid & compact on-demand QR code cleanly at 360x780', (tester) async {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() {
@@ -374,9 +376,47 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      // Seed 2 café seats directly so TableQrManagerModal displays 2-column grid immediately
+      final ctrl = container.read(liveBrewMirrorProvider.notifier);
+      ctrl.state = ctrl.state.copyWith(
+        isBusinessUser: true,
+        isAdminUser: true,
+        seats: const [
+          CafeSeatModel(
+            id: 'seat-01',
+            storeId: 'st-1',
+            seatKind: CafeSeatKind.meja,
+            seatLabel: 'Meja 01',
+            seatSlug: 'meja-01',
+            zoneArea: 'Indoor',
+            capacityPersons: 2,
+            numericFallbackCode: '7000000000001',
+            brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-senja/meja-01',
+            deepLinkUrl: 'coffeelabs://livebrew/kopi-senja/meja-01',
+            activeItemsCount: 1,
+          ),
+          CafeSeatModel(
+            id: 'seat-02',
+            storeId: 'st-1',
+            seatKind: CafeSeatKind.kursiBar,
+            seatLabel: 'Kursi Bar 02',
+            seatSlug: 'kursi-bar-02',
+            zoneArea: 'Slow Bar',
+            capacityPersons: 1,
+            numericFallbackCode: '7000000000002',
+            brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-senja/kursi-bar-02',
+            deepLinkUrl: 'coffeelabs://livebrew/kopi-senja/kursi-bar-02',
+          ),
+        ],
+      );
+
       await tester.pumpWidget(
-        const ProviderScope(
-          child: MaterialApp(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
             home: Scaffold(
               body: TableQrManagerModal(
                 activeRecipe: {
@@ -392,9 +432,68 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Live Brew & Bagikan QR'), findsOneWidget);
-      expect(find.text('Mulai Siaran Live & Buat QR'), findsOneWidget);
+
+      // Re-inject seats in case async initState loadBusinessStudio ran in test env
+      ctrl.state = ctrl.state.copyWith(
+        isBusinessUser: true,
+        isAdminUser: true,
+        seats: const [
+          CafeSeatModel(
+            id: 'seat-01',
+            storeId: 'st-1',
+            seatKind: CafeSeatKind.meja,
+            seatLabel: 'Meja 01',
+            seatSlug: 'meja-01',
+            zoneArea: 'Indoor',
+            capacityPersons: 2,
+            numericFallbackCode: '7000000000001',
+            brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-senja/meja-01',
+            deepLinkUrl: 'coffeelabs://livebrew/kopi-senja/meja-01',
+            activeItemsCount: 1,
+          ),
+          CafeSeatModel(
+            id: 'seat-02',
+            storeId: 'st-1',
+            seatKind: CafeSeatKind.kursiBar,
+            seatLabel: 'Kursi Bar 02',
+            seatSlug: 'kursi-bar-02',
+            zoneArea: 'Slow Bar',
+            capacityPersons: 1,
+            numericFallbackCode: '7000000000002',
+            brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-senja/kursi-bar-02',
+            deepLinkUrl: 'coffeelabs://livebrew/kopi-senja/kursi-bar-02',
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Live Brew & Pilih Meja'), findsOneWidget);
+      expect(find.byType(LiveBrewSeatGridPicker), findsOneWidget);
+      expect(find.byType(GridView), findsOneWidget);
+      expect(find.text('Personal / Tamu'), findsOneWidget);
+      expect(find.text('Meja 01'), findsOneWidget);
+      expect(find.text('Kursi Bar 02'), findsOneWidget);
       expect(find.textContaining('V60 Gesha Sweet'), findsOneWidget);
+      expect(find.byType(QrImageView), findsNothing);
+      expect(find.text('Mulai Siaran Live'), findsOneWidget);
+
+      // Select Meja 01 -> CTA updates, QR link strip appears, QrImageView stays hidden until tapped
+      await tester.tap(find.text('Meja 01'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mulai Live • Meja 01'), findsOneWidget);
+      expect(find.text('Munculkan QR Code'), findsOneWidget);
+      expect(find.byType(QrImageView), findsNothing);
+
+      // Tap "Munculkan QR Code" -> QrImageView renders on demand
+      await tester.tap(find.text('Munculkan QR Code'));
+      await tester.pumpAndSettle();
+      expect(find.byType(QrImageView), findsOneWidget);
+      expect(find.text('Tutup QR'), findsOneWidget);
+
+      // Tap "Tutup QR" -> QrImageView collapses again
+      await tester.tap(find.text('Tutup QR'));
+      await tester.pumpAndSettle();
+      expect(find.byType(QrImageView), findsNothing);
       expect(tester.takeException(), isNull);
     });
 

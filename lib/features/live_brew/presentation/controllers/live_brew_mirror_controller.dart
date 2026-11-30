@@ -11,6 +11,8 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import '../../../../core/network/dio_client.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/subscription_service.dart';
+import '../../../admin_control/controllers/system_control_sync_controller.dart';
+import '../../../admin_control/models/admin_control_models.dart';
 import '../../data/live_brew_v2_api_service.dart';
 import '../../domain/live_brew_mirror_models.dart';
 import '../../domain/services/ntp_synced_timer_engine.dart';
@@ -48,6 +50,9 @@ class LiveBrewMirrorState {
   final List<CafeSeatModel> seats;
   final String? selectedSeatId;
   final bool isBusinessUser;
+  final bool canBroadcastLiveBrew;
+  final String userTier;
+  final bool isAdminUser;
   final bool isAuthenticated;
   final bool requiresAuthRelogin;
   final bool isStartingSession;
@@ -79,6 +84,9 @@ class LiveBrewMirrorState {
     this.seats = const [],
     this.selectedSeatId,
     this.isBusinessUser = false,
+    this.canBroadcastLiveBrew = true,
+    this.userTier = 'free',
+    this.isAdminUser = false,
     this.isAuthenticated = true,
     this.requiresAuthRelogin = false,
     this.isStartingSession = false,
@@ -120,6 +128,9 @@ class LiveBrewMirrorState {
     String? selectedSeatId,
     bool clearSelectedSeat = false,
     bool? isBusinessUser,
+    bool? canBroadcastLiveBrew,
+    String? userTier,
+    bool? isAdminUser,
     bool? isAuthenticated,
     bool? requiresAuthRelogin,
     bool? isStartingSession,
@@ -152,6 +163,9 @@ class LiveBrewMirrorState {
       seats: seats ?? this.seats,
       selectedSeatId: clearSelectedSeat ? null : (selectedSeatId ?? this.selectedSeatId),
       isBusinessUser: isBusinessUser ?? this.isBusinessUser,
+      canBroadcastLiveBrew: canBroadcastLiveBrew ?? this.canBroadcastLiveBrew,
+      userTier: userTier ?? this.userTier,
+      isAdminUser: isAdminUser ?? this.isAdminUser,
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
       requiresAuthRelogin: requiresAuthRelogin ?? this.requiresAuthRelogin,
       isStartingSession: isStartingSession ?? this.isStartingSession,
@@ -208,6 +222,24 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
       _closeSocket();
       timerEngine.dispose();
     });
+    ref.listen<LiveBrewAccessConfig>(liveBrewControlProvider, (_, next) {
+      final canB = next.canBroadcast(
+        userTier: state.userTier,
+        isAdmin: state.isAdminUser,
+      );
+      final canS = next.canUseTableStudio(
+        userTier: state.userTier,
+        isAdmin: state.isAdminUser,
+      );
+      final studioOpened = canS && !state.isBusinessUser;
+      state = state.copyWith(
+        canBroadcastLiveBrew: canB,
+        isBusinessUser: canS,
+      );
+      if (studioOpened) {
+        unawaited(loadBusinessStudio());
+      }
+    });
     Future.microtask(loadBusinessStudio);
     return const LiveBrewMirrorState();
   }
@@ -230,9 +262,12 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
         );
       }
       if (status == 403) {
+        final serverMsg = (mapped.message.trim().isNotEmpty &&
+                !mapped.message.contains('DioException'))
+            ? mapped.message
+            : 'Hak akses fitur Live Brew / Studio Meja saat ini dibatasi oleh konfigurasi tier Admin Coffee Labs.';
         return (
-          message:
-              'Fitur Studio Meja & QR Kafe memerlukan akun Coffee Labs Business atau Admin.',
+          message: serverMsg,
           isAuthExpired: false,
         );
       }
@@ -267,15 +302,34 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
       final token = await AuthService.getToken();
       final user = await AuthService.getCurrentUser();
       final hasToken = token != null && token.trim().isNotEmpty;
-      final isBiz = user != null
-          ? (user.isAdmin || user.isBusiness || user.username.toLowerCase() == 'bisnis123')
-          : await SubscriptionService.isBusiness();
+      final bool isAdmin = user?.isAdmin ?? false;
+      String resolvedTier = 'free';
+      if (user != null) {
+        if (user.isBusiness || user.username.toLowerCase() == 'bisnis123') {
+          resolvedTier = 'business';
+        } else if (user.tier.trim().isNotEmpty) {
+          resolvedTier = LiveBrewAccessConfig.normalizeTier(user.tier);
+        }
+      } else {
+        if (await SubscriptionService.isBusiness()) {
+          resolvedTier = 'business';
+        } else if (await SubscriptionService.isProOrBusiness()) {
+          resolvedTier = 'pro';
+        }
+      }
+
+      final lbCfg = ref.read(liveBrewControlProvider);
+      final canB = lbCfg.canBroadcast(userTier: resolvedTier, isAdmin: isAdmin);
+      final isBiz = lbCfg.canUseTableStudio(userTier: resolvedTier, isAdmin: isAdmin);
 
       if (!hasToken) {
         state = state.copyWith(
           isAuthenticated: false,
           requiresAuthRelogin: true,
           isBusinessUser: isBiz,
+          canBroadcastLiveBrew: canB,
+          userTier: resolvedTier,
+          isAdminUser: isAdmin,
           isLoadingBusiness: false,
         );
         return;
@@ -286,6 +340,9 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
           isAuthenticated: true,
           requiresAuthRelogin: false,
           isBusinessUser: false,
+          canBroadcastLiveBrew: canB,
+          userTier: resolvedTier,
+          isAdminUser: isAdmin,
           isLoadingBusiness: false,
         );
         return;
@@ -297,6 +354,9 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
           isAuthenticated: true,
           requiresAuthRelogin: false,
           isBusinessUser: true,
+          canBroadcastLiveBrew: canB,
+          userTier: resolvedTier,
+          isAdminUser: isAdmin,
           branding: ws.branding,
           seats: ws.seats,
           tableOrders: ws.activeOrders,
@@ -310,6 +370,9 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
             isAuthenticated: true,
             requiresAuthRelogin: false,
             isBusinessUser: true,
+            canBroadcastLiveBrew: canB,
+            userTier: resolvedTier,
+            isAdminUser: isAdmin,
             branding: branding,
             seats: seats,
             isLoadingBusiness: false,
@@ -1053,6 +1116,28 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
         seats: ws.seats,
         tableOrders: ws.activeOrders,
         isLoadingOrders: false,
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) {
+        try {
+          final branding = await _api.getMyBranding();
+          final seats = await _api.listMySeats();
+          state = state.copyWith(
+            branding: branding ?? state.branding,
+            seats: seats,
+            isLoadingOrders: false,
+            clearOrdersError: true,
+          );
+          return;
+        } catch (_) {}
+      }
+      final mapped = mapFriendlyError(
+        e,
+        fallback: 'Gagal memuat pesanan meja.',
+      );
+      state = state.copyWith(
+        isLoadingOrders: false,
+        ordersError: mapped.message,
       );
     } catch (e) {
       final mapped = mapFriendlyError(

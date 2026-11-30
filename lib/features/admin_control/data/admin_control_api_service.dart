@@ -213,4 +213,38 @@ class AdminControlApiService {
     final payload = Map<String, dynamic>.from(resp.data['data'] as Map);
     return SystemControlSnapshot.fromJson(payload);
   }
+
+  Future<SystemControlSnapshot> updateLiveBrewConfig({
+    required bool isLiveBrewEnabled,
+    required String broadcastMinTier,
+    required String tableQrStudioMinTier,
+    required bool allowPublicViewerWithoutLogin,
+    required bool allowWorldRecipeLiveBrew,
+    int maxSeatsFree = 4,
+    int maxSeatsPro = 15,
+    int maxSeatsBusiness = 100,
+    int maxActiveSessionsPerUser = 3,
+    String customUpsellMessage = '',
+    String? reasonNote,
+  }) async {
+    final resp = await _dio.put<dynamic>(
+      '/api/v1/admin/control/live-brew',
+      options: await _authOptions(),
+      data: {
+        'is_live_brew_enabled': isLiveBrewEnabled,
+        'broadcast_min_tier': broadcastMinTier,
+        'table_qr_studio_min_tier': tableQrStudioMinTier,
+        'allow_public_viewer_without_login': allowPublicViewerWithoutLogin,
+        'allow_world_recipe_live_brew': allowWorldRecipeLiveBrew,
+        'max_seats_free': maxSeatsFree.clamp(1, 500),
+        'max_seats_pro': maxSeatsPro.clamp(1, 500),
+        'max_seats_business': maxSeatsBusiness.clamp(1, 500),
+        'max_active_sessions_per_user': maxActiveSessionsPerUser.clamp(1, 50),
+        'custom_upsell_message': customUpsellMessage.trim(),
+        'reason_note': reasonNote,
+      },
+    );
+    final payload = Map<String, dynamic>.from(resp.data['data'] as Map);
+    return SystemControlSnapshot.fromJson(payload);
+  }
 }

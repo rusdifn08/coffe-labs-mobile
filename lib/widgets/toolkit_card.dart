@@ -141,10 +141,29 @@ class _LiveLockedToolkitCard extends ConsumerWidget {
     final authUser = ref.watch(authControllerProvider).value;
     final isAdmin =
         (authUser?.isAdmin ?? false) || (AuthService.cachedIsAdmin ?? false);
+    final lbCfg = featureKey == 'LIVE_BREW_QR'
+        ? ref.watch(liveBrewControlProvider)
+        : null;
+    final effectiveControl = (lbCfg != null && !lbCfg.isLiveBrewEnabled && (control == null || !control.isLocked))
+        ? FeatureControlItem(
+            featureKey: 'LIVE_BREW_QR',
+            displayName: tool.title,
+            groupSection: 'EKOSISTEM_KOMUNITAS',
+            routePrefix: '/livebrew',
+            isLocked: true,
+            lockStatus: FeatureLockStatus.maintenance,
+            customBadgeLabel: 'NONAKTIF',
+            lockTitle: 'Live Brew Dinonaktifkan Admin',
+            lockMessage: lbCfg.customUpsellMessage.trim().isNotEmpty
+                ? lbCfg.customUpsellMessage.trim()
+                : 'Sistem Live Brew sedang dinonaktifkan sementara oleh Admin.',
+            allowAdminBypass: true,
+          )
+        : control;
 
     return _ToolkitCardSurface(
       tool: tool,
-      control: control,
+      control: effectiveControl,
       isAdmin: isAdmin,
       onRefreshStatus: () =>
           ref.read(systemControlProvider.notifier).syncFromRest(force: true),

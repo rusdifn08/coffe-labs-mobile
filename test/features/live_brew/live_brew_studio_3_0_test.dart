@@ -3,14 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:coffee_hub_mobile/features/admin_control/controllers/system_control_sync_controller.dart';
+import 'package:coffee_hub_mobile/features/admin_control/models/admin_control_models.dart';
 import 'package:coffee_hub_mobile/features/live_brew/data/live_brew_v2_api_service.dart';
 import 'package:coffee_hub_mobile/features/live_brew/domain/live_brew_mirror_models.dart';
 import 'package:coffee_hub_mobile/features/live_brew/domain/table_order_models.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/screens/live_brew_active_timer_screen.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/screens/live_brew_viewer_mirror_screen.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/add_table_order_item_sheet.dart';
+import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/live_brew_tier_gate_card.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/smart_bean_quick_selector_sheet.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/table_qr_control_sheet.dart';
+import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/table_qr_manager_modal.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/world_recipe_live_picker_sheet.dart';
 
 void main() {
@@ -338,6 +342,61 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Tambah Pesanan Meja'), findsOneWidget);
       expect(find.text('10 mnt'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('LiveBrewAccessConfig gates Free/Pro/Business dynamically on TableQrManagerModal', (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      const cfg = LiveBrewAccessConfig(
+        isLiveBrewEnabled: true,
+        broadcastMinTier: 'pro',
+        tableQrStudioMinTier: 'business',
+        allowWorldRecipeLiveBrew: true,
+        maxSeatsFree: 4,
+        maxSeatsPro: 15,
+        maxSeatsBusiness: 100,
+      );
+      expect(cfg.canBroadcast(userTier: 'free'), isFalse);
+      expect(cfg.canBroadcast(userTier: 'pro'), isTrue);
+      expect(cfg.canUseTableStudio(userTier: 'pro'), isFalse);
+      expect(cfg.canUseTableStudio(userTier: 'business'), isTrue);
+      expect(cfg.canUseTableStudio(userTier: 'free', isAdmin: true), isTrue);
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      container.read(systemControlProvider.notifier).applyIncomingSnapshot(
+            SystemControlSnapshot(
+              configVersion: 12,
+              features: const [],
+              plans: const [],
+              liveBrewConfig: cfg,
+            ),
+          );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(
+              body: TableQrManagerModal(
+                activeRecipe: {'title': 'World Recipe V60', 'method': 'V60'},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(LiveBrewTierGateCard), findsOneWidget);
+      expect(find.text('AKSES MINIMAL: PRO'), findsOneWidget);
+      expect(find.text('Upgrade ke Coffee Labs Pro'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

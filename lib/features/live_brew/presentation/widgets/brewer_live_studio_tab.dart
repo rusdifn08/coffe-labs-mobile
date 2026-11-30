@@ -8,13 +8,19 @@ import '../../../../core/utils/external_url_launcher.dart';
 import '../../../../data/roastery_catalog.dart';
 import '../../../../services/seed_data.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../admin_control/controllers/system_control_sync_controller.dart';
+import '../../../admin_control/models/admin_control_models.dart';
+import '../../../auth/controllers/auth_controller.dart';
 import '../../../bean_scanner/widgets/smart_bean_camera_popup_modal.dart';
+import '../../../qris_billing/presentation/screens/subscription_plan_selector_screen.dart';
 import '../../data/live_brew_v2_api_service.dart';
 import '../../domain/live_brew_mirror_models.dart';
 import '../controllers/live_brew_mirror_controller.dart';
 import '../screens/live_brew_active_timer_screen.dart';
 import '../services/live_brew_qr_card_exporter.dart';
 import 'live_brew_reaction_overlay.dart';
+import 'live_brew_seat_grid_picker.dart';
+import 'live_brew_tier_gate_card.dart';
 import 'smart_bean_quick_selector_sheet.dart';
 import 'world_recipe_live_picker_sheet.dart';
 
@@ -117,7 +123,11 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
     return '$method · ${dose}g : ${water}ml · $temp°C · $stepsCount tahap · $mm:$ss';
   }
 
-  Future<void> _openTargetSeatPicker(LiveBrewMirrorState state) async {
+  Future<void> _openTargetSeatPicker(
+    LiveBrewMirrorState state,
+    LiveBrewAccessConfig lbCfg,
+    bool canManageTables,
+  ) async {
     final ctrl = ref.read(liveBrewMirrorProvider.notifier);
     final guestCtrl = TextEditingController(text: state.draftCustomerName);
     await showModalBottomSheet<void>(
@@ -127,147 +137,95 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          18,
-          14,
-          18,
-          20 + MediaQuery.of(ctx).viewInsets.bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.borderWarm,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
+      builder: (ctx) => Consumer(
+        builder: (_, innerRef, _) {
+          final liveSt = innerRef.watch(liveBrewMirrorProvider);
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              18,
+              14,
+              18,
+              20 + MediaQuery.of(ctx).viewInsets.bottom,
             ),
-            const SizedBox(height: 12),
-            const Text(
-              'Pilih Target Siaran & Nama Tamu',
-              style: TextStyle(
-                color: AppTheme.textDark,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: guestCtrl,
-              onChanged: ctrl.setDraftCustomerName,
-              style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
-              decoration: InputDecoration(
-                labelText: 'Nama Pelanggan / Penonton',
-                filled: true,
-                fillColor: Colors.white,
-                isDense: true,
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppTheme.borderWarm),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.borderWarm,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
                 ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: AppTheme.primaryBrown),
+                const SizedBox(height: 12),
+                const Text(
+                  'Pilih Target Meja & Nama Tamu',
+                  style: TextStyle(
+                    color: AppTheme.textDark,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            ListTile(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                  color: state.selectedSeatId == null
-                      ? AppTheme.primaryBrown
-                      : AppTheme.borderWarm,
+                const SizedBox(height: 10),
+                TextField(
+                  controller: guestCtrl,
+                  onChanged: ctrl.setDraftCustomerName,
+                  style: const TextStyle(color: AppTheme.textDark, fontSize: 13),
+                  decoration: InputDecoration(
+                    labelText: 'Nama Pelanggan / Penonton',
+                    filled: true,
+                    fillColor: Colors.white,
+                    isDense: true,
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppTheme.borderWarm),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppTheme.primaryBrown),
+                    ),
+                  ),
                 ),
-              ),
-              tileColor: Colors.white,
-              leading: const Icon(Icons.person_rounded, color: AppTheme.primaryBrown),
-              title: const Text(
-                'Siaran Personal / Link Kode 13-Digit',
-                style: TextStyle(
-                  color: AppTheme.textDark,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              onTap: () {
-                ctrl.selectSeatAndOrderItem(
-                  seatId: null,
-                  customerName: guestCtrl.text.trim(),
-                );
-                Navigator.pop(ctx);
-              },
-            ),
-            if (state.seats.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              const Text(
-                'Atau Ikat ke Meja / Kursi Kafe',
-                style: TextStyle(
-                  color: AppTheme.textMuted,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 220),
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  itemCount: state.seats.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 6),
-                  itemBuilder: (_, idx) {
-                    final s = state.seats[idx];
-                    final sel = state.selectedSeatId == s.id;
-                    return ListTile(
-                      dense: true,
-                      tileColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(
-                          color: sel ? AppTheme.primaryBrown : AppTheme.borderWarm,
+                const SizedBox(height: 12),
+                LiveBrewSeatGridPicker(
+                  seats: liveSt.seats,
+                  selectedSeatId: liveSt.selectedSeatId,
+                  canManageTableStudio: canManageTables,
+                  requiredStudioTierLabel:
+                      LiveBrewAccessConfig.requiredTierLabel(
+                    lbCfg.tableQrStudioMinTier,
+                  ),
+                  isLoading: liveSt.isLoadingBusiness,
+                  onRefresh: ctrl.loadBusinessStudio,
+                  onSelectSeat: (seatId) {
+                    ctrl.selectSeatAndOrderItem(
+                      seatId: seatId,
+                      customerName: guestCtrl.text.trim(),
+                    );
+                    Navigator.pop(ctx);
+                  },
+                  onUpgradeStudio: () {
+                    Navigator.pop(ctx);
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => SubscriptionPlanSelectorScreen(
+                          initialTier:
+                              LiveBrewAccessConfig.recommendedUpgradeTier(
+                            lbCfg.tableQrStudioMinTier,
+                          ),
                         ),
                       ),
-                      leading: const Icon(
-                        Icons.table_restaurant_rounded,
-                        color: AppTheme.primaryBrown,
-                        size: 18,
-                      ),
-                      title: Text(
-                        '${s.seatLabel} (${s.zoneArea})',
-                        style: const TextStyle(
-                          color: AppTheme.textDark,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      trailing: sel
-                          ? const Icon(
-                              Icons.check_circle_rounded,
-                              color: AppTheme.primaryBrown,
-                              size: 18,
-                            )
-                          : null,
-                      onTap: () {
-                        ctrl.selectSeatAndOrderItem(
-                          seatId: s.id,
-                          customerName: guestCtrl.text.trim(),
-                        );
-                        Navigator.pop(ctx);
-                      },
                     );
                   },
                 ),
-              ),
-            ],
-          ],
-        ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -324,6 +282,42 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
   Widget build(BuildContext context) {
     final state = ref.watch(liveBrewMirrorProvider);
     final ctrl = ref.read(liveBrewMirrorProvider.notifier);
+    final lbCfg = ref.watch(liveBrewControlProvider);
+    final authUser = ref.watch(authControllerProvider).value;
+    final bool isAdmin = (authUser?.isAdmin ?? false) || state.isAdminUser;
+    final String effectiveTier = authUser != null
+        ? (authUser.isBusiness
+            ? 'business'
+            : LiveBrewAccessConfig.normalizeTier(authUser.tier))
+        : state.userTier;
+    final bool canBroadcast =
+        lbCfg.canBroadcast(userTier: effectiveTier, isAdmin: isAdmin);
+    final bool canManageTables =
+        lbCfg.canUseTableStudio(userTier: effectiveTier, isAdmin: isAdmin) ||
+            state.isBusinessUser;
+
+    if (!canBroadcast) {
+      final tierLabel = LiveBrewAccessConfig.requiredTierLabel(
+        lbCfg.broadcastMinTier,
+      );
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: LiveBrewTierGateCard(
+            title: 'Siaran Live Brew ($tierLabel)',
+            defaultDescription:
+                'Admin mengatur fitur menyiarkan Live Brew 1:1 untuk paket Coffee Labs $tierLabel atau lebih tinggi.',
+            requiredTierLabel: tierLabel,
+            recommendedUpgradeTier: LiveBrewAccessConfig.recommendedUpgradeTier(
+              lbCfg.broadcastMinTier,
+            ),
+            isDisabledGlobally: !lbCfg.isLiveBrewEnabled,
+            customMessage: lbCfg.customUpsellMessage,
+          ),
+        ),
+      );
+    }
+
     final session = state.activeSession;
     final bean = _effectiveBean(state);
     final recipe = _effectiveRecipe(state);
@@ -353,7 +347,8 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
             // Target Seat & Customer Pill
             InkWell(
               borderRadius: BorderRadius.circular(14),
-              onTap: () => _openTargetSeatPicker(state),
+              onTap: () =>
+                  _openTargetSeatPicker(state, lbCfg, canManageTables),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
                 decoration: BoxDecoration(
@@ -736,6 +731,105 @@ class _ActiveBroadcastBannerCard extends StatelessWidget {
     required this.onStop,
   });
 
+  void _showQrBottomSheet(BuildContext context, String liveUrl) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.bgCream,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppTheme.borderWarm,
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              session.selectedRecipeTitle ?? 'QR Siaran Live Brew',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppTheme.textDark,
+                fontSize: 15.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppTheme.borderWarm),
+              ),
+              child: QrImageView(
+                data: liveUrl,
+                size: 168,
+                backgroundColor: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: liveUrl));
+                      Navigator.pop(ctx);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          behavior: SnackBarBehavior.floating,
+                          content: Text('Tautan Live Brew disalin.'),
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.copy_rounded, size: 15),
+                    label: const Text('Salin Link'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.primaryBrown,
+                      side: const BorderSide(color: AppTheme.borderWarm),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      LiveBrewQrCardExporter.shareQrCardWithCaption(
+                        liveUrl: liveUrl,
+                        title: session.selectedRecipeTitle ??
+                            'Coffee Labs Live Brew',
+                        subtitle: session.selectedMethodName,
+                        baristaName: session.brewerDisplayName,
+                        specLine:
+                            '${session.targetDoseG.toStringAsFixed(0)}g : ${session.targetWaterMl.toStringAsFixed(0)}ml · ${session.currentTempC.toStringAsFixed(0)}°C',
+                      );
+                    },
+                    icon: const Icon(Icons.share_rounded, size: 15),
+                    label: const Text('Kirim QR (WA)'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primaryBrown,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final liveUrl = LiveBrewV2ApiService.normalizePublicShareUrl(session.shareUrl);
@@ -752,16 +846,15 @@ class _ActiveBroadcastBannerCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(4),
+            padding: const EdgeInsets.all(11),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppTheme.borderWarm),
+              color: const Color(0xFFDC2626).withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(13),
             ),
-            child: QrImageView(
-              data: liveUrl,
-              size: 62,
-              backgroundColor: Colors.white,
+            child: const Icon(
+              Icons.sensors_rounded,
+              color: Color(0xFFDC2626),
+              size: 24,
             ),
           ),
           const SizedBox(width: 12),
@@ -810,6 +903,11 @@ class _ActiveBroadcastBannerCard extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     _miniBtn('Timer', Icons.timer_rounded, onOpenTimer),
+                    _miniBtn(
+                      'Munculkan QR Code',
+                      Icons.qr_code_2_rounded,
+                      () => _showQrBottomSheet(context, liveUrl),
+                    ),
                     _miniBtn('Salin', Icons.copy_rounded, () {
                       Clipboard.setData(ClipboardData(text: liveUrl));
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -819,18 +917,6 @@ class _ActiveBroadcastBannerCard extends StatelessWidget {
                         ),
                       );
                     }),
-                    _miniBtn(
-                      'QR WA',
-                      Icons.qr_code_2_rounded,
-                      () => LiveBrewQrCardExporter.shareQrCardWithCaption(
-                        liveUrl: liveUrl,
-                        title: session.selectedRecipeTitle ?? 'Coffee Labs Live Brew',
-                        subtitle: session.selectedMethodName,
-                        baristaName: session.brewerDisplayName,
-                        specLine:
-                            '${session.targetDoseG.toStringAsFixed(0)}g : ${session.targetWaterMl.toStringAsFixed(0)}ml · ${session.currentTempC.toStringAsFixed(0)}°C',
-                      ),
-                    ),
                     _miniBtn('Web', Icons.open_in_browser_rounded, () {
                       launchExternalUri(Uri.parse(liveUrl));
                     }),

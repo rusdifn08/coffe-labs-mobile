@@ -8,6 +8,7 @@ import '../../data/admin_control_api_service.dart';
 import '../../models/admin_control_models.dart';
 import '../widgets/admin_audit_log_tab_view.dart';
 import '../widgets/admin_feature_lock_editor_sheet.dart';
+import '../widgets/admin_live_brew_control_tab_view.dart';
 import '../widgets/admin_pricing_tab_view.dart';
 
 /// Pusat Kendali Admin Real-Time di Aplikasi Mobile (Khusus Role `ADMIN`):
@@ -34,9 +35,9 @@ class _AdminControlPanelScreenState
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 3, vsync: this);
+    _tabCtrl = TabController(length: 4, vsync: this);
     _tabCtrl.addListener(() {
-      if (_tabCtrl.index == 2 && _auditLogs.isEmpty) {
+      if (_tabCtrl.index == 3 && _auditLogs.isEmpty) {
         _loadAuditLogs();
       }
     });
@@ -225,6 +226,8 @@ class _AdminControlPanelScreenState
         ],
         bottom: TabBar(
           controller: _tabCtrl,
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           indicatorColor: AppTheme.accentGold,
           labelColor: AppTheme.accentGold,
           unselectedLabelColor: Colors.white70,
@@ -232,6 +235,7 @@ class _AdminControlPanelScreenState
           tabs: [
             Tab(text: 'Lock Kartu ($lockedCount)'),
             const Tab(text: 'Harga Pro/Bisnis'),
+            const Tab(text: 'Live Brew'),
             const Tab(text: 'Audit Log'),
           ],
         ),
@@ -242,6 +246,10 @@ class _AdminControlPanelScreenState
           _buildFeatureLocksTab(snap.features, state.isMutating),
           AdminPricingTabView(
             plans: snap.plans,
+            isMutating: state.isMutating,
+          ),
+          AdminLiveBrewControlTabView(
+            config: snap.liveBrewConfig,
             isMutating: state.isMutating,
           ),
           AdminAuditLogTabView(

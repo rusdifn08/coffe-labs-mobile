@@ -4,9 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../theme/app_theme.dart';
+import '../../../admin_control/controllers/system_control_sync_controller.dart';
+import '../../../admin_control/models/admin_control_models.dart';
 import '../../domain/table_order_models.dart';
 import '../controllers/live_brew_mirror_controller.dart';
 import 'add_table_order_item_sheet.dart';
+import 'live_brew_tier_gate_card.dart';
 
 /// Tab 2 (`Meja & Pesanan`): Multi-Item Kitchen/Bar/ManualBrew KDS & Live ETA Control.
 class TableOrdersKdsTab extends ConsumerStatefulWidget {
@@ -76,48 +79,25 @@ class _TableOrdersKdsTabState extends ConsumerState<TableOrdersKdsTab> {
   Widget build(BuildContext context) {
     final state = ref.watch(liveBrewMirrorProvider);
     final ctrl = ref.read(liveBrewMirrorProvider.notifier);
+    final lbCfg = ref.watch(liveBrewControlProvider);
 
     if (!state.isBusinessUser) {
+      final tierLabel = LiveBrewAccessConfig.requiredTierLabel(
+        lbCfg.tableQrStudioMinTier,
+      );
       return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppTheme.borderWarm),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: LiveBrewTierGateCard(
+            title: 'Manajemen Pesanan Meja ($tierLabel)',
+            defaultDescription:
+                'Kelola status masakan dapur, minuman bar, & estimasi waktu tunggu per meja secara live dengan paket Coffee Labs $tierLabel.',
+            requiredTierLabel: tierLabel,
+            recommendedUpgradeTier: LiveBrewAccessConfig.recommendedUpgradeTier(
+              lbCfg.tableQrStudioMinTier,
             ),
-            child: const Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.restaurant_menu_rounded,
-                  color: AppTheme.primaryBrown,
-                  size: 38,
-                ),
-                SizedBox(height: 12),
-                Text(
-                  'Manajemen Pesanan Meja (Akun Business)',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppTheme.textDark,
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Kelola status masakan dapur, minuman bar, & estimasi waktu tunggu per meja yang tampil live di HP pelanggan saat scan QR.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppTheme.textMuted,
-                    fontSize: 12,
-                    height: 1.45,
-                  ),
-                ),
-              ],
-            ),
+            isDisabledGlobally: !lbCfg.isLiveBrewEnabled,
+            customMessage: lbCfg.customUpsellMessage,
           ),
         ),
       );

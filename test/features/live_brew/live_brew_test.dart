@@ -92,8 +92,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Live Brew & Bagikan QR'), findsOneWidget);
-      expect(find.text('Mulai Siaran Live & Buat QR'), findsOneWidget);
+      expect(find.text('Live Brew & Pilih Meja'), findsOneWidget);
+      expect(find.text('Pilih Meja / Target Siaran'), findsOneWidget);
+      expect(find.text('Mulai Siaran Live'), findsOneWidget);
       expect(find.textContaining('Live Brewing 2.0'), findsNothing);
       expect(tester.takeException(), isNull);
     });
