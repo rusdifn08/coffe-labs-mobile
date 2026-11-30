@@ -1,19 +1,20 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../data/roastery_catalog.dart';
-import '../features/marketplace/utils/coffee_bag_image_resolver.dart';
+import '../core/network/dio_client.dart';
 import '../features/marketplace/utils/qris_payload_builder.dart';
+import '../features/seller_store/domain/seller_store_models.dart';
 import '../models/marketplace_model.dart';
 
 class MarketplaceService extends ChangeNotifier {
   static final MarketplaceService instance = MarketplaceService._internal();
 
   MarketplaceService._internal() {
-    _initCatalog();
     _loadCartAndOrders();
   }
 
@@ -22,11 +23,19 @@ class MarketplaceService extends ChangeNotifier {
   static const String _keyFavorites = 'coffee_marketplace_favorite_ids_v1';
 
   final List<MarketplaceProduct> _allProducts = [];
+  final List<PublicSellerStoreSummary> _publicStores = [];
   final Map<String, CartItem> _cartMap = {};
   final List<MarketplaceOrder> _orders = [];
   final Set<String> _favoriteIds = {};
 
+  bool _isLoadingCatalog = false;
+  String? _catalogError;
+
+  bool get isLoadingCatalog => _isLoadingCatalog;
+  String? get catalogError => _catalogError;
   List<MarketplaceProduct> get products => List.unmodifiable(_allProducts);
+  List<PublicSellerStoreSummary> get publicStores =>
+      List.unmodifiable(_publicStores);
   List<MarketplaceProduct> get flashSaleProducts => const [];
   List<CartItem> get cartItems => _cartMap.values.toList();
   List<MarketplaceOrder> get orders => List.unmodifiable(_orders);
@@ -42,188 +51,67 @@ class MarketplaceService extends ChangeNotifier {
   int get cartSubtotal =>
       _cartMap.values.fold(0, (sum, item) => sum + item.totalPrice);
 
-  String _inferCategory(String name, String origin, String process) {
-    final combined = '$name $origin $process'.toLowerCase();
-    if (combined.contains('wine') ||
-        combined.contains('anaerob') ||
-        combined.contains('carbonic') ||
-        combined.contains('koji')) {
-      return 'Wine / Anaerob';
-    }
-    if (combined.contains('espresso')) {
-      return 'Espresso';
-    }
-    if (combined.contains('blend') || combined.contains('susu')) {
-      return 'House Blend';
-    }
-    if (combined.contains('filter') || combined.contains('gesha') || combined.contains('v60')) {
-      return 'Filter V60';
-    }
-    return 'Single Origin';
+  @visibleForTesting
+  void replaceProductsForTest(
+    List<MarketplaceProduct> items, {
+    List<PublicSellerStoreSummary> stores = const [],
+  }) {
+    _allProducts
+      ..clear()
+      ..addAll(items);
+    _publicStores
+      ..clear()
+      ..addAll(stores);
+    notifyListeners();
   }
 
-  void _initCatalog() {
-    final List<MarketplaceProduct> compiled = [];
-    var idx = 0;
-
-    for (final roastery in RoasteryCatalog.list) {
-      for (final lineup in roastery.lineups) {
-        final slug = lineup.name
-            .toLowerCase()
-            .replaceAll(RegExp(r'[^a-z0-9]+'), '_');
-        final id = '${roastery.id}_$slug';
-
-        final p100 = _parsePrice(lineup.price100g, defaultVal: 75000);
-        final p200 = _parsePrice(lineup.price200g, defaultVal: 145000);
-        final p250 = (p200 * 1.22).round();
-
-        final notes = lineup.tastingNotes
-            .split(',')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toList();
-
-        // Gunakan Resolver ketat agar potret barista (avatars/covers/*) TIDAK pernah dipakai!
-        final assetMeta = CoffeeBagImageResolver.resolve(
-          roasteryId: roastery.id,
-          coffeeName: lineup.name,
-          explicitBagUrl: lineup.bagImageUrl,
-        );
-
-        final sold = 180 + ((roastery.name.length * 73 + idx * 41) % 2400);
-
-        compiled.add(
-          MarketplaceProduct(
-            id: id,
-            name: lineup.name,
-            roasteryId: roastery.id,
-            roasteryName: roastery.name,
-            roasteryCity: roastery.location,
-            origin: lineup.origin,
-            roastProfile: lineup.roastProfile,
-            variety: lineup.variety,
-            process: lineup.process,
-            tastingNotes: notes.isNotEmpty
-                ? notes
-                : const ['Chocolate', 'Citrus', 'Caramel'],
-            price100g: p100,
-            price200g: p200,
-            price250g: p250,
-            rating: roastery.rating,
-            reviewCount: 45 + (roastery.name.length * 4),
-            stock: 25 + (roastery.name.length % 20),
-            roastDate: 'Fresh Roast < 48 Jam',
-            badge: lineup.badge ?? (roastery.rating >= 4.9 ? 'Terlaris' : null),
-            imageUrl: assetMeta.imageUrl,
-            roasteryLogoUrl: assetMeta.roasteryLogoAsset,
-            hasVerifiedBagPhoto: assetMeta.isVerifiedPhoto,
-            galleryImages: assetMeta.isVerifiedPhoto
-                ? [assetMeta.imageUrl]
-                : const [],
-            altitudeMasl: '1,350 - 1,750 MASL',
-            producer: '${roastery.name} Artisan Lineup',
-            recommendedMethod:
-                lineup.recommendedBrewMethod ?? 'V60 / Kalita / Aeropress (1:15)',
-            description:
-                '${roastery.description} Profil sangrai ${lineup.roastProfile} dengan proses ${lineup.process} menonjolkan ${lineup.tastingNotes}.',
-            category: _inferCategory(lineup.name, lineup.origin, lineup.process),
-            soldCount: sold,
-            discountPct: 0,
-            originalPrice200g: null,
-            isMallRoastery: true,
-            isFlashSale: false,
-            flashSaleStockLeft: 0,
-            createdAt: DateTime(2026, 11, 19).subtract(Duration(hours: idx * 3)),
-          ),
-        );
-        idx++;
-      }
+  Future<void> refreshFromServer() async {
+    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) {
+      return;
     }
+    _isLoadingCatalog = true;
+    _catalogError = null;
+    notifyListeners();
 
-    // Tambahkan kategori Alat Seduh untuk melengkapi menu ikon Shopee
-    compiled.addAll([
-      MarketplaceProduct(
-        id: 'equip_hario_v60_02_ceramic',
-        name: 'Hario V60 Ceramic Dripper 02 Putih',
-        roasteryId: 'otten_coffee',
-        roasteryName: 'Otten Coffee Gear',
-        roasteryCity: 'Medan & Jakarta',
-        origin: 'Jepang (Original)',
-        roastProfile: 'Alat Seduh',
-        variety: 'Keramik Arita-Yaki',
-        process: 'Pour-Over Filter',
-        tastingNotes: const ['Clean Cup', 'Clarity Tinggi', 'Retensi Panas Stabil'],
-        price100g: 315000,
-        price200g: 315000,
-        price250g: 385000,
-        rating: 4.9,
-        reviewCount: 420,
-        stock: 18,
-        roastDate: 'Garansi Resmi 1 Tahun',
-        badge: 'Original',
-        imageUrl: '',
-        roasteryLogoUrl: 'assets/images/roasteries/otten_coffee.png',
-        hasVerifiedBagPhoto: false,
-        altitudeMasl: 'Kapasitas 1-4 Cups',
-        producer: 'Hario Japan Official',
-        recommendedMethod: 'Paper Filter V60 02',
-        description:
-            'Dripper keramik V60 ukuran 02 standar kompetisi dunia untuk ekstraksi clean & manis optimal.',
-        category: 'Alat Seduh',
-        soldCount: 1450,
-        discountPct: 0,
-        originalPrice200g: null,
-        isMallRoastery: true,
-        isFlashSale: false,
-        flashSaleStockLeft: 0,
-      ),
-      MarketplaceProduct(
-        id: 'equip_timemore_c3_esp_pro',
-        name: 'Timemore Chestnut C3 ESP Pro Grinder',
-        roasteryId: 'fugol_coffee',
-        roasteryName: 'Coffee Labs Official Gear',
-        roasteryCity: 'Jakarta Selatan',
-        origin: 'S2C660 Stainless Burr',
-        roastProfile: 'Alat Seduh',
-        variety: '30 Klik/Putaran Presisi',
-        process: 'Manual Grinder',
-        tastingNotes: const ['Bisa Espresso', 'Bisa V60 Filter', 'Bodi Full CNC'],
-        price100g: 980000,
-        price200g: 980000,
-        price250g: 1050000,
-        rating: 4.9,
-        reviewCount: 312,
-        stock: 9,
-        roastDate: 'Ready Stock',
-        badge: 'Pilihan Barista',
-        imageUrl: '',
-        roasteryLogoUrl: 'assets/images/coffee_labs_emblem.png',
-        hasVerifiedBagPhoto: false,
-        altitudeMasl: 'Kapasitas 25g Hopper',
-        producer: 'Timemore Authorized',
-        recommendedMethod: 'Dial-In Espresso & Pour-Over',
-        description:
-            'Hand grinder baja presisi tinggi dengan penyesuaian mikro untuk espresso hingga V60.',
-        category: 'Alat Seduh',
-        soldCount: 890,
-        discountPct: 0,
-        originalPrice200g: null,
-        isMallRoastery: true,
-        isFlashSale: false,
-        flashSaleStockLeft: 0,
-      ),
-    ]);
-
-    _allProducts.clear();
-    _allProducts.addAll(compiled);
-  }
-
-  int _parsePrice(String text, {required int defaultVal}) {
     try {
-      final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
-      if (digits.isNotEmpty) return int.parse(digits);
-    } catch (_) {}
-    return defaultVal;
+      final baseUrl = await AuthAndRefreshInterceptor.resolveActiveBaseUrl();
+      final dio = Dio(
+        BaseOptions(
+          baseUrl: baseUrl,
+          connectTimeout: const Duration(seconds: 8),
+          receiveTimeout: const Duration(seconds: 10),
+        ),
+      );
+
+      final results = await Future.wait([
+        dio.get<Map<String, dynamic>>('/api/v1/marketplace/products'),
+        dio.get<Map<String, dynamic>>('/api/v1/marketplace/stores'),
+      ]);
+
+      final rawProducts = results[0].data?['data'] as List? ?? const [];
+      final rawStores = results[1].data?['data'] as List? ?? const [];
+
+      _allProducts
+        ..clear()
+        ..addAll(
+          rawProducts
+              .whereType<Map>()
+              .map((e) => MarketplaceProduct.fromJson(e.cast<String, dynamic>())),
+        );
+      _publicStores
+        ..clear()
+        ..addAll(
+          rawStores
+              .whereType<Map>()
+              .map((e) => PublicSellerStoreSummary.fromJson(e.cast<String, dynamic>())),
+        );
+    } catch (e) {
+      _catalogError = 'Gagal memuat katalog toko.';
+      debugPrint('⚠️ Marketplace refresh error: $e');
+    } finally {
+      _isLoadingCatalog = false;
+      notifyListeners();
+    }
   }
 
   // ==========================================
@@ -292,9 +180,7 @@ class MarketplaceService extends ChangeNotifier {
     }
   }
 
-  /// Sistem voucher dinonaktifkan secara permanen — harga transparan langsung dari roastery.
   bool applyVoucher(String code) => false;
-
   void removeVoucher() {}
 
   // ==========================================
@@ -311,8 +197,7 @@ class MarketplaceService extends ChangeNotifier {
     final orderId = 'CL-${DateTime.now().year}-$randId';
     final qrisRef = 'QRIS-${DateTime.now().year}-$randId';
 
-    final finalShipping = shippingFee;
-    final total = math.max(0, cartSubtotal + finalShipping);
+    final total = math.max(0, cartSubtotal + shippingFee);
     final qrPayload = MarketplaceQrisPayloadBuilder.buildDynamicPayload(
       orderCode: orderId,
       totalIdr: total,
@@ -323,7 +208,7 @@ class MarketplaceService extends ChangeNotifier {
       createdAt: DateTime.now(),
       items: List<CartItem>.from(cartItems),
       subtotal: cartSubtotal,
-      shippingFee: finalShipping,
+      shippingFee: shippingFee,
       discount: 0,
       voucherCode: null,
       total: total,
@@ -382,7 +267,6 @@ class MarketplaceService extends ChangeNotifier {
     return finalized;
   }
 
-  /// Backwards-compatible wrapper yang selalu memaksa metode QRIS.
   Future<MarketplaceOrder> placeOrder({
     required String recipientName,
     required String phoneNumber,
@@ -404,9 +288,6 @@ class MarketplaceService extends ChangeNotifier {
     return confirmQrisOrderPayment(pending.orderId);
   }
 
-  // ==========================================
-  // PERSISTENCE
-  // ==========================================
   Future<void> _saveCart() async {
     try {
       final prefs = await SharedPreferences.getInstance();

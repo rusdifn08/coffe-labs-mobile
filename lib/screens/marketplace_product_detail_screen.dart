@@ -2,13 +2,12 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../core/widgets/optimized_coffee_image.dart';
-import '../data/roastery_catalog.dart';
 import '../features/marketplace/utils/currency_formatter.dart';
 import '../features/marketplace_detail/widgets/marketplace_detail_bottom_bar.dart';
 import '../features/marketplace_detail/widgets/marketplace_detail_header.dart';
 import '../features/marketplace_detail/widgets/marketplace_detail_specs.dart';
 import '../features/marketplace_detail/widgets/marketplace_detail_variants.dart';
-import '../features/roastery/screens/roastery_detail_screen.dart';
+import '../features/seller_store/presentation/screens/public_seller_storefront_screen.dart';
 import '../models/marketplace_model.dart';
 import '../services/language_service.dart';
 import '../theme/app_theme.dart';
@@ -39,16 +38,14 @@ class _MarketplaceProductDetailScreenState
   ];
 
   void _visitRoastery() {
-    final p = widget.product;
-    final found = RoasteryCatalog.list.where((r) => r.id == p.roasteryId);
-    if (found.isNotEmpty) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => RoasteryDetailScreen(roastery: found.first),
-        ),
-      );
-    }
+    final slug = widget.product.storeSlug?.trim() ?? '';
+    if (slug.isEmpty) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PublicSellerStorefrontScreen(storeSlug: slug),
+      ),
+    );
   }
 
   @override
@@ -265,7 +262,7 @@ class _MarketplaceProductDetailScreenState
                             ),
                           ),
                           child: const Text(
-                            'Kunjungi Roastery',
+                            'Kunjungi Toko',
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,

@@ -32,6 +32,12 @@ class MarketplaceProduct {
   final bool isMallRoastery;
   final bool isFlashSale;
   final int flashSaleStockLeft;
+  final String? storeSlug;
+  final String? blurHash;
+  final int? minPriceIdr;
+  final int? maxPriceIdr;
+  final bool isPreorderFreshRoast;
+  final int preorderDays;
   final DateTime createdAt;
 
   MarketplaceProduct({
@@ -68,6 +74,12 @@ class MarketplaceProduct {
     this.isMallRoastery = true,
     this.isFlashSale = false,
     this.flashSaleStockLeft = 0,
+    this.storeSlug,
+    this.blurHash,
+    this.minPriceIdr,
+    this.maxPriceIdr,
+    this.isPreorderFreshRoast = false,
+    this.preorderDays = 0,
     DateTime? createdAt,
   }) : createdAt = createdAt ?? DateTime(2026, 11, 1);
 
@@ -126,21 +138,35 @@ class MarketplaceProduct {
       'isMallRoastery': isMallRoastery,
       'isFlashSale': isFlashSale,
       'flashSaleStockLeft': flashSaleStockLeft,
+      'storeSlug': storeSlug,
+      'blurHash': blurHash,
+      'minPriceIdr': minPriceIdr,
+      'maxPriceIdr': maxPriceIdr,
+      'isPreorderFreshRoast': isPreorderFreshRoast,
+      'preorderDays': preorderDays,
       'createdAt': createdAt.toIso8601String(),
     };
   }
 
   factory MarketplaceProduct.fromJson(Map<String, dynamic> json) {
-    final p200 = (json['price200g'] as num?)?.toInt() ??
+    final minP = (json['minPriceIdr'] as num?)?.toInt() ??
+        (json['min_price_idr'] as num?)?.toInt();
+    final maxP = (json['maxPriceIdr'] as num?)?.toInt() ??
+        (json['max_price_idr'] as num?)?.toInt();
+    final p200 = minP ??
+        (json['price200g'] as num?)?.toInt() ??
         (json['price_idr'] as num?)?.toInt() ??
         145000;
-    final p100 = (json['price100g'] as num?)?.toInt() ?? (p200 * 0.52).round();
-    final p250 = (json['price250g'] as num?)?.toInt() ?? (p200 * 1.22).round();
+    final p100 = (json['price100g'] as num?)?.toInt() ?? p200;
+    final p250 = maxP ?? (json['price250g'] as num?)?.toInt() ?? p200;
 
     return MarketplaceProduct(
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? json['title']?.toString() ?? 'Roasted Beans',
-      roasteryId: json['roasteryId']?.toString() ?? json['roastery_id']?.toString() ?? '',
+      roasteryId: json['seller_store_id']?.toString() ??
+          json['roasteryId']?.toString() ??
+          json['roastery_id']?.toString() ??
+          '',
       roasteryName: json['roasteryName']?.toString() ??
           json['roastery_name']?.toString() ??
           'Specialty Roastery',
@@ -164,29 +190,33 @@ class MarketplaceProduct {
       price100g: p100,
       price200g: p200,
       price250g: p250,
-      rating: (json['rating'] ?? json['avg_rating'] as num?)?.toDouble() ?? 4.9,
-      reviewCount: (json['reviewCount'] ?? json['reviews_count'] as num?)?.toInt() ?? 50,
-      stock: (json['stock'] ?? json['stock_qty'] as num?)?.toInt() ?? 30,
-      roastDate: json['roastDate']?.toString() ?? 'Fresh Roast 48h',
+      rating: (json['rating'] ?? json['avg_rating'] as num?)?.toDouble() ?? 5.0,
+      reviewCount: (json['reviewCount'] ?? json['reviews_count'] as num?)?.toInt() ?? 0,
+      stock: (json['stock'] ?? json['stock_qty'] as num?)?.toInt() ?? 0,
+      roastDate: (json['is_preorder_fresh_roast'] == true)
+          ? 'Pre-Order Fresh Roast (${json['preorder_days'] ?? 2} hari)'
+          : (json['roastDate']?.toString() ?? 'Siap Kirim'),
       badge: json['badge']?.toString(),
       imageUrl: json['imageUrl']?.toString() ??
           json['primary_image_url']?.toString() ??
           '',
-      roasteryLogoUrl: json['roasteryLogoUrl']?.toString() ?? '',
+      roasteryLogoUrl: json['roasteryLogoUrl']?.toString() ??
+          json['store_logo_url']?.toString() ??
+          '',
       hasVerifiedBagPhoto: json['hasVerifiedBagPhoto'] as bool? ??
-          (json['primary_image_url']?.toString().startsWith('http') ?? false),
+          (json['primary_image_url']?.toString().isNotEmpty ?? false),
       galleryImages: List<String>.from(
         (json['galleryImages'] ?? json['gallery_image_urls'] ?? const []) as List<dynamic>,
       ),
       altitudeMasl: json['altitudeMasl']?.toString() ??
           json['altitude_masl']?.toString() ??
           '1,400+ MASL',
-      producer: json['producer']?.toString() ?? 'Specialty Farm',
+      producer: json['producer']?.toString() ?? 'Official Seller',
       recommendedMethod:
           json['recommendedMethod']?.toString() ?? 'Filter / Pour Over',
       description: json['description']?.toString() ?? '',
       category: json['category']?.toString() ?? 'Single Origin',
-      soldCount: (json['soldCount'] ?? json['sold_count'] as num?)?.toInt() ?? 120,
+      soldCount: (json['soldCount'] ?? json['sold_count'] as num?)?.toInt() ?? 0,
       discountPct:
           (json['discountPct'] ?? json['discount_pct'] as num?)?.toInt() ?? 0,
       originalPrice200g:
@@ -197,8 +227,17 @@ class MarketplaceProduct {
           json['isFlashSale'] as bool? ?? json['is_flash_sale'] as bool? ?? false,
       flashSaleStockLeft:
           (json['flashSaleStockLeft'] ?? json['flash_sale_stock_left'] as num?)?.toInt() ?? 0,
-      createdAt: json['createdAt'] != null
-          ? DateTime.tryParse(json['createdAt'].toString())
+      storeSlug: json['storeSlug']?.toString() ?? json['store_slug']?.toString(),
+      blurHash: json['blurHash']?.toString() ?? json['primary_image_blurhash']?.toString(),
+      minPriceIdr: minP,
+      maxPriceIdr: maxP,
+      isPreorderFreshRoast: json['isPreorderFreshRoast'] as bool? ??
+          json['is_preorder_fresh_roast'] as bool? ??
+          false,
+      preorderDays:
+          (json['preorderDays'] ?? json['preorder_days'] as num?)?.toInt() ?? 0,
+      createdAt: (json['createdAt'] ?? json['created_at']) != null
+          ? DateTime.tryParse((json['createdAt'] ?? json['created_at']).toString())
           : null,
     );
   }

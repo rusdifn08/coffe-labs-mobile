@@ -13,13 +13,13 @@ import '../features/marketplace/widgets/shopee_coffee_product_card.dart';
 import '../features/marketplace/widgets/shopee_quick_category_row.dart';
 import '../features/marketplace/widgets/shopee_sort_filter_bar.dart';
 import '../features/marketplace/widgets/shopee_sticky_search_header.dart';
+import '../features/seller_store/domain/seller_store_models.dart';
+import '../features/seller_store/presentation/screens/public_seller_storefront_screen.dart';
 import '../models/marketplace_model.dart';
-import '../models/roastery.dart';
 import '../services/marketplace_service.dart';
 import '../theme/app_theme.dart';
 
-/// Specialty Coffee Marketplace bergaya Shopee / Tokopedia dengan bottom navbar 5 tab
-/// (Beranda · Roastery · Favorit · Keranjang · Pesanan), harga transparan tanpa voucher & Fresh Deals.
+/// Specialty Coffee Marketplace bergaya Shopee / Tokopedia terhubung penuh dengan Seller Center.
 class MarketplaceScreen extends StatefulWidget {
   const MarketplaceScreen({super.key});
 
@@ -31,19 +31,22 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   final MarketplaceService _marketplaceService = MarketplaceService.instance;
   final TextEditingController _searchCtrl = TextEditingController();
 
-  int _activeTab = 0; // 0=Beranda, 1=Roastery, 2=Favorit, 3=Keranjang, 4=Pesanan
+  int _activeTab = 0;
   String _selectedCategory = 'All';
   String _selectedRoast = 'All';
   String _selectedProcess = 'All';
   String _selectedSort = 'relevant';
   String _searchQuery = '';
-  String? _selectedRoasteryId;
-  String? _selectedRoasteryName;
+  String? _selectedStoreId;
+  String? _selectedStoreName;
 
   @override
   void initState() {
     super.initState();
     _marketplaceService.addListener(_onServiceUpdate);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _marketplaceService.refreshFromServer();
+    });
   }
 
   @override
@@ -60,10 +63,9 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
   List<MarketplaceProduct> _getFilteredProducts() {
     final query = _searchQuery.trim().toLowerCase();
     final filtered = _marketplaceService.products.where((p) {
-      if (_selectedRoasteryId != null && p.roasteryId != _selectedRoasteryId) {
+      if (_selectedStoreId != null && p.roasteryId != _selectedStoreId) {
         return false;
       }
-
       if (query.isNotEmpty) {
         final match = p.name.toLowerCase().contains(query) ||
             p.roasteryName.toLowerCase().contains(query) ||
@@ -72,7 +74,6 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
             p.tastingNotes.any((n) => n.toLowerCase().contains(query));
         if (!match) return false;
       }
-
       if (_selectedCategory != 'All') {
         if (_selectedCategory == 'Natural') {
           if (!p.process.toLowerCase().contains('natural')) return false;
@@ -82,49 +83,33 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
           return false;
         }
       }
-
-      if (_selectedRoast != 'All') {
-        if (!p.roastProfile
-            .toLowerCase()
-            .contains(_selectedRoast.toLowerCase())) {
-          return false;
-        }
+      if (_selectedRoast != 'All' &&
+          !p.roastProfile.toLowerCase().contains(_selectedRoast.toLowerCase())) {
+        return false;
       }
-
-      if (_selectedProcess != 'All') {
-        if (!p.process
-            .toLowerCase()
-            .contains(_selectedProcess.toLowerCase())) {
-          return false;
-        }
+      if (_selectedProcess != 'All' &&
+          !p.process.toLowerCase().contains(_selectedProcess.toLowerCase())) {
+        return false;
       }
-
       return true;
     }).toList();
 
     switch (_selectedSort) {
       case 'latest':
         filtered.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-        break;
       case 'bestseller':
         filtered.sort((a, b) => b.soldCount.compareTo(a.soldCount));
-        break;
       case 'price_asc':
         filtered.sort((a, b) => a.price200g.compareTo(b.price200g));
-        break;
       case 'price_desc':
         filtered.sort((a, b) => b.price200g.compareTo(a.price200g));
-        break;
-      case 'relevant':
       default:
         filtered.sort((a, b) {
           final ratingCmp = b.rating.compareTo(a.rating);
           if (ratingCmp != 0) return ratingCmp;
           return b.soldCount.compareTo(a.soldCount);
         });
-        break;
     }
-
     return filtered;
   }
 
@@ -142,17 +127,25 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
     }
   }
 
-  void _selectRoastery(Roastery roastery, {bool jumpToHome = false}) {
+  void _selectStore(PublicSellerStoreSummary store) {
     setState(() {
-      if (!jumpToHome && _selectedRoasteryId == roastery.id) {
-        _selectedRoasteryId = null;
-        _selectedRoasteryName = null;
+      if (_selectedStoreId == store.id) {
+        _selectedStoreId = null;
+        _selectedStoreName = null;
       } else {
-        _selectedRoasteryId = roastery.id;
-        _selectedRoasteryName = roastery.name;
+        _selectedStoreId = store.id;
+        _selectedStoreName = store.storeName;
       }
-      if (jumpToHome) _activeTab = 0;
     });
+  }
+
+  void _openStorefront(PublicSellerStoreSummary store) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PublicSellerStorefrontScreen(storeSlug: store.storeSlug),
+      ),
+    );
   }
 
   void _clearAllFilters() {
@@ -162,8 +155,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
       _selectedCategory = 'All';
       _selectedRoast = 'All';
       _selectedProcess = 'All';
-      _selectedRoasteryId = null;
-      _selectedRoasteryName = null;
+      _selectedStoreId = null;
+      _selectedStoreName = null;
     });
   }
 
@@ -180,7 +173,8 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
         children: [
           _buildHomeTab(cartCount),
           MarketplaceRoasteryTab(
-            onOpenRoasteryCatalog: (r) => _selectRoastery(r, jumpToHome: true),
+            stores: _marketplaceService.publicStores,
+            onOpenStore: _openStorefront,
           ),
           MarketplaceWishlistTab(
             marketplaceService: _marketplaceService,
@@ -208,162 +202,177 @@ class _MarketplaceScreenState extends State<MarketplaceScreen> {
 
   Widget _buildHomeTab(int cartCount) {
     final filtered = _getFilteredProducts();
+    final isTrulyEmpty = _marketplaceService.products.isEmpty &&
+        _searchQuery.trim().isEmpty &&
+        _selectedCategory == 'All' &&
+        _selectedStoreId == null;
 
-    return CustomScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        // 1. Sticky Search Header + Kamera AI + Pintasan Keranjang & Pesanan
-        ShopeeStickySearchHeader(
-          searchController: _searchCtrl,
-          searchQuery: _searchQuery,
-          cartCount: cartCount,
-          onBack: () => Navigator.pop(context),
-          onSearchChanged: (val) => setState(() => _searchQuery = val),
-          onClearSearch: () {
-            _searchCtrl.clear();
-            setState(() => _searchQuery = '');
-          },
-          onCameraSearchTap: () => SmartBeanCameraPopupModal.show(context),
-          onCartTap: () => setState(() => _activeTab = 3),
-          onHistoryTap: () => setState(() => _activeTab = 4),
-        ),
-
-        // 2. Kategori Cepat Kopi & Alat Seduh
-        SliverToBoxAdapter(
-          child: ShopeeQuickCategoryRow(
-            selectedCategory: _selectedCategory,
-            onCategorySelected: (cat) => setState(() => _selectedCategory = cat),
+    return RefreshIndicator(
+      onRefresh: _marketplaceService.refreshFromServer,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          ShopeeStickySearchHeader(
+            searchController: _searchCtrl,
+            searchQuery: _searchQuery,
+            cartCount: cartCount,
+            onBack: () => Navigator.pop(context),
+            onSearchChanged: (val) => setState(() => _searchQuery = val),
+            onClearSearch: () {
+              _searchCtrl.clear();
+              setState(() => _searchQuery = '');
+            },
+            onCameraSearchTap: () => SmartBeanCameraPopupModal.show(context),
+            onCartTap: () => setState(() => _activeTab = 3),
+            onHistoryTap: () => setState(() => _activeTab = 4),
           ),
-        ),
-
-        // 3. Trust Guarantee Strip + Rail Official Roastery Pilihan (Tanpa Voucher & Fresh Deals)
-        SliverToBoxAdapter(
-          child: MarketplaceOfficialRoasteryRail(
-            selectedRoasteryId: _selectedRoasteryId,
-            onRoasterySelected: (r) => _selectRoastery(r),
-            onSeeAllRoasteries: () => setState(() => _activeTab = 1),
-          ),
-        ),
-
-        // 4. Sticky Sort & Filter Bar menempel di bawah Search
-        SliverPersistentHeader(
-          pinned: true,
-          delegate: ShopeeSortFilterHeaderDelegate(
-            selectedSort: _selectedSort,
-            selectedRoast: _selectedRoast,
-            onSortSelected: (sort) => setState(() => _selectedSort = sort),
-            onFilterTap: _openFilterModal,
-          ),
-        ),
-
-        // Banner chip aktif jika sedang memfilter etalase roastery tertentu
-        if (_selectedRoasteryName != null)
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryBrown.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: AppTheme.primaryBrown.withValues(alpha: 0.25),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.storefront_rounded,
-                      size: 15,
-                      color: AppTheme.primaryBrown,
+            child: ShopeeQuickCategoryRow(
+              selectedCategory: _selectedCategory,
+              onCategorySelected: (cat) => setState(() => _selectedCategory = cat),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: MarketplaceOfficialRoasteryRail(
+              stores: _marketplaceService.publicStores,
+              selectedStoreId: _selectedStoreId,
+              onStoreSelected: _selectStore,
+              onSeeAllStores: () => setState(() => _activeTab = 1),
+            ),
+          ),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: ShopeeSortFilterHeaderDelegate(
+              selectedSort: _selectedSort,
+              selectedRoast: _selectedRoast,
+              onSortSelected: (sort) => setState(() => _selectedSort = sort),
+              onFilterTap: _openFilterModal,
+            ),
+          ),
+          if (_selectedStoreName != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: AppTheme.primaryBrown.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: AppTheme.primaryBrown.withValues(alpha: 0.25),
                     ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'Etalase: $_selectedRoasteryName (${filtered.length} produk)',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.storefront_rounded,
+                          size: 15, color: AppTheme.primaryBrown),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Etalase: $_selectedStoreName (${filtered.length} produk)',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.primaryBrown,
+                          ),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () => setState(() {
+                          _selectedStoreId = null;
+                          _selectedStoreName = null;
+                        }),
+                        child: const Icon(
+                          CupertinoIcons.xmark_circle_fill,
+                          size: 17,
                           color: AppTheme.primaryBrown,
                         ),
                       ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (_marketplaceService.isLoadingCatalog &&
+              _marketplaceService.products.isEmpty)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 56),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+            )
+          else if (filtered.isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
+                child: Column(
+                  children: [
+                    Icon(
+                      isTrulyEmpty
+                          ? Icons.storefront_outlined
+                          : CupertinoIcons.search,
+                      size: 46,
+                      color: AppTheme.textMuted,
                     ),
-                    GestureDetector(
-                      onTap: () => setState(() {
-                        _selectedRoasteryId = null;
-                        _selectedRoasteryName = null;
-                      }),
-                      child: const Icon(
-                        CupertinoIcons.xmark_circle_fill,
-                        size: 17,
-                        color: AppTheme.primaryBrown,
+                    const SizedBox(height: 12),
+                    Text(
+                      isTrulyEmpty
+                          ? 'Marketplace Belum Memiliki Produk'
+                          : 'Tidak ada produk kopi ditemukan',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isTrulyEmpty
+                          ? 'Semua data dummy telah dihapus. Pemilik kafe atau roastery Business Plan dapat menambahkan produk resmi melalui Toolkit Business → Pengaturan Marketplace.'
+                          : 'Ubah kata kunci pencarian atau reset filter kategori.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppTheme.textMuted,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    OutlinedButton(
+                      onPressed: isTrulyEmpty
+                          ? _marketplaceService.refreshFromServer
+                          : _clearAllFilters,
+                      child: Text(
+                        isTrulyEmpty ? 'Muat Ulang Katalog' : 'Tampilkan Semua Produk',
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-          ),
-
-        // 5. Grid 2 Kolom Produk Kopi Profesional
-        filtered.isEmpty
-            ? SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 20),
-                  child: Column(
-                    children: [
-                      const Icon(
-                        CupertinoIcons.search,
-                        size: 46,
-                        color: AppTheme.textMuted,
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Tidak ada produk kopi ditemukan',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.textDark,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Ubah kata kunci pencarian atau reset filter kategori',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.textMuted,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton(
-                        onPressed: _clearAllFilters,
-                        child: const Text('Tampilkan Semua Produk'),
-                      ),
-                    ],
-                  ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 20),
+              sliver: SliverGrid(
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8,
+                  childAspectRatio: 0.52,
                 ),
-              )
-            : SliverPadding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 10, 20),
-                sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                    childAspectRatio: 0.52,
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => ShopeeCoffeeProductCard(
+                    product: filtered[index],
                   ),
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) => ShopeeCoffeeProductCard(
-                      product: filtered[index],
-                    ),
-                    childCount: filtered.length,
-                  ),
+                  childCount: filtered.length,
                 ),
               ),
-      ],
+            ),
+        ],
+      ),
     );
   }
 }

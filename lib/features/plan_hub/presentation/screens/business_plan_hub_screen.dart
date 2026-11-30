@@ -15,7 +15,7 @@ import '../../../business_pos/screens/business_main_layout.dart';
 import '../../../live_brew/presentation/screens/customer_live_brew_tracker_screen.dart';
 import '../../../profile/widgets/subscription_checkout_sheet.dart';
 import '../../../review_studio/presentation/screens/google_review_qr_studio_screen.dart';
-import '../../../roastery/screens/business_roastery_studio_screen.dart';
+import '../../../seller_store/presentation/screens/seller_store_hub_screen.dart';
 import '../../../waiter_call/presentation/screens/waiter_call_studio_screen.dart';
 
 class BusinessPlanHubScreen extends ConsumerStatefulWidget {
@@ -185,17 +185,15 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
                 _BusinessHubCard(
                   key: const Key('biz_card_marketplace'),
                   icon: Icons.storefront_rounded,
-                  iconColor: const Color(0xFF8D4925),
-                  gradientColors: const [Color(0xFFEFEBE9), Color(0xFFD7CCC8)],
+                  iconColor: const Color(0xFFC2410C),
+                  gradientColors: const [Color(0xFFFFF7ED), Color(0xFFFED7AA)],
                   title: 'Pengaturan Marketplace',
                   subtitle:
-                      'Kelola etalase roastery, lineup produk biji & toko online',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const BusinessRoasteryStudioScreen(),
-                    ),
-                  ),
+                      'Seller Hub ala Shopee: produk, varian, etalase, voucher & order',
+                  badgeLabel: 'SELLER HUB',
+                  badgeBg: const Color(0xFFFFF7ED),
+                  badgeFg: const Color(0xFFC2410C),
+                  onTap: () => _openSellerHub(hasBusinessAccess),
                 ),
                 _BusinessHubCard(
                   key: const Key('biz_card_beans_radar'),
@@ -597,6 +595,122 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
       ),
     );
   }
+
+  Future<void> _openSellerHub(bool hasBusinessAccess) async {
+    if (hasBusinessAccess) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const SellerStoreHubScreen(),
+        ),
+      );
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.surfaceWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.storefront_rounded,
+                      color: Color(0xFFC2410C), size: 24),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Seller Hub Khusus Business Plan',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Kelola toko resmi ala Shopee (produk varian berat x gilingan, kompresi foto WebP ultra-compact, etalase, voucher diskon & pesanan real-time) dengan paket Coffee Labs Business. Anda tetap dapat mencoba mode pratinjau.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppTheme.textMuted,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const Key('biz_preview_seller_hub_btn'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.primaryBrown,
+                        side: const BorderSide(color: AppTheme.primaryBrown),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(sheetCtx);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const SellerStoreHubScreen(
+                              previewOnly: true,
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Coba Pratinjau',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primaryBrown,
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(sheetCtx);
+                        SubscriptionCheckoutSheet.show(
+                          context,
+                          plan: SubscriptionPlan.business,
+                        );
+                      },
+                      child: const Text(
+                        'Upgrade Business',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _BusinessHubCard extends StatelessWidget {
@@ -664,26 +778,34 @@ class _BusinessHubCard extends StatelessWidget {
                     alignment: Alignment.center,
                     child: Icon(icon, color: iconColor, size: 19),
                   ),
-                  if (badgeLabel != null)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: badgeBg ?? const Color(0xFFFFF8E1),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: const Color(0xFFFFD54F)),
-                      ),
-                      child: Text(
-                        badgeLabel!,
-                        style: TextStyle(
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w800,
-                          color: badgeFg ?? const Color(0xFF8D4E00),
+                  if (badgeLabel != null) ...[
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: badgeBg ?? const Color(0xFFFFF8E1),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: const Color(0xFFFFD54F)),
+                          ),
+                          child: Text(
+                            badgeLabel!,
+                            style: TextStyle(
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w800,
+                              color: badgeFg ?? const Color(0xFF8D4E00),
+                            ),
+                          ),
                         ),
                       ),
-                    )
+                    ),
+                  ]
                   else
                     Icon(
                       CupertinoIcons.chevron_forward,
