@@ -1,0 +1,417 @@
+import 'dart:convert';
+import 'dart:io' show Platform;
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image/image.dart' as img;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../live_brew/data/live_brew_v2_api_service.dart';
+import '../../../review_studio/domain/review_studio_models.dart';
+import '../../../review_studio/presentation/controllers/review_studio_controller.dart';
+import '../../../seller_store/data/services/adaptive_photo_compressor_service.dart';
+import '../../../seller_store/domain/seller_store_models.dart';
+import '../../domain/table_qr_suite_models.dart';
+
+class TableQrSuiteState {
+  final TableQrSuiteConfig config;
+  final bool isSyncing;
+  final bool isExporting;
+  final String? statusMessage;
+  final String? errorMessage;
+
+  const TableQrSuiteState({
+    required this.config,
+    this.isSyncing = false,
+    this.isExporting = false,
+    this.statusMessage,
+    this.errorMessage,
+  });
+
+  TableQrSuiteState copyWith({
+    TableQrSuiteConfig? config,
+    bool? isSyncing,
+    bool? isExporting,
+    String? statusMessage,
+    bool clearStatus = false,
+    String? errorMessage,
+    bool clearError = false,
+  }) {
+    return TableQrSuiteState(
+      config: config ?? this.config,
+      isSyncing: isSyncing ?? this.isSyncing,
+      isExporting: isExporting ?? this.isExporting,
+      statusMessage: clearStatus ? null : (statusMessage ?? this.statusMessage),
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+    );
+  }
+}
+
+final tableQrSuiteProvider =
+    NotifierProvider<TableQrSuiteController, TableQrSuiteState>(
+  TableQrSuiteController.new,
+);
+
+class TableQrSuiteController extends Notifier<TableQrSuiteState> {
+  static const String _prefsKey = 'table_qr_suite_config_v1';
+  bool _disposed = false;
+
+  @override
+  TableQrSuiteState build() {
+    _disposed = false;
+    ref.onDispose(() => _disposed = true);
+    Future.microtask(_loadFromPrefs);
+    return TableQrSuiteState(config: TableQrSuiteConfig.defaults());
+  }
+
+  Future<void> _loadFromPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_prefsKey);
+      if (raw == null || raw.trim().isEmpty || _disposed) return;
+      final map = jsonDecode(raw);
+      if (map is Map && !_disposed) {
+        state = state.copyWith(
+          config: TableQrSuiteConfig.fromJson(Map<String, dynamic>.from(map)),
+        );
+      }
+    } catch (_) {
+      // Ignore corrupt cache safely.
+    }
+  }
+
+  Future<void> _saveToPrefs(TableQrSuiteConfig config) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_prefsKey, config.toJsonString());
+    } catch (_) {
+      // Non-fatal persistence failure.
+    }
+  }
+
+  void updateConfig(TableQrSuiteConfig next, {String? status}) {
+    state = state.copyWith(
+      config: next,
+      statusMessage: status,
+      clearStatus: status == null,
+      clearError: true,
+    );
+    _saveToPrefs(next);
+  }
+
+  void selectTheme(TableQrSuiteTheme theme, {bool resetCustomAccent = true}) {
+    updateConfig(
+      state.config.copyWith(
+        theme: theme,
+        clearCustomAccent: resetCustomAccent,
+      ),
+    );
+  }
+
+  void selectArrangement(TableQrLayoutArrangement arrangement) {
+    updateConfig(state.config.copyWith(arrangement: arrangement));
+  }
+
+  void selectFeaturedQr(TableQrKind kind) {
+    updateConfig(state.config.copyWith(featuredQr: kind));
+  }
+
+  void toggleQr(TableQrKind kind) {
+    final current = List<TableQrKind>.from(state.config.activeQrs);
+    if (current.contains(kind)) {
+      if (current.length <= 1) {
+        state = state.copyWith(
+          errorMessage: 'Minimal 1 QR Code harus tetap aktif pada kartu.',
+          clearStatus: true,
+        );
+        return;
+      }
+      current.remove(kind);
+    } else {
+      current.add(kind);
+    }
+    var nextFeatured = state.config.featuredQr;
+    if (!current.contains(nextFeatured)) {
+      nextFeatured = current.first;
+    }
+    updateConfig(
+      state.config.copyWith(
+        enabledQrs: current,
+        featuredQr: nextFeatured,
+      ),
+    );
+  }
+
+  void selectSizePreset(
+    TableQrPrintSizePreset preset, {
+    bool applyRecommendedArrangement = true,
+  }) {
+    final nextArrangement = applyRecommendedArrangement &&
+            preset != TableQrPrintSizePreset.custom
+        ? preset.recommendedArrangement
+        : state.config.arrangement;
+
+    updateConfig(
+      state.config.copyWith(
+        sizePreset: preset,
+        widthMm: preset.widthMm,
+        heightMm: preset.heightMm,
+        arrangement: nextArrangement,
+      ),
+    );
+  }
+
+  void updateCustomDimensions({
+    required double widthMm,
+    required double heightMm,
+  }) {
+    updateConfig(
+      state.config.copyWith(
+        sizePreset: TableQrPrintSizePreset.custom,
+        widthMm: widthMm.clamp(60.0, 420.0),
+        heightMm: heightMm.clamp(60.0, 594.0),
+      ),
+    );
+  }
+
+  void selectSeat(int index) {
+    if (index < 0 || index >= state.config.seats.length) return;
+    updateConfig(state.config.copyWith(selectedSeatIndex: index));
+  }
+
+  void addSeat({
+    required String seatLabel,
+    String zoneArea = 'Indoor',
+  }) {
+    final trimmed = seatLabel.trim();
+    if (trimmed.isEmpty) return;
+    final slug = sanitizeTableSlug(trimmed);
+    final updated = List<TableQrSeatItem>.from(state.config.seats);
+    final existingIdx = updated.indexWhere((e) => e.seatSlug == slug);
+    if (existingIdx >= 0) {
+      updateConfig(
+        state.config.copyWith(selectedSeatIndex: existingIdx),
+        status: '$trimmed dipilih.',
+      );
+      return;
+    }
+    updated.add(
+      TableQrSeatItem(
+        seatLabel: trimmed,
+        seatSlug: slug,
+        zoneArea: zoneArea.trim().isEmpty ? 'Indoor' : zoneArea.trim(),
+      ),
+    );
+    updateConfig(
+      state.config.copyWith(
+        seats: updated,
+        selectedSeatIndex: updated.length - 1,
+      ),
+      status: '$trimmed ditambahkan.',
+    );
+  }
+
+  void removeSeat(int index) {
+    if (state.config.seats.length <= 1 ||
+        index < 0 ||
+        index >= state.config.seats.length) {
+      return;
+    }
+    final updated = List<TableQrSeatItem>.from(state.config.seats)
+      ..removeAt(index);
+    final safeIdx =
+        state.config.selectedSeatIndex.clamp(0, updated.length - 1);
+    updateConfig(
+      state.config.copyWith(
+        seats: updated,
+        selectedSeatIndex: safeIdx,
+      ),
+    );
+  }
+
+  void generateBatchSeats({
+    String prefix = 'Meja',
+    int startNumber = 1,
+    required int count,
+    String zoneArea = 'Indoor',
+  }) {
+    final safeCount = count.clamp(1, 50);
+    final safeStart = startNumber.clamp(1, 500);
+    final cleanPrefix = prefix.trim().isEmpty ? 'Meja' : prefix.trim();
+    final cleanZone = zoneArea.trim().isEmpty ? 'Indoor' : zoneArea.trim();
+
+    final generated = <TableQrSeatItem>[];
+    for (var i = 0; i < safeCount; i++) {
+      final numVal = safeStart + i;
+      final padded = numVal.toString().padLeft(2, '0');
+      final label = '$cleanPrefix $padded';
+      generated.add(
+        TableQrSeatItem(
+          seatLabel: label,
+          seatSlug: sanitizeTableSlug(label),
+          zoneArea: cleanZone,
+        ),
+      );
+    }
+    updateConfig(
+      state.config.copyWith(
+        seats: generated,
+        selectedSeatIndex: 0,
+      ),
+      status: '$safeCount meja ($cleanPrefix $safeStart..${safeStart + safeCount - 1}) siap dicetak!',
+    );
+  }
+
+  void applyGoogleReviewLinkInput(String rawInput) {
+    final trimmed = rawInput.trim();
+    if (trimmed.isEmpty) return;
+
+    final resolved = ReviewStudioCardConfig.tryExtractDirectLocally(trimmed);
+    if (resolved != null) {
+      updateConfig(
+        state.config.copyWith(googleReviewUrl: resolved.directReviewUrl),
+        status: 'Link Google Review terdeteksi (${resolved.placeId}).',
+      );
+      return;
+    }
+
+    if (trimmed.startsWith('https://') || trimmed.startsWith('http://')) {
+      updateConfig(
+        state.config.copyWith(googleReviewUrl: trimmed),
+        status: 'Link Google Review diperbarui.',
+      );
+      return;
+    }
+
+    state = state.copyWith(
+      errorMessage: 'Masukkan URL valid yang diawali https://',
+      clearStatus: true,
+    );
+  }
+
+  /// Compresses an uploaded logo via [AdaptivePhotoCompressorService] (1:1 aspect crop),
+  /// then transcodes to compact JPEG so `pw.MemoryImage` renders reliably in vector PDF.
+  Future<void> setCompressedLogoFromRawBytes(Uint8List rawBytes) async {
+    try {
+      final compressed = await AdaptivePhotoCompressorService.compressBytes(
+        rawBytes,
+        SellerAssetBudget.storeLogo,
+      );
+      final decoded = img.decodeImage(Uint8List.fromList(compressed.webpBytes)) ??
+          img.decodeImage(rawBytes);
+      if (decoded == null) {
+        throw StateError('Format gambar logo tidak dikenali.');
+      }
+      final jpgBytes = img.encodeJpg(decoded, quality: 88);
+      updateConfig(
+        state.config.copyWith(logoBase64: base64Encode(jpgBytes)),
+        status:
+            'Logo kafe dikompresi (${(jpgBytes.length / 1024).toStringAsFixed(1)} KB).',
+      );
+    } catch (e) {
+      state = state.copyWith(
+        errorMessage: 'Gagal memproses logo: $e',
+        clearStatus: true,
+      );
+    }
+  }
+
+  void clearLogo() {
+    updateConfig(state.config.copyWith(clearLogo: true), status: 'Logo dihapus.');
+  }
+
+  void resetToDefaults() {
+    updateConfig(
+      TableQrSuiteConfig.defaults(),
+      status: 'Desain dikembalikan ke standar Coffee Labs.',
+    );
+  }
+
+  void clearMessages() {
+    state = state.copyWith(clearError: true, clearStatus: true);
+  }
+
+  void setExporting(bool value) {
+    state = state.copyWith(isExporting: value);
+  }
+
+  /// Pulls cafe branding, Live Brew & Waiter Call seats, and Google Review config
+  /// from the existing Business Suite modules in one click.
+  Future<void> syncFromCafeModules() async {
+    if (_disposed) return;
+    state = state.copyWith(isSyncing: true, clearError: true, clearStatus: true);
+
+    var next = state.config;
+    var syncedReview = false;
+    var syncedWorkspace = false;
+
+    try {
+      final reviewDraft = ref.read(reviewStudioProvider).draft;
+      next = next.copyWith(
+        cafeDisplayName: reviewDraft.cafeDisplayName.isNotEmpty
+            ? reviewDraft.cafeDisplayName
+            : next.cafeDisplayName,
+        googleReviewUrl: reviewDraft.activeQrUrl.isNotEmpty
+            ? reviewDraft.activeQrUrl
+            : next.googleReviewUrl,
+        wifiSsid: reviewDraft.wifiSsid.isNotEmpty
+            ? reviewDraft.wifiSsid
+            : next.wifiSsid,
+        wifiPassword: reviewDraft.wifiPassword.isNotEmpty
+            ? reviewDraft.wifiPassword
+            : next.wifiPassword,
+        instagramHandle: reviewDraft.instagramHandle.isNotEmpty
+            ? reviewDraft.instagramHandle
+            : next.instagramHandle,
+      );
+      syncedReview = true;
+    } catch (_) {
+      // Continue safely if Review Studio provider hasn't resolved yet.
+    }
+
+    final isFlutterTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+    if (!isFlutterTest) {
+      try {
+        final ws = await ref.read(liveBrewV2ApiProvider).getBusinessWorkspace();
+        if (_disposed) return;
+        final mappedSeats = ws.seats
+            .map(
+              (s) => TableQrSeatItem(
+                seatLabel: s.seatLabel,
+                seatSlug: s.seatSlug,
+                zoneArea: s.zoneArea,
+              ),
+            )
+            .toList();
+        next = next.copyWith(
+          cafeDisplayName: ws.branding.cafeDisplayName.trim().isNotEmpty
+              ? ws.branding.cafeDisplayName.trim()
+              : next.cafeDisplayName,
+          cafeSlug: ws.branding.cafeSlug.trim().isNotEmpty
+              ? sanitizeTableSlug(ws.branding.cafeSlug)
+              : sanitizeTableSlug(next.cafeDisplayName),
+          seats: mappedSeats.isNotEmpty ? mappedSeats : next.seats,
+          selectedSeatIndex: 0,
+        );
+        syncedWorkspace = true;
+      } catch (_) {
+        // Fallback offline/no-cafe workspace gracefully.
+      }
+    }
+
+    if (_disposed) return;
+    final msg = syncedWorkspace
+        ? 'Sinkronisasi berhasil: branding, ${next.seats.length} meja & link Google Review!'
+        : syncedReview
+            ? 'Data branding & link Google Review disinkronkan (gunakan daftar meja lokal).'
+            : 'Sinkronisasi lokal selesai.';
+
+    state = state.copyWith(
+      config: next,
+      isSyncing: false,
+      statusMessage: msg,
+    );
+    await _saveToPrefs(next);
+  }
+}

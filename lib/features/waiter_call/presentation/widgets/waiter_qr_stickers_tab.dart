@@ -9,6 +9,7 @@ import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../live_brew/data/live_brew_v2_api_service.dart';
 import '../../../live_brew/domain/live_brew_mirror_models.dart';
+import '../../../table_qr_suite/presentation/screens/all_in_one_table_qr_studio_screen.dart';
 import '../../data/waiter_call_qr_exporter.dart';
 import '../../domain/waiter_call_models.dart';
 
@@ -437,6 +438,65 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
               ),
             ),
           ],
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF0FDFA),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFF99F6E4)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.dashboard_customize_rounded,
+                  color: Color(0xFF0F766E), size: 22),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Gabungkan dengan Live Brew & Google Review?',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
+                    Text(
+                      'Cetak ketiga QR sekaligus dalam 1 kartu profesional.',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: AppTheme.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                key: const Key('waiter_open_3in1_studio_btn'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF0F766E),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AllInOneTableQrStudioScreen(),
+                    ),
+                  );
+                },
+                child: const Text(
+                  'Studio 3-in-1',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

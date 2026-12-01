@@ -3,20 +3,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../models/subscription_plan.dart';
-import '../../../../screens/bean_radar_screen.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/language_service.dart';
 import '../../../../services/subscription_service.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../widgets/toolkit_card.dart';
 import '../../../auth/controllers/auth_controller.dart';
-import '../../../beans_radar/models/beans_radar_models.dart';
 import '../../../business_pos/screens/business_main_layout.dart';
 import '../../../business_radar/presentation/screens/business_radar_manager_screen.dart';
 import '../../../live_brew/presentation/screens/customer_live_brew_tracker_screen.dart';
 import '../../../profile/widgets/subscription_checkout_sheet.dart';
 import '../../../review_studio/presentation/screens/google_review_qr_studio_screen.dart';
 import '../../../seller_store/presentation/screens/seller_store_hub_screen.dart';
+import '../../../table_qr_suite/presentation/screens/all_in_one_table_qr_studio_screen.dart';
 import '../../../waiter_call/presentation/screens/waiter_call_studio_screen.dart';
 
 class BusinessPlanHubScreen extends ConsumerStatefulWidget {
@@ -144,11 +143,24 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
               ),
               delegate: SliverChildListDelegate([
                 _BusinessHubCard(
+                  key: const Key('biz_card_all_in_one_qr'),
+                  icon: Icons.dashboard_customize_rounded,
+                  iconColor: const Color(0xFF0F766E),
+                  gradientColors: const [Color(0xFFCCFBF1), Color(0xFFA7F3D0)],
+                  title: 'Studio QR Meja 3-in-1',
+                  subtitle:
+                      'Cetak QR Live Brew, Waiters & Google Review dalam 1 kartu',
+                  badgeLabel: '3-IN-1',
+                  badgeBg: const Color(0xFFCCFBF1),
+                  badgeFg: const Color(0xFF0F766E),
+                  onTap: () => _openAllInOneTableQrStudio(hasBusinessAccess),
+                ),
+                _BusinessHubCard(
                   key: const Key('biz_card_google_review'),
                   icon: Icons.qr_code_2_rounded,
                   iconColor: const Color(0xFF1565C0),
                   gradientColors: const [Color(0xFFE3F2FD), Color(0xFFBBDEFB)],
-                  title: 'Stiker & QR Google Review',
+                  title: 'QR Google Review',
                   subtitle:
                       'Buat stiker, standee A6, PDF A4 & kartu NFC ulasan Google',
                   badgeLabel: 'BARU',
@@ -195,38 +207,6 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
                   badgeBg: const Color(0xFFFFF7ED),
                   badgeFg: const Color(0xFFC2410C),
                   onTap: () => _openSellerHub(hasBusinessAccess),
-                ),
-                _BusinessHubCard(
-                  key: const Key('biz_card_beans_radar'),
-                  icon: Icons.radar_rounded,
-                  iconColor: const Color(0xFF1565C0),
-                  gradientColors: const [Color(0xFFE3F2FD), Color(0xFFBBDEFB)],
-                  title: 'Pengaturan Beans Radar',
-                  subtitle: 'Lokasi roastery & toko biji specialty di peta',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const BeanRadarScreen(
-                        initialMode: RadarAppMode.beans,
-                      ),
-                    ),
-                  ),
-                ),
-                _BusinessHubCard(
-                  key: const Key('biz_card_cafe_radar'),
-                  icon: Icons.local_cafe_rounded,
-                  iconColor: const Color(0xFF0F766E),
-                  gradientColors: const [Color(0xFFCCFBF1), Color(0xFF99F6E4)],
-                  title: 'Pengaturan Cafe Radar',
-                  subtitle: 'Profil slow bar, jam buka & navigasi tempat ngopi',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const BeanRadarScreen(
-                        initialMode: RadarAppMode.cafe,
-                      ),
-                    ),
-                  ),
                 ),
                 _BusinessHubCard(
                   key: const Key('biz_card_radar_priority'),
@@ -374,6 +354,122 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _openAllInOneTableQrStudio(bool hasBusinessAccess) async {
+    if (hasBusinessAccess) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const AllInOneTableQrStudioScreen(),
+        ),
+      );
+      return;
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppTheme.surfaceWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.dashboard_customize_rounded,
+                      color: Color(0xFF0F766E), size: 24),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Studio QR Meja 3-in-1 — Business Plan',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Gabungkan QR Live Brew, QR Panggil Waiters, dan QR Google Review ke dalam 1 template table-tent atau stiker meja dengan 6 tema profesional, cetak massal A4/A3+, serta batch multi-meja.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppTheme.textMuted,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const Key('biz_preview_all_in_one_qr_btn'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppTheme.primaryBrown,
+                        side: const BorderSide(color: AppTheme.primaryBrown),
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(sheetCtx);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const AllInOneTableQrStudioScreen(
+                              previewOnly: true,
+                            ),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Coba Pratinjau',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primaryBrown,
+                        padding: const EdgeInsets.symmetric(vertical: 11),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(sheetCtx);
+                        SubscriptionCheckoutSheet.show(
+                          context,
+                          plan: SubscriptionPlan.business,
+                        );
+                      },
+                      child: const Text(
+                        'Upgrade Business',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

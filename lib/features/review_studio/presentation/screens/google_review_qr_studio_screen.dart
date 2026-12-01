@@ -7,6 +7,7 @@ import '../../../../core/utils/external_url_launcher.dart';
 import '../../../../models/subscription_plan.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../profile/widgets/subscription_checkout_sheet.dart';
+import '../../../table_qr_suite/presentation/screens/all_in_one_table_qr_studio_screen.dart';
 import '../../data/services/review_card_image_exporter.dart';
 import '../../domain/print_imposition_math.dart';
 import '../../domain/review_studio_models.dart';
@@ -121,7 +122,7 @@ class _GoogleReviewQrStudioScreenState
         backgroundColor: AppTheme.bgCream,
         surfaceTintColor: Colors.transparent,
         title: const Text(
-          'Stiker QR Google Review',
+          'QR Google Review',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w700),
@@ -162,6 +163,7 @@ class _GoogleReviewQrStudioScreenState
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               children: [
                 if (widget.previewOnly) _buildPreviewOnlyBanner(),
+                _buildAllInOneShortcutBanner(),
                 _buildMapsLinkStepCard(studioState, ctrl),
                 if (studioState.errorMessage != null ||
                     studioState.statusMessage != null)
@@ -182,6 +184,52 @@ class _GoogleReviewQrStudioScreenState
             ),
           ),
           _buildStickyActionBar(draft),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAllInOneShortcutBanner() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDFA),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF99F6E4)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.dashboard_customize_rounded,
+              size: 18, color: Color(0xFF0F766E)),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text(
+              'Ingin cetak QR ini bersama Live Brew & Panggil Waiters dalam 1 kartu?',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF0F766E),
+              ),
+            ),
+          ),
+          TextButton(
+            key: const Key('review_open_3in1_studio_btn'),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AllInOneTableQrStudioScreen(
+                    previewOnly: widget.previewOnly,
+                  ),
+                ),
+              );
+            },
+            child: const Text(
+              'Studio 3-in-1',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+            ),
+          ),
         ],
       ),
     );
