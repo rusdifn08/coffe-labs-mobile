@@ -209,7 +209,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('brew_selection_voice_ai_btn')), findsOneWidget);
-      expect(find.byKey(const Key('brew_empty_voice_ai_btn')), findsOneWidget);
+      expect(find.byKey(const Key('brew_selection_add_btn')), findsOneWidget);
+      expect(find.byKey(const Key('brew_selection_tools_menu_btn')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

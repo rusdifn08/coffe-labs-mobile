@@ -23,12 +23,18 @@ import '../features/recipe_editor/widgets/editor_tech_params_section.dart';
 import '../features/voice_recipe/domain/voice_recipe_models.dart';
 import '../features/voice_recipe/presentation/screens/voice_recipe_creator_sheet.dart';
 import '../services/profile_service.dart';
+import '../services/recipe_sanitizer.dart';
 import '../theme/app_theme.dart';
 
 class AddRecipeScreen extends StatefulWidget {
   final Map<String, dynamic>? initialRecipe;
+  final bool isEditMode;
 
-  const AddRecipeScreen({super.key, this.initialRecipe});
+  const AddRecipeScreen({
+    super.key,
+    this.initialRecipe,
+    this.isEditMode = false,
+  });
 
   @override
   State<AddRecipeScreen> createState() => _AddRecipeScreenState();
@@ -69,6 +75,12 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
   bool _isSubmitting = false;
   bool _autoSyncWater = true;
   bool _isSyncingSteps = false;
+
+  int? _editingRecipeId;
+  String _cardThemeId = '';
+  String _cardBadgeText = '';
+  String _cardPattern = 'waves';
+  String? _originalCreatedAt;
 
   bool get _isIcedMethod =>
       _selectedMethodId == 'japanese_drip' ||
@@ -156,13 +168,38 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
   }
 
   void _populateFromInitial(Map<String, dynamic> r) {
-    _c.title.text = '${r['title'] ?? ''} (Kloning)';
+    final rawTitle = (r['title'] ?? '').toString().trim();
+    if (widget.isEditMode) {
+      final parsedId = RecipeSanitizer.toInt(r['id'], 0);
+      _editingRecipeId = parsedId > 0 ? parsedId : null;
+      _c.title.text = rawTitle;
+      _cardThemeId = (r['cardThemeId'] ?? '').toString();
+      _cardBadgeText = (r['cardBadgeText'] ?? '').toString();
+      final pat = (r['cardPattern'] ?? '').toString().trim();
+      _cardPattern = pat.isNotEmpty ? pat : 'waves';
+      final created = (r['createdAt'] ?? '').toString().trim();
+      _originalCreatedAt = created.isNotEmpty ? created : null;
+    } else {
+      _c.title.text = rawTitle.isEmpty ? '' : '$rawTitle (Kloning)';
+    }
     _c.author.text = r['author'] ?? 'Barista';
     _c.coffee.text = (r['coffeeWeightGrams'] ?? 15).toString();
     _c.water.text = (r['totalWaterWeightGrams'] ?? 225).toString();
     _c.ice.text = (r['iceWeightGrams'] ?? 0).toString();
     _c.temp.text = (r['waterTempCelsius'] ?? 92).toString();
     _c.grind.text = r['grindSize'] ?? 'Medium';
+    final rawGrindLower = _c.grind.text.toLowerCase();
+    final sortedGrindLabels = RecipeEditorTemplates.grindPresets
+        .map((g) => g['label'] ?? '')
+        .where((l) => l.isNotEmpty)
+        .toList()
+      ..sort((a, b) => b.length.compareTo(a.length));
+    for (final label in sortedGrindLabels) {
+      if (rawGrindLower.contains(label.toLowerCase())) {
+        _selectedGrindPreset = label;
+        break;
+      }
+    }
     _c.method.text = r['method'] ?? 'Hario V60';
     _selectedCategory = r['category'] ?? 'V60';
 
@@ -600,6 +637,11 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
       controllers: _c,
       blueprint: _blueprint,
       extraIngredients: _extraIngredients,
+      editingRecipeId: widget.isEditMode ? _editingRecipeId : null,
+      cardThemeId: _cardThemeId,
+      cardBadgeText: _cardBadgeText,
+      cardPattern: _cardPattern,
+      originalCreatedAt: _originalCreatedAt,
     );
     if (mounted) {
       setState(() => _isSubmitting = false);
@@ -630,7 +672,7 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
     return Scaffold(
       backgroundColor: AppTheme.bgCream,
       appBar: AppBar(
-        title: const Text('Buat Resep Brew Baru'),
+        title: Text(widget.isEditMode ? 'Update Resep' : 'Buat Resep Brew Baru'),
         centerTitle: true,
         actions: [
           Padding(
@@ -880,9 +922,9 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
                       ),
                 label: _isSubmitting
                     ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text(
-                        'Simpan Resep Saya',
-                        style: TextStyle(
+                    : Text(
+                        widget.isEditMode ? 'Simpan Perubahan Resep' : 'Simpan Resep Saya',
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
                           fontWeight: FontWeight.bold,

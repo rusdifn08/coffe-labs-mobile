@@ -229,6 +229,65 @@ class ApiService {
     return sanitized;
   }
 
+  static Future<Map<String, dynamic>> updateRecipe(
+    int id,
+    Map<String, dynamic> data,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final uid = await UserScopedStorage.resolveActiveUserId(prefs: prefs);
+    final customKey = UserScopedStorage.scopedKey(_customRecipesKey, userId: uid);
+
+    final customJsonStr = prefs.getString(customKey);
+    List<dynamic> customList = [];
+    if (customJsonStr != null) {
+      try {
+        customList = json.decode(customJsonStr) as List<dynamic>;
+      } catch (_) {}
+    }
+
+    final existingIdx = customList.indexWhere(
+      (r) => r is Map && RecipeSanitizer.toInt(r['id'], -1) == id,
+    );
+    final existing = existingIdx >= 0 && customList[existingIdx] is Map
+        ? Map<String, dynamic>.from(customList[existingIdx] as Map)
+        : <String, dynamic>{};
+
+    final merged = <String, dynamic>{
+      ...existing,
+      ...data,
+      'id': id,
+      'isCustom': true,
+      'createdAt': (data['createdAt'] ?? existing['createdAt'] ?? '').toString().trim().isNotEmpty
+          ? (data['createdAt'] ?? existing['createdAt'])
+          : DateTime.now().toIso8601String(),
+      'updatedAt': DateTime.now().toIso8601String(),
+      'cardThemeId': data.containsKey('cardThemeId')
+          ? data['cardThemeId']
+          : (existing['cardThemeId'] ?? ''),
+      'cardBadgeText': data.containsKey('cardBadgeText')
+          ? data['cardBadgeText']
+          : (existing['cardBadgeText'] ?? ''),
+      'cardPattern': data.containsKey('cardPattern')
+          ? data['cardPattern']
+          : (existing['cardPattern'] ?? 'waves'),
+    };
+
+    final sanitized = sanitizeRecipe(merged, fallbackId: id);
+    sanitized['isCustom'] = true;
+
+    if (existingIdx >= 0) {
+      customList[existingIdx] = sanitized;
+    } else {
+      customList.insert(0, sanitized);
+    }
+    await prefs.setString(customKey, json.encode(customList));
+
+    _recipesCache = null;
+    await getRecipes(forceRefresh: true);
+    _notifyChanged();
+    return sanitized;
+  }
+
   static Future<void> deleteRecipe(int id) async {
     final prefs = await SharedPreferences.getInstance();
     final uid = await UserScopedStorage.resolveActiveUserId(prefs: prefs);

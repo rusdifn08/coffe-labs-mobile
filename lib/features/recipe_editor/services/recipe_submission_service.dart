@@ -17,6 +17,11 @@ class RecipeSubmissionService {
     required RecipeEditorControllers controllers,
     MethodBrewBlueprint? blueprint,
     List<RecipeIngredientDraft> extraIngredients = const [],
+    int? editingRecipeId,
+    String? cardThemeId,
+    String? cardBadgeText,
+    String? cardPattern,
+    String? originalCreatedAt,
   }) async {
     if (steps.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -154,15 +159,29 @@ class RecipeSubmissionService {
         'totalTimeSeconds': totalTime,
         'description': descText,
         'isCustom': true,
+        'cardThemeId': cardThemeId ?? '',
+        'cardBadgeText': cardBadgeText ?? '',
+        'cardPattern': (cardPattern ?? '').trim().isNotEmpty ? cardPattern : 'waves',
+        if (originalCreatedAt != null && originalCreatedAt.trim().isNotEmpty)
+          'createdAt': originalCreatedAt,
         'ingredients': ingredientsPayload,
         'steps': parsedSteps,
       };
 
-      await ApiService.createRecipe(payload);
+      final isUpdate = editingRecipeId != null && editingRecipeId > 0;
+      if (isUpdate) {
+        await ApiService.updateRecipe(editingRecipeId, payload);
+      } else {
+        await ApiService.createRecipe(payload);
+      }
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Resep berhasil disimpan & siap digunakan!'),
+          SnackBar(
+            content: Text(
+              isUpdate
+                  ? 'Perubahan resep berhasil disimpan!'
+                  : 'Resep berhasil disimpan & siap digunakan!',
+            ),
             backgroundColor: AppTheme.primaryBrown,
           ),
         );
