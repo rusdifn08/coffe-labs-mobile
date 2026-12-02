@@ -4,14 +4,17 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../../services/auth_service.dart';
 import '../../data/waiter_bell_audio_service.dart';
 import '../../data/waiter_call_api_service.dart';
 import '../../domain/waiter_call_models.dart';
+
+const _kStaffDisplayNamePref = 'waiter_call_staff_display_name_v1';
 
 class WaiterCallState {
   final bool isShiftOnline;
@@ -91,6 +94,9 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
   StreamSubscription<dynamic>? _wsSub;
   Timer? _heartbeatTimer;
   Timer? _reconnectTimer;
+  Timer? _syncPollTimer;
+  DateTime? _lastWsActivityAt;
+  DateTime? _lastSyncPollAt;
   int _reconnectAttempt = 0;
   bool _businessAuthorized = false;
   bool _disposed = false;
@@ -102,6 +108,7 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
   WaiterCallState build() {
     ref.onDispose(() {
       _disposed = true;
+      _stopSyncPolling();
       _teardownWs();
       _audio.dispose();
     });
@@ -120,6 +127,7 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
     if (authorized && state.isShiftOnline) {
       unawaited(connectAndLoad());
     } else {
+      _stopSyncPolling();
       _teardownWs();
       unawaited(_audio.stopRinging());
       state = state.copyWith(isWsConnected: false);
@@ -128,8 +136,76 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
 
   Future<void> connectAndLoad() async {
     if (_disposed || _isTestEnv || !state.isShiftOnline) return;
+    _startSyncPolling();
     await refreshAll();
     await _connectWebSocket();
+  }
+
+  Future<void> onAppResumed() async {
+    if (_disposed || _isTestEnv || !state.isShiftOnline || !_businessAuthorized) {
+      return;
+    }
+    _startSyncPolling();
+    await syncActiveCallsOnly();
+    if (!state.isWsConnected) {
+      await _connectWebSocket();
+    }
+  }
+
+  void _startSyncPolling() {
+    if (_disposed || _isTestEnv || !state.isShiftOnline || !_businessAuthorized) {
+      return;
+    }
+    _syncPollTimer ??= Timer.periodic(const Duration(seconds: 6), (_) {
+      unawaited(_onSyncPollTick());
+    });
+  }
+
+  void _stopSyncPolling() {
+    _syncPollTimer?.cancel();
+    _syncPollTimer = null;
+  }
+
+  Future<void> _onSyncPollTick() async {
+    if (_disposed || _isTestEnv || !state.isShiftOnline || !_businessAuthorized) {
+      return;
+    }
+    final now = DateTime.now();
+    final wsHealthy = state.isWsConnected &&
+        _lastWsActivityAt != null &&
+        now.difference(_lastWsActivityAt!) < const Duration(seconds: 35);
+    // If WS recently proved alive and we polled < 15s ago, skip this tick;
+    // otherwise sync immediately so dropped calls or silent WS stalls cannot stick.
+    if (wsHealthy &&
+        _lastSyncPollAt != null &&
+        now.difference(_lastSyncPollAt!) < const Duration(seconds: 15)) {
+      return;
+    }
+    await syncActiveCallsOnly();
+    if (!state.isWsConnected && _reconnectTimer == null) {
+      unawaited(_connectWebSocket());
+    }
+  }
+
+  Future<void> syncActiveCallsOnly() async {
+    if (_disposed || _isTestEnv) return;
+    _lastSyncPollAt = DateTime.now();
+    try {
+      final calls =
+          await ref.read(waiterCallApiServiceProvider).listActiveCalls();
+      if (_disposed) return;
+      final prevUrgent = state.urgentRingingCall;
+      final prevRingCount = prevUrgent?.ringCount ?? 0;
+
+      state = state.copyWith(activeCalls: calls, clearError: true);
+
+      final nextUrgent = state.urgentRingingCall;
+      final forceRestart = nextUrgent != null &&
+          (prevUrgent == null ||
+              prevUrgent.id != nextUrgent.id ||
+              nextUrgent.ringCount > prevRingCount);
+      _syncBellAudio(forceRestart: forceRestart);
+    } catch (_) {}
   }
 
   Future<void> refreshAll() async {
@@ -140,17 +216,38 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
       final calls = await api.listActiveCalls();
       final settings = await api.getSettings();
       final analytics = await api.getAnalytics();
+      final merged = await _mergeLocalStaffName(settings);
       if (_disposed) return;
       state = state.copyWith(
         isLoading: false,
         activeCalls: calls,
-        settings: settings,
+        settings: merged,
         analytics: analytics,
       );
       _syncBellAudio();
     } catch (e) {
       if (_disposed) return;
       state = state.copyWith(isLoading: false, errorMessage: e.toString());
+    }
+  }
+
+  Future<WaiterCallSettings> _mergeLocalStaffName(WaiterCallSettings remote) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final local = (prefs.getString(_kStaffDisplayNamePref) ?? '').trim();
+      if (remote.staffDisplayName.trim().isNotEmpty) {
+        if (local != remote.staffDisplayName.trim()) {
+          await prefs.setString(
+            _kStaffDisplayNamePref,
+            remote.staffDisplayName.trim(),
+          );
+        }
+        return remote;
+      }
+      if (local.isEmpty) return remote;
+      return remote.copyWith(staffDisplayName: local);
+    } catch (_) {
+      return remote;
     }
   }
 
@@ -164,10 +261,15 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
       _channel = channel;
       _wsSub = channel.stream.listen(
         _handleWsMessage,
-        onError: (_) => _scheduleReconnect(),
-        onDone: _scheduleReconnect,
+        onError: (_) {
+          if (identical(_channel, channel)) _scheduleReconnect();
+        },
+        onDone: () {
+          if (identical(_channel, channel)) _scheduleReconnect();
+        },
       );
       _reconnectAttempt = 0;
+      _lastWsActivityAt = DateTime.now();
       state = state.copyWith(isWsConnected: true);
       _heartbeatTimer?.cancel();
       _heartbeatTimer = Timer.periodic(const Duration(seconds: 25), (_) {
@@ -193,9 +295,13 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
     });
   }
 
+  @visibleForTesting
+  void handleWsMessageForTest(String raw) => _handleWsMessage(raw);
+
   void _handleWsMessage(dynamic raw) {
     if (_disposed || raw is! String) return;
     try {
+      _lastWsActivityAt = DateTime.now();
       final map = jsonDecode(raw) as Map<String, dynamic>;
       final type = (map['type'] ?? '').toString().toUpperCase();
       switch (type) {
@@ -219,7 +325,7 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
               list.insert(0, item);
             }
             state = state.copyWith(activeCalls: list, isMutedLocally: false);
-            _syncBellAudio();
+            _syncBellAudio(forceRestart: true);
           }
         case 'CALL_ESCALATED':
           final cid = (map['call_id'] ?? '').toString();
@@ -229,7 +335,7 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
                 : x;
           }).toList();
           state = state.copyWith(activeCalls: list, isMutedLocally: false);
-          _syncBellAudio();
+          _syncBellAudio(forceRestart: true);
         case 'CALL_CLAIMED_STOP_RING':
           final cid = (map['call_id'] ?? '').toString();
           final by = (map['claimed_by_name'] ?? 'Barista').toString();
@@ -259,15 +365,17 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
     } catch (_) {}
   }
 
-  void _syncBellAudio() {
+  void _syncBellAudio({bool forceRestart = false}) {
     if (_disposed || _isTestEnv) return;
     final ringing = state.urgentRingingCall;
-    if (ringing == null || state.isMutedLocally || !state.isShiftOnline) {
+    // Hard alarm: ignore local mute so silent/vibrate phones still ring until ack.
+    if (ringing == null || !state.isShiftOnline) {
       unawaited(_audio.stopRinging());
     } else {
       unawaited(
         _audio.startRinging(
           urgent: ringing.status == WaiterCallStatus.escalatedUrgent,
+          forceRestart: forceRestart,
         ),
       );
     }
@@ -278,29 +386,50 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
     String? customMessage,
   }) async {
     final msg = customMessage ?? state.settings.defaultQuickReplyMessage;
-    final updatedList = state.activeCalls.map((c) {
+    final staffName = state.settings.resolvedStaffDisplayName();
+    final previousCalls = state.activeCalls;
+    final updatedList = previousCalls.map((c) {
       return c.id == callId
           ? c.copyWith(
               status: WaiterCallStatus.acknowledged,
               quickReplyMessage: msg,
-              claimedByName: c.claimedByName ?? 'Anda',
+              claimedByName: staffName,
               acknowledgedAt: DateTime.now(),
             )
           : c;
     }).toList();
     state = state.copyWith(
       activeCalls: updatedList,
-      lastNotice: 'Balas cepat terkirim: "$msg"',
+      lastNotice: 'Balas cepat terkirim: "$msg" • $staffName',
+      clearError: true,
     );
     _syncBellAudio();
 
     if (callId.startsWith('demo-')) return;
+
+    var sentOverWs = false;
+    if (_channel != null && state.isWsConnected) {
+      try {
+        _channel!.sink.add(
+          jsonEncode({
+            'type': 'ACK',
+            'call_id': callId,
+            'quick_reply_message': msg,
+            'staff_name': staffName,
+          }),
+        );
+        sentOverWs = true;
+      } catch (_) {}
+    }
+
     try {
       await ref.read(waiterCallApiServiceProvider).acknowledgeCall(
             callId,
             quickReplyMessage: msg,
+            staffName: staffName,
           );
     } on DioException catch (e) {
+      if (_disposed) return;
       if (e.response?.statusCode == 409) {
         final serverMsg =
             (e.response?.data is Map ? e.response?.data['message'] : null)
@@ -308,21 +437,79 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
                 'Panggilan sudah direspons staf lain.';
         state = state.copyWith(lastNotice: serverMsg);
         unawaited(refreshAll());
+      } else if (!sentOverWs) {
+        state = state.copyWith(
+          activeCalls: previousCalls,
+          errorMessage:
+              'Gagal mengirim balasan ke server. Periksa koneksi atau login ulang.',
+          lastNotice:
+              'Gagal mengirim balasan ke server (HTTP ${e.response?.statusCode ?? 'offline'}).',
+        );
+        _syncBellAudio();
+      } else {
+        unawaited(
+          Future<void>.delayed(
+            const Duration(milliseconds: 1200),
+            syncActiveCallsOnly,
+          ),
+        );
       }
-    } catch (_) {}
+    } catch (_) {
+      if (_disposed) return;
+      if (!sentOverWs) {
+        state = state.copyWith(
+          activeCalls: previousCalls,
+          errorMessage: 'Gagal mengirim balasan ke server. Silakan coba lagi.',
+          lastNotice: 'Gagal mengirim balasan ke server.',
+        );
+        _syncBellAudio();
+      } else {
+        unawaited(
+          Future<void>.delayed(
+            const Duration(milliseconds: 1200),
+            syncActiveCallsOnly,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> resolveCall(String callId) async {
+    final previousCalls = state.activeCalls;
     state = state.copyWith(
-      activeCalls: state.activeCalls.where((c) => c.id != callId).toList(),
+      activeCalls: previousCalls.where((c) => c.id != callId).toList(),
       lastNotice: 'Meja ditandai selesai dilayani.',
+      clearError: true,
     );
     _syncBellAudio();
     if (callId.startsWith('demo-')) return;
+
+    var sentOverWs = false;
+    if (_channel != null && state.isWsConnected) {
+      try {
+        _channel!.sink.add(
+          jsonEncode({
+            'type': 'RESOLVE',
+            'call_id': callId,
+          }),
+        );
+        sentOverWs = true;
+      } catch (_) {}
+    }
+
     try {
       await ref.read(waiterCallApiServiceProvider).resolveCall(callId);
       unawaited(refreshAll());
-    } catch (_) {}
+    } catch (_) {
+      if (_disposed) return;
+      if (!sentOverWs) {
+        state = state.copyWith(
+          activeCalls: previousCalls,
+          errorMessage: 'Gagal menyelesaikan panggilan ke server.',
+        );
+        _syncBellAudio();
+      }
+    }
   }
 
   Future<bool> saveSettings(WaiterCallSettings next) async {
@@ -332,11 +519,25 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
       clearError: true,
     );
     try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _kStaffDisplayNamePref,
+        next.staffDisplayName.trim(),
+      );
+    } catch (_) {}
+    try {
       final saved =
           await ref.read(waiterCallApiServiceProvider).updateSettings(next);
+      final merged = await _mergeLocalStaffName(
+        saved.copyWith(
+          staffDisplayName: saved.staffDisplayName.trim().isEmpty
+              ? next.staffDisplayName
+              : saved.staffDisplayName,
+        ),
+      );
       state = state.copyWith(
         isSavingSettings: false,
-        settings: saved,
+        settings: merged,
         lastNotice: 'Pengaturan QR Panggil Waiters tersimpan.',
       );
       return true;
@@ -354,6 +555,7 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
     if (online && _businessAuthorized && !_isTestEnv) {
       unawaited(connectAndLoad());
     } else {
+      _stopSyncPolling();
       _teardownWs();
       state = state.copyWith(isWsConnected: false);
       _syncBellAudio();

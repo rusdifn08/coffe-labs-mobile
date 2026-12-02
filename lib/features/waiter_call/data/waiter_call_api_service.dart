@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -85,12 +87,7 @@ class WaiterCallApiService {
 
   Future<Uri?> resolveWsUri() async {
     final base = await AuthAndRefreshInterceptor.resolveActiveBaseUrl();
-    String? token;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      token = prefs.getString('coffeehub_auth_token_v1') ??
-          prefs.getString('coffeehub_auth_jwt_token');
-    } catch (_) {}
+    final token = await _ensureFreshAccessToken(base);
     if (token == null || token.trim().isEmpty) return null;
 
     final wsBase = base.startsWith('https://')
@@ -99,5 +96,54 @@ class WaiterCallApiService {
     return Uri.parse(
       '$wsBase/api/v1/waiter-call/business/ws?token=${Uri.encodeQueryComponent(token)}',
     );
+  }
+
+  Future<String?> _ensureFreshAccessToken(String baseUrl) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      var token = prefs.getString('coffeehub_auth_token_v1') ??
+          prefs.getString('coffeehub_auth_jwt_token');
+      if (token == null || token.trim().isEmpty) return null;
+
+      if (_isJwtExpiringSoon(token)) {
+        final refreshToken = prefs.getString('coffeehub_refresh_token_v1');
+        if (refreshToken != null && refreshToken.trim().isNotEmpty) {
+          try {
+            final refreshDio = Dio(BaseOptions(baseUrl: baseUrl));
+            final resp = await refreshDio.post<dynamic>(
+              '/api/auth/refresh',
+              data: {'refresh_token': refreshToken},
+            );
+            if (resp.statusCode == 200 && resp.data is Map) {
+              final nextToken = (resp.data as Map)['token']?.toString();
+              if (nextToken != null && nextToken.trim().isNotEmpty) {
+                token = nextToken.trim();
+                await prefs.setString('coffeehub_auth_token_v1', token);
+                await prefs.setString('coffeehub_auth_jwt_token', token);
+              }
+            }
+          } catch (_) {}
+        }
+      }
+      return token;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  bool _isJwtExpiringSoon(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return false;
+      final normalized = base64Url.normalize(parts[1]);
+      final decoded = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+      if (decoded is! Map) return false;
+      final exp = (decoded['exp'] as num?)?.toInt();
+      if (exp == null) return false;
+      final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      return exp <= nowSec + 60;
+    } catch (_) {
+      return false;
+    }
   }
 }

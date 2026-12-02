@@ -5,6 +5,7 @@ import 'package:coffee_hub_mobile/features/recipe_editor/data/method_brew_bluepr
 import 'package:coffee_hub_mobile/features/recipe_editor/data/recipe_editor_templates.dart';
 import 'package:coffee_hub_mobile/features/recipe_editor/models/recipe_step_draft.dart';
 import 'package:coffee_hub_mobile/features/recipe_editor/widgets/editor_bean_notes_section.dart';
+import 'package:coffee_hub_mobile/features/recipe_editor/widgets/editor_bean_selector_modal.dart';
 import 'package:coffee_hub_mobile/screens/add_recipe_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -442,6 +443,46 @@ void main() {
       expect(find.text('5. Tahapan Syphon Vakum'), findsOneWidget);
       expect(find.textContaining('Cross-Paddle Stir'), findsWidgets);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'EditorBeanSelectorModal header renders with zero overflow at 360x780',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => Center(
+                child: ElevatedButton(
+                  onPressed: () {
+                    EditorBeanSelectorModal.show(
+                      context: ctx,
+                      initialBeanName: 'Aceh Gayo Wine',
+                      initialVariety: 'Abyssinia / Timtim',
+                      initialRoast: 'Light-Medium',
+                      initialProcess: 'Wine Process',
+                      onSelected: (_, _, _, _) {},
+                    );
+                  },
+                  child: const Text('Open Beans'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open Beans'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pilih Biji Kopi / Single Origin'), findsOneWidget);
+      final err = tester.takeException();
+      expect(err, isNull, reason: err?.toString());
     });
   });
 }

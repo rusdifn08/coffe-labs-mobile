@@ -138,23 +138,29 @@ class EditorBeanSelectorModal {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Pilih Biji Kopi / Single Origin',
-                              style: TextStyle(
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.bold,
-                                color: AppTheme.textDark,
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Pilih Biji Kopi / Single Origin',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppTheme.textDark,
+                                ),
                               ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Tap kartu biji kopi atau sesuaikan varietas & proses di bawah',
-                              style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
-                            ),
-                          ],
+                              SizedBox(height: 2),
+                              Text(
+                                'Tap kartu biji kopi atau sesuaikan varietas & proses di bawah',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
+                              ),
+                            ],
+                          ),
                         ),
                         IconButton(
                           icon: const Icon(CupertinoIcons.xmark_circle_fill, color: AppTheme.textMuted, size: 24),
@@ -272,9 +278,13 @@ class EditorBeanSelectorModal {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Menampilkan ${displayedBeans.length} dari ${filteredBeans.length} Kopi',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textDark),
+                            Expanded(
+                              child: Text(
+                                'Menampilkan ${displayedBeans.length} dari ${filteredBeans.length} Kopi',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textDark),
+                              ),
                             ),
                             if (selectedOriginFilter != 'Semua')
                               TextButton(
@@ -322,23 +332,33 @@ class EditorBeanSelectorModal {
                         if (filteredBeans.length > visibleCount) ...[
                           const SizedBox(height: 14),
                           Center(
-                            child: OutlinedButton.icon(
+                            child: OutlinedButton(
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: AppTheme.primaryBrown,
                                 side: const BorderSide(color: AppTheme.primaryBrown, width: 1.5),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                              ),
-                              icon: const Icon(CupertinoIcons.chevron_down_circle_fill, size: 18),
-                              label: Text(
-                                'Tampilkan Lebih Banyak ($visibleCount / ${filteredBeans.length})',
-                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                               ),
                               onPressed: () {
                                 setModalState(() {
                                   visibleCount += 10;
                                 });
                               },
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(CupertinoIcons.chevron_down_circle_fill, size: 18),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      'Tampilkan Lebih Banyak ($visibleCount / ${filteredBeans.length})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],
@@ -360,12 +380,16 @@ class EditorBeanSelectorModal {
                                 children: [
                                   Icon(CupertinoIcons.slider_horizontal_3, color: AppTheme.primaryBrown, size: 18),
                                   SizedBox(width: 8),
-                                  Text(
-                                    'Kustomisasi Profil Biji Terpilih:',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppTheme.primaryBrown,
+                                  Expanded(
+                                    child: Text(
+                                      'Kustomisasi Profil Biji Terpilih:',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppTheme.primaryBrown,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -463,23 +487,31 @@ class EditorBeanSelectorModal {
                         ),
                       ],
                     ),
-                    child: ElevatedButton.icon(
+                    child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.primaryBrown,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      ),
-                      icon: const Icon(CupertinoIcons.checkmark_alt, color: Colors.white),
-                      label: Text(
-                        'Gunakan Biji: $tempBeanName',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.bold),
                       ),
                       onPressed: () {
                         onSelected(tempBeanName, tempVariety, tempRoast, tempProcess);
                         Navigator.pop(ctx);
                       },
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(CupertinoIcons.checkmark_alt, color: Colors.white),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Gunakan Biji: $tempBeanName',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

@@ -1,15 +1,39 @@
+import 'dart:convert';
+
 import 'package:coffee_hub_mobile/features/auth/controllers/auth_controller.dart';
 import 'package:coffee_hub_mobile/features/plan_hub/presentation/screens/business_plan_hub_screen.dart';
+import 'package:coffee_hub_mobile/features/waiter_call/data/waiter_call_api_service.dart';
 import 'package:coffee_hub_mobile/features/waiter_call/data/waiter_call_qr_exporter.dart';
 import 'package:coffee_hub_mobile/features/waiter_call/domain/waiter_call_models.dart';
 import 'package:coffee_hub_mobile/features/waiter_call/presentation/controllers/waiter_call_controller.dart';
 import 'package:coffee_hub_mobile/features/waiter_call/presentation/screens/waiter_call_studio_screen.dart';
 import 'package:coffee_hub_mobile/features/waiter_call/presentation/widgets/global_waiter_call_overlay_host.dart';
 import 'package:coffee_hub_mobile/services/auth_service.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _FailingAckWaiterCallApiService extends WaiterCallApiService {
+  _FailingAckWaiterCallApiService() : super(Dio());
+
+  @override
+  Future<WaiterCallItem> acknowledgeCall(
+    String callId, {
+    String? quickReplyMessage,
+    String? staffName,
+  }) async {
+    throw DioException(
+      requestOptions: RequestOptions(path: '/api/v1/waiter-call/$callId/ack'),
+      response: Response(
+        requestOptions: RequestOptions(path: '/api/v1/waiter-call/$callId/ack'),
+        statusCode: 401,
+      ),
+      type: DioExceptionType.badResponse,
+    );
+  }
+}
 
 class _FakeBizAuthController extends AuthController {
   @override
@@ -225,6 +249,104 @@ void main() {
         await tester.binding.setSurfaceSize(null);
         FlutterError.onError = oldHandler;
       }
+    });
+  });
+
+  group('Waiter Call Real-Time ACK & Re-Ring Recovery', () {
+    test('acknowledgeCall rolls back & reports error when REST fails and WS offline',
+        () async {
+      final container = ProviderContainer(
+        overrides: [
+          waiterCallApiServiceProvider
+              .overrideWithValue(_FailingAckWaiterCallApiService()),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final ctrl = container.read(waiterCallControllerProvider.notifier);
+      ctrl.handleWsMessageForTest(
+        jsonEncode({
+          'type': 'INCOMING_TABLE_CALL',
+          'call': {
+            'id': 'real-call-401',
+            'store_id': 'store-1',
+            'seat_id': 'seat-1',
+            'seat_label': 'Meja 01',
+            'zone_area': 'Indoor',
+            'reason_kind': 'GENERAL_ASSISTANCE',
+            'status': 'RINGING',
+            'ring_count': 1,
+          },
+        }),
+      );
+      expect(
+        container.read(waiterCallControllerProvider).urgentRingingCall?.id,
+        'real-call-401',
+      );
+
+      await ctrl.acknowledgeCall('real-call-401');
+
+      final after = container.read(waiterCallControllerProvider);
+      expect(after.urgentRingingCall?.id, 'real-call-401');
+      expect(after.errorMessage, isNotNull);
+    });
+
+    test('CALL_CANCELLED_BY_GUEST followed by new INCOMING_TABLE_CALL re-triggers popup',
+        () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final ctrl = container.read(waiterCallControllerProvider.notifier);
+      ctrl.handleWsMessageForTest(
+        jsonEncode({
+          'type': 'INCOMING_TABLE_CALL',
+          'call': {
+            'id': 'call-a',
+            'store_id': 'store-1',
+            'seat_id': 'seat-1',
+            'seat_label': 'Meja 01',
+            'zone_area': 'Indoor',
+            'reason_kind': 'GENERAL_ASSISTANCE',
+            'status': 'RINGING',
+            'ring_count': 1,
+          },
+        }),
+      );
+      expect(
+        container.read(waiterCallControllerProvider).urgentRingingCall?.id,
+        'call-a',
+      );
+
+      ctrl.handleWsMessageForTest(
+        jsonEncode({
+          'type': 'CALL_CANCELLED_BY_GUEST',
+          'call_id': 'call-a',
+        }),
+      );
+      expect(
+        container.read(waiterCallControllerProvider).urgentRingingCall,
+        isNull,
+      );
+
+      ctrl.handleWsMessageForTest(
+        jsonEncode({
+          'type': 'INCOMING_TABLE_CALL',
+          'call': {
+            'id': 'call-b',
+            'store_id': 'store-1',
+            'seat_id': 'seat-1',
+            'seat_label': 'Meja 01',
+            'zone_area': 'Indoor',
+            'reason_kind': 'GENERAL_ASSISTANCE',
+            'status': 'RINGING',
+            'ring_count': 1,
+          },
+        }),
+      );
+      expect(
+        container.read(waiterCallControllerProvider).urgentRingingCall?.id,
+        'call-b',
+      );
     });
   });
 }
