@@ -1315,6 +1315,22 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
     }
   }
 
+  @visibleForTesting
+  void debugSeedSeatsAndTierForTest({
+    required List<CafeSeatModel> seats,
+    String userTier = 'business',
+    bool isBusinessUser = true,
+  }) {
+    state = state.copyWith(
+      seats: seats,
+      userTier: userTier,
+      isBusinessUser: isBusinessUser,
+      canBroadcastLiveBrew: true,
+      isAuthenticated: true,
+      requiresAuthRelogin: false,
+    );
+  }
+
   Future<void> _closeSocket() async {
     _wsReconnectTimer?.cancel();
     _wsReconnectTimer = null;

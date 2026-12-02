@@ -348,5 +348,47 @@ void main() {
         'call-b',
       );
     });
+
+    testWidgets(
+        'WaiterCallStudioScreen Sticker QR tab renders left QR preview and right customization panel on tablet (1024x768)',
+        (tester) async {
+      final errors = <FlutterErrorDetails>[];
+      final oldHandler = FlutterError.onError;
+      FlutterError.onError = (d) {
+        errors.add(d);
+        oldHandler?.call(d);
+      };
+
+      try {
+        await tester.binding.setSurfaceSize(const Size(1024, 768));
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(home: WaiterCallStudioScreen(previewOnly: true)),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('waiter_nav_qr')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('waiter_qr_split_layout')), findsOneWidget);
+        expect(find.byKey(const Key('waiter_qr_left_preview_pane')),
+            findsOneWidget);
+        expect(find.byKey(const Key('waiter_qr_right_controls_pane')),
+            findsOneWidget);
+
+        final leftRect = tester
+            .getRect(find.byKey(const Key('waiter_qr_left_preview_pane')));
+        final rightRect = tester
+            .getRect(find.byKey(const Key('waiter_qr_right_controls_pane')));
+        expect(leftRect.right, lessThanOrEqualTo(rightRect.left));
+        expect(find.text('BUTUH WAITERS?'), findsWidgets);
+        expect(find.text('Warna Aksen Stiker'), findsOneWidget);
+        expect(errors, isEmpty);
+      } finally {
+        await tester.binding.setSurfaceSize(null);
+        FlutterError.onError = oldHandler;
+      }
+    });
   });
 }

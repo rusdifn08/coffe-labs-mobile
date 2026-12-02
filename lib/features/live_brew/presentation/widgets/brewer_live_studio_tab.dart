@@ -37,6 +37,7 @@ class BrewerLiveStudioTab extends ConsumerStatefulWidget {
 class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
   late final Map<String, dynamic> _defaultRecipe;
   late final Map<String, dynamic> _defaultBean;
+  String _selectedSeatZoneFilter = 'Semua';
 
   @override
   void initState() {
@@ -90,38 +91,6 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
 
   Map<String, dynamic> _effectiveRecipe(LiveBrewMirrorState state) =>
       state.draftRecipe ?? _defaultRecipe;
-
-  String _formatBeanSubtitle(Map<String, dynamic> bean) {
-    final origin = (bean['origin'] ?? '').toString().trim();
-    final process = (bean['process'] ?? '').toString().trim();
-    final rawNotes = bean['tasting_notes'];
-    final notesStr = rawNotes is List
-        ? rawNotes.take(3).join(', ')
-        : (rawNotes ?? '').toString();
-    return [origin, process, notesStr]
-        .where((s) => s.trim().isNotEmpty)
-        .join(' · ');
-  }
-
-  String _formatRecipeSubtitle(Map<String, dynamic> rec) {
-    final method = (rec['method'] ?? rec['category'] ?? 'Manual Brew').toString();
-    final dose = ((rec['coffeeWeightGrams'] as num?) ?? 15).toInt();
-    final water = ((rec['totalWaterWeightGrams'] as num?) ?? 225).toInt();
-    final temp = ((rec['waterTempCelsius'] as num?) ?? 92).toInt();
-    final stepsCount = (rec['steps'] as List?)?.length ?? 3;
-    var dur = (rec['totalTimeSeconds'] as num?)?.toInt() ?? 0;
-    if (dur <= 0 && rec['steps'] is List) {
-      for (final s in (rec['steps'] as List)) {
-        if (s is Map) {
-          dur += ((s['durationSeconds'] ?? s['timeSeconds'] ?? 30) as num).toInt();
-        }
-      }
-    }
-    if (dur <= 0) dur = 180;
-    final mm = (dur ~/ 60).toString().padLeft(2, '0');
-    final ss = (dur % 60).toString().padLeft(2, '0');
-    return '$method · ${dose}g : ${water}ml · $temp°C · $stepsCount tahap · $mm:$ss';
-  }
 
   Future<void> _openTargetSeatPicker(
     LiveBrewMirrorState state,
@@ -344,293 +313,27 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
               const SizedBox(height: 12),
             ],
 
-            // Target Seat & Customer Pill
-            InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () =>
-                  _openTargetSeatPicker(state, lbCfg, canManageTables),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppTheme.borderWarm),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      selectedSeat != null
-                          ? Icons.table_restaurant_rounded
-                          : Icons.sensors_rounded,
-                      color: AppTheme.primaryBrown,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            selectedSeat != null
-                                ? 'Target Siaran: ${selectedSeat.seatLabel} (${selectedSeat.zoneArea})'
-                                : 'Target Siaran: Siaran Personal (Kode 13-Digit)',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textDark,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            'Tamu: ${state.draftCustomerName}${state.selectedOrderItemId != null ? ' · Terhubung ke Pesanan Meja' : ''}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textMuted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.bgCream,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppTheme.borderWarm),
-                      ),
-                      child: const Text(
-                        'Ganti',
-                        style: TextStyle(
-                          color: AppTheme.primaryBrown,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            // Target Meja & Customer Inline Grid (5x3 Scrollable + Zone Filters)
+            _buildSeatGridSection(
+              state: state,
+              ctrl: ctrl,
+              selectedSeat: selectedSeat,
+              lbCfg: lbCfg,
+              canManageTables: canManageTables,
             ),
             const SizedBox(height: 14),
 
-            // 1. BIJI KOPI YANG DIGUNAKAN (with 1-Tap OCR Camera Icon!)
-            const _SetupSectionLabel(
-              text: '1. BIJI KOPI YANG DIGUNAKAN (TAMPIL DI HP PELANGGAN)',
-            ),
-            const SizedBox(height: 7),
-            InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: () => _openBeanSelectorSheet(bean),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppTheme.borderWarm),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(9),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryBrown.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.coffee_rounded,
-                            color: AppTheme.primaryBrown,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${bean['name'] ?? 'Specialty Coffee'} • ${bean['roastery'] ?? 'Roastery'}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppTheme.textDark,
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                _formatBeanSubtitle(bean),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppTheme.textMuted,
-                                  fontSize: 11.5,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: _scanBeanViaOcrCamera,
-                            icon: const Icon(Icons.camera_alt_rounded, size: 16),
-                            label: const Text(
-                              'Scan OCR',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.primaryBrown,
-                              foregroundColor: Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(vertical: 9),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(11),
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _openBeanSelectorSheet(bean),
-                            icon: const Icon(Icons.search_rounded, size: 16),
-                            label: const Text(
-                              'Cari / Manual',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppTheme.primaryBrown,
-                              side: const BorderSide(color: AppTheme.borderWarm),
-                              padding: const EdgeInsets.symmetric(vertical: 9),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(11),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+            // 1. BIJI KOPI YANG DIGUNAKAN (5x1 Card Grid + Scan OCR + More / Cari)
+            _buildBeanGridSection(
+              ctrl: ctrl,
+              selectedBean: bean,
             ),
             const SizedBox(height: 14),
 
-            // 2. RESEP & METODE SEDUH (World-Recipe Full Search Picker!)
-            const _SetupSectionLabel(
-              text: '2. RESEP & METODE SEDUH (CARI ALA WORLD RECIPE)',
-            ),
-            const SizedBox(height: 7),
-            InkWell(
-              borderRadius: BorderRadius.circular(18),
-              onTap: () => _openRecipePickerSheet(recipe),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppTheme.borderWarm),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEF3C7),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        CupertinoIcons.drop_fill,
-                        color: Color(0xFFB45309),
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            (recipe['title'] ?? 'Manual Brew').toString(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textDark,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _formatRecipeSubtitle(recipe),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textMuted,
-                              fontSize: 11.5,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.bgCream,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppTheme.borderWarm),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            CupertinoIcons.search,
-                            size: 13,
-                            color: AppTheme.primaryBrown,
-                          ),
-                          SizedBox(width: 4),
-                          Text(
-                            'Cari',
-                            style: TextStyle(
-                              color: AppTheme.primaryBrown,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            // 2. RESEP & METODE SEDUH (5x1 Card Grid + More / Cari)
+            _buildRecipeGridSection(
+              ctrl: ctrl,
+              selectedRecipe: recipe,
             ),
 
             if (state.broadcastError != null) ...[
@@ -697,6 +400,787 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
           ],
         ),
         const Positioned.fill(child: LiveBrewReactionOverlay()),
+      ],
+    );
+  }
+
+  List<Map<String, dynamic>> _featuredBeans(Map<String, dynamic> selected) {
+    final result = <Map<String, dynamic>>[];
+    final seenNames = <String>{};
+
+    void addBean(Map<String, dynamic> item) {
+      final key =
+          '${(item['name'] ?? '').toString().toLowerCase()}|${(item['roastery'] ?? '').toString().toLowerCase()}';
+      if (seenNames.add(key)) {
+        result.add(item);
+      }
+    }
+
+    for (final roastery in RoasteryCatalog.list) {
+      for (final lineup in roastery.lineups) {
+        addBean({
+          'name': lineup.name,
+          'roastery': roastery.name,
+          'origin': lineup.origin,
+          'process': lineup.process,
+          'roast_level': lineup.roastProfile,
+          'tasting_notes': lineup.tastingNotes
+              .split(',')
+              .map((e) => e.trim())
+              .where((e) => e.isNotEmpty)
+              .toList(),
+        });
+        if (result.length >= 5) break;
+      }
+      if (result.length >= 5) break;
+    }
+
+    if (result.isEmpty) {
+      addBean(Map<String, dynamic>.from(_defaultBean));
+    }
+
+    final selectedKey =
+        '${(selected['name'] ?? '').toString().toLowerCase()}|${(selected['roastery'] ?? '').toString().toLowerCase()}';
+    final alreadyVisible = result.any(
+      (b) =>
+          '${(b['name'] ?? '').toString().toLowerCase()}|${(b['roastery'] ?? '').toString().toLowerCase()}' ==
+          selectedKey,
+    );
+    if (!alreadyVisible) {
+      result.insert(0, selected);
+      if (result.length > 5) {
+        result.removeLast();
+      }
+    }
+    return result.take(5).toList();
+  }
+
+  List<Map<String, dynamic>> _featuredRecipes(Map<String, dynamic> selected) {
+    final all = SeedData.getDefaultRecipes();
+    final result = <Map<String, dynamic>>[];
+    final seenTitles = <String>{};
+
+    for (final raw in all) {
+      final map = Map<String, dynamic>.from(raw);
+      final title = (map['title'] ?? '').toString().trim().toLowerCase();
+      if (title.isNotEmpty && seenTitles.add(title)) {
+        result.add(map);
+      }
+      if (result.length >= 5) break;
+    }
+
+    if (result.isEmpty) {
+      result.add(Map<String, dynamic>.from(_defaultRecipe));
+    }
+
+    final selectedTitle =
+        (selected['title'] ?? '').toString().trim().toLowerCase();
+    final alreadyVisible = result.any(
+      (r) => (r['title'] ?? '').toString().trim().toLowerCase() == selectedTitle,
+    );
+    if (!alreadyVisible) {
+      result.insert(0, selected);
+      if (result.length > 5) {
+        result.removeLast();
+      }
+    }
+    return result.take(5).toList();
+  }
+
+  Future<void> _editGuestNameDialog(
+    LiveBrewMirrorState state,
+    LiveBrewMirrorController ctrl,
+  ) async {
+    final nameCtrl = TextEditingController(text: state.draftCustomerName);
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Nama Tamu Siaran'),
+        content: TextField(
+          controller: nameCtrl,
+          decoration: const InputDecoration(
+            labelText: 'Nama Pelanggan / Meja',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.primaryBrown),
+            onPressed: () => Navigator.pop(ctx, nameCtrl.text.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+    nameCtrl.dispose();
+    if (updated != null && updated.isNotEmpty) {
+      ctrl.setDraftCustomerName(updated);
+    }
+  }
+
+  Widget _buildSeatGridSection({
+    required LiveBrewMirrorState state,
+    required LiveBrewMirrorController ctrl,
+    required CafeSeatModel? selectedSeat,
+    required LiveBrewAccessConfig lbCfg,
+    required bool canManageTables,
+  }) {
+    final zones = <String>['Semua'];
+    for (final s in state.seats) {
+      final z = s.zoneArea.trim();
+      if (z.isNotEmpty && !zones.contains(z)) {
+        zones.add(z);
+      }
+    }
+    final activeZone = zones.contains(_selectedSeatZoneFilter)
+        ? _selectedSeatZoneFilter
+        : 'Semua';
+    final filteredSeats = activeZone == 'Semua'
+        ? state.seats
+        : state.seats.where((s) => s.zoneArea.trim() == activeZone).toList();
+    final totalEntries = 1 + filteredSeats.length;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppTheme.borderWarm),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.table_restaurant_rounded,
+                color: Color(0xFF15803D),
+                size: 18,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      selectedSeat != null
+                          ? 'Target Meja: ${selectedSeat.seatLabel} (${selectedSeat.zoneArea})'
+                          : 'Target Siaran: Siaran Personal (Kode 13-Digit)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTheme.textDark,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'Pilih meja tujuan — kartu aktif & hover menyala hijau',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 10.8,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              InkWell(
+                borderRadius: BorderRadius.circular(9),
+                onTap: () => _editGuestNameDialog(state, ctrl),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppTheme.bgCream,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: AppTheme.borderWarm),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.person_outline_rounded,
+                        size: 13,
+                        color: AppTheme.primaryBrown,
+                      ),
+                      const SizedBox(width: 4),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 110),
+                        child: Text(
+                          state.draftCustomerName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppTheme.primaryBrown,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              OutlinedButton(
+                key: const Key('live_brew_manage_seats_btn'),
+                onPressed: () =>
+                    _openTargetSeatPicker(state, lbCfg, canManageTables),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.primaryBrown,
+                  side: const BorderSide(color: AppTheme.borderWarm),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  minimumSize: const Size(0, 30),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                ),
+                child: const Text(
+                  'Detail',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          if (zones.length > 1) ...[
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: zones.map((zone) {
+                  final selected = zone == activeZone;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      key: Key('live_brew_zone_chip_$zone'),
+                      label: Text(zone),
+                      selected: selected,
+                      onSelected: (_) =>
+                          setState(() => _selectedSeatZoneFilter = zone),
+                      selectedColor: const Color(0xFF15803D),
+                      labelStyle: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? Colors.white : AppTheme.textDark,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 900
+                  ? 5
+                  : (constraints.maxWidth >= 560 ? 3 : 2);
+              return ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 266),
+                child: GridView.builder(
+                  key: const Key('live_brew_seat_card_grid'),
+                  shrinkWrap: true,
+                  itemCount: totalEntries,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    mainAxisExtent: 82,
+                  ),
+                  itemBuilder: (context, index) {
+                    final CafeSeatModel? seat =
+                        index == 0 ? null : filteredSeats[index - 1];
+                    final isSelected = seat == null
+                        ? selectedSeat == null
+                        : selectedSeat?.id == seat.id;
+                    final title =
+                        seat == null ? 'Siaran Personal' : seat.seatLabel;
+                    final subtitle =
+                        seat == null ? 'Kode 13-Digit' : seat.zoneArea;
+                    final isLive = seat?.isLiveBrewingActive ?? false;
+
+                    return Material(
+                      color: isSelected
+                          ? const Color(0xFFECFDF5)
+                          : const Color(0xFFFAF7F2),
+                      borderRadius: BorderRadius.circular(13),
+                      child: InkWell(
+                        key: Key(
+                          seat == null
+                              ? 'live_brew_seat_card_personal'
+                              : 'live_brew_seat_card_${seat.id}',
+                        ),
+                        borderRadius: BorderRadius.circular(13),
+                        hoverColor: const Color(0xFFD1FAE5),
+                        splashColor: const Color(0xFFA7F3D0),
+                        onTap: () {
+                          if (seat == null) {
+                            ctrl.selectSeatAndOrderItem(seatId: null);
+                          } else {
+                            ctrl.selectSeatAndOrderItem(
+                              seatId: seat.id,
+                              customerName: seat.seatLabel,
+                            );
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color: isSelected
+                                  ? const Color(0xFF16A34A)
+                                  : AppTheme.borderWarm,
+                              width: isSelected ? 2 : 1,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    seat == null
+                                        ? Icons.sensors_rounded
+                                        : (seat.seatKind == CafeSeatKind.meja
+                                            ? Icons.table_restaurant_rounded
+                                            : Icons.chair_rounded),
+                                    size: 16,
+                                    color: isSelected
+                                        ? const Color(0xFF15803D)
+                                        : AppTheme.primaryBrown,
+                                  ),
+                                  const Spacer(),
+                                  if (isSelected)
+                                    const Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 16,
+                                      color: Color(0xFF16A34A),
+                                    )
+                                  else if (isLive)
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: const BoxDecoration(
+                                        color: Color(0xFFDC2626),
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? const Color(0xFF14532D)
+                                          : AppTheme.textDark,
+                                      fontSize: 12.2,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  Text(
+                                    subtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? const Color(0xFF15803D)
+                                          : AppTheme.textMuted,
+                                      fontSize: 10.2,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBeanGridSection({
+    required LiveBrewMirrorController ctrl,
+    required Map<String, dynamic> selectedBean,
+  }) {
+    final beans = _featuredBeans(selectedBean);
+    final selectedName = (selectedBean['name'] ?? '').toString().toLowerCase();
+    final selectedRoastery =
+        (selectedBean['roastery'] ?? '').toString().toLowerCase();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            const _SetupSectionLabel(
+              text: '1. BIJI KOPI YANG DIGUNAKAN (PILIH CARD ATAU SCAN)',
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: _scanBeanViaOcrCamera,
+                  icon: const Icon(Icons.camera_alt_rounded, size: 15),
+                  label: const Text(
+                    'Scan OCR',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryBrown,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                    minimumSize: const Size(0, 32),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                OutlinedButton.icon(
+                  key: const Key('live_brew_bean_more_btn'),
+                  onPressed: () => _openBeanSelectorSheet(selectedBean),
+                  icon: const Icon(Icons.search_rounded, size: 15),
+                  label: const Text(
+                    'More / Cari',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppTheme.primaryBrown,
+                    side: const BorderSide(color: AppTheme.borderWarm),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                    minimumSize: const Size(0, 32),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final cols = constraints.maxWidth >= 900
+                ? 5
+                : (constraints.maxWidth >= 560 ? 3 : 2);
+            return GridView.builder(
+              key: const Key('live_brew_bean_card_grid'),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: beans.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                mainAxisExtent: 124,
+              ),
+              itemBuilder: (context, index) {
+                final item = beans[index];
+                final itemName = (item['name'] ?? '').toString();
+                final itemRoastery = (item['roastery'] ?? '').toString();
+                final isSelected = itemName.toLowerCase() == selectedName &&
+                    itemRoastery.toLowerCase() == selectedRoastery;
+                final origin = (item['origin'] ?? 'Single Origin').toString();
+                final process = (item['process'] ?? 'Washed').toString();
+
+                return Material(
+                  color: isSelected ? const Color(0xFFECFDF5) : Colors.white,
+                  borderRadius: BorderRadius.circular(15),
+                  child: InkWell(
+                    key: Key('live_brew_bean_card_$index'),
+                    borderRadius: BorderRadius.circular(15),
+                    hoverColor: const Color(0xFFD1FAE5),
+                    onTap: () => ctrl.setDraftBean(item),
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(
+                          color: isSelected
+                              ? const Color(0xFF16A34A)
+                              : AppTheme.borderWarm,
+                          width: isSelected ? 2 : 1,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? const Color(0xFF16A34A)
+                                          .withValues(alpha: 0.14)
+                                      : AppTheme.primaryBrown
+                                          .withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Icon(
+                                  Icons.coffee_rounded,
+                                  size: 14,
+                                  color: isSelected
+                                      ? const Color(0xFF15803D)
+                                      : AppTheme.primaryBrown,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  itemRoastery,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 9.8,
+                                    fontWeight: FontWeight.w700,
+                                    color: isSelected
+                                        ? const Color(0xFF15803D)
+                                        : AppTheme.textMuted,
+                                  ),
+                                ),
+                              ),
+                              if (isSelected)
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 15,
+                                  color: Color(0xFF16A34A),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            itemName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: isSelected
+                                  ? const Color(0xFF14532D)
+                                  : AppTheme.textDark,
+                              fontSize: 12.2,
+                              fontWeight: FontWeight.w900,
+                              height: 1.2,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '$origin · $process',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppTheme.textMuted,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRecipeGridSection({
+    required LiveBrewMirrorController ctrl,
+    required Map<String, dynamic> selectedRecipe,
+  }) {
+    final recipes = _featuredRecipes(selectedRecipe);
+    final selectedTitle =
+        (selectedRecipe['title'] ?? '').toString().trim().toLowerCase();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(
+              child: _SetupSectionLabel(
+                text: '2. RESEP & METODE SEDUH (CARI ALA WORLD RECIPE)',
+              ),
+            ),
+            OutlinedButton.icon(
+              key: const Key('live_brew_recipe_more_btn'),
+              onPressed: () => _openRecipePickerSheet(selectedRecipe),
+              icon: const Icon(CupertinoIcons.search, size: 14),
+              label: const Text(
+                'More / Cari',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.primaryBrown,
+                side: const BorderSide(color: AppTheme.borderWarm),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                minimumSize: const Size(0, 32),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final cols = constraints.maxWidth >= 900
+                ? 5
+                : (constraints.maxWidth >= 560 ? 3 : 2);
+            return GridView.builder(
+              key: const Key('live_brew_recipe_card_grid'),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: recipes.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                mainAxisExtent: 118,
+              ),
+              itemBuilder: (context, index) {
+                final item = recipes[index];
+                final title = (item['title'] ?? 'Manual Brew').toString();
+                final isSelected =
+                    title.trim().toLowerCase() == selectedTitle;
+                final method = (item['method'] ?? 'V60').toString();
+                final dose = item['coffeeWeightGrams'] ?? 15;
+                final water = item['totalWaterWeightGrams'] ?? 225;
+                final temp = item['waterTempCelsius'] ?? 92;
+
+                return Material(
+                  color: isSelected ? const Color(0xFFECFDF5) : Colors.white,
+                  borderRadius: BorderRadius.circular(15),
+                  child: InkWell(
+                    key: Key('live_brew_recipe_card_$index'),
+                    borderRadius: BorderRadius.circular(15),
+                    hoverColor: const Color(0xFFD1FAE5),
+                    onTap: () => ctrl.setDraftRecipe(item),
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(
+                          color: isSelected
+                              ? const Color(0xFF16A34A)
+                              : AppTheme.borderWarm,
+                          width: isSelected ? 2 : 1,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isSelected
+                                      ? const Color(0xFF16A34A)
+                                          .withValues(alpha: 0.14)
+                                      : const Color(0xFFFEF3C7),
+                                  borderRadius: BorderRadius.circular(7),
+                                ),
+                                child: Text(
+                                  method,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 9.8,
+                                    fontWeight: FontWeight.w800,
+                                    color: isSelected
+                                        ? const Color(0xFF15803D)
+                                        : const Color(0xFFB45309),
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              if (isSelected)
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 15,
+                                  color: Color(0xFF16A34A),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: isSelected
+                                  ? const Color(0xFF14532D)
+                                  : AppTheme.textDark,
+                              fontSize: 12.2,
+                              fontWeight: FontWeight.w900,
+                              height: 1.2,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            '${dose}g : ${water}ml · $temp°C',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppTheme.textMuted,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ],
     );
   }

@@ -157,42 +157,105 @@ class _GoogleReviewQrStudioScreenState
       body: Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              children: [
-                if (widget.previewOnly) _buildPreviewOnlyBanner(),
-                if (studioState.errorMessage != null ||
-                    studioState.statusMessage != null)
-                  _buildStatusAlert(studioState, ctrl),
-                if (_navIndex == 0) ...[
-                  _buildAllInOneShortcutBanner(),
-                  _buildMapsLinkStepCard(studioState, ctrl),
-                  const SizedBox(height: 12),
-                  _buildLivePreviewStage(
-                    draft: draft,
-                    activeSide: studioState.activeSide,
-                    a4Plan: a4Plan,
-                    qrSmallWarn: qrSmallWarn,
-                    ctrl: ctrl,
-                  ),
-                ] else if (_navIndex == 1) ...[
-                  _buildLivePreviewStage(
-                    draft: draft,
-                    activeSide: studioState.activeSide,
-                    a4Plan: a4Plan,
-                    qrSmallWarn: qrSmallWarn,
-                    ctrl: ctrl,
-                  ),
-                  const SizedBox(height: 12),
-                  _buildDesignPanel(draft, ctrl),
-                  const SizedBox(height: 12),
-                  _buildSizePanel(draft, ctrl),
-                ] else ...[
-                  _buildTextPanel(draft, ctrl),
-                  const SizedBox(height: 12),
-                  _buildRoutingModePanel(draft, studioState, ctrl),
-                ],
-              ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isTablet = constraints.maxWidth >= 760;
+                if (isTablet) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                    child: Row(
+                      key: const Key('review_split_layout'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: SingleChildScrollView(
+                            key: const Key('review_left_preview_pane'),
+                            child: Column(
+                              children: [
+                                _buildLivePreviewStage(
+                                  draft: draft,
+                                  activeSide: studioState.activeSide,
+                                  a4Plan: a4Plan,
+                                  qrSmallWarn: qrSmallWarn,
+                                  ctrl: ctrl,
+                                ),
+                                const SizedBox(height: 12),
+                                _buildAllInOneShortcutBanner(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          flex: 6,
+                          child: ListView(
+                            key: const Key('review_right_settings_pane'),
+                            padding: const EdgeInsets.only(bottom: 16),
+                            children: [
+                              if (widget.previewOnly) _buildPreviewOnlyBanner(),
+                              if (studioState.errorMessage != null ||
+                                  studioState.statusMessage != null)
+                                _buildStatusAlert(studioState, ctrl),
+                              if (_navIndex == 0) ...[
+                                _buildMapsLinkStepCard(studioState, ctrl),
+                                const SizedBox(height: 12),
+                                _buildSizePanel(draft, ctrl),
+                              ] else if (_navIndex == 1) ...[
+                                _buildDesignPanel(draft, ctrl),
+                                const SizedBox(height: 12),
+                                _buildSizePanel(draft, ctrl),
+                              ] else ...[
+                                _buildTextPanel(draft, ctrl),
+                                const SizedBox(height: 12),
+                                _buildRoutingModePanel(draft, studioState, ctrl),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  children: [
+                    if (widget.previewOnly) _buildPreviewOnlyBanner(),
+                    if (studioState.errorMessage != null ||
+                        studioState.statusMessage != null)
+                      _buildStatusAlert(studioState, ctrl),
+                    if (_navIndex == 0) ...[
+                      _buildAllInOneShortcutBanner(),
+                      _buildMapsLinkStepCard(studioState, ctrl),
+                      const SizedBox(height: 12),
+                      _buildLivePreviewStage(
+                        draft: draft,
+                        activeSide: studioState.activeSide,
+                        a4Plan: a4Plan,
+                        qrSmallWarn: qrSmallWarn,
+                        ctrl: ctrl,
+                      ),
+                    ] else if (_navIndex == 1) ...[
+                      _buildLivePreviewStage(
+                        draft: draft,
+                        activeSide: studioState.activeSide,
+                        a4Plan: a4Plan,
+                        qrSmallWarn: qrSmallWarn,
+                        ctrl: ctrl,
+                      ),
+                      const SizedBox(height: 12),
+                      _buildDesignPanel(draft, ctrl),
+                      const SizedBox(height: 12),
+                      _buildSizePanel(draft, ctrl),
+                    ] else ...[
+                      _buildTextPanel(draft, ctrl),
+                      const SizedBox(height: 12),
+                      _buildRoutingModePanel(draft, studioState, ctrl),
+                    ],
+                  ],
+                );
+              },
             ),
           ),
           _buildStickyActionBar(draft),

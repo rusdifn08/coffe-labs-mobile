@@ -23,6 +23,15 @@ class WaiterCallStickerWidget extends StatelessWidget {
   final String zoneArea;
   final String callUrl;
   final WaiterStickerTemplate template;
+  final Color? customBgColor;
+  final Color? customAccentColor;
+  final Color? customFgColor;
+  final String headlineText;
+  final String subtitleText;
+  final bool showZoneBadge;
+  final bool roundedQrModules;
+  final double cardRadius;
+  final bool showAccentFrame;
 
   const WaiterCallStickerWidget({
     super.key,
@@ -31,17 +40,36 @@ class WaiterCallStickerWidget extends StatelessWidget {
     required this.zoneArea,
     required this.callUrl,
     required this.template,
+    this.customBgColor,
+    this.customAccentColor,
+    this.customFgColor,
+    this.headlineText = 'BUTUH WAITERS?',
+    this.subtitleText = 'Scan QR untuk panggil barista / pelayan',
+    this.showZoneBadge = true,
+    this.roundedQrModules = false,
+    this.cardRadius = 20,
+    this.showAccentFrame = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bgColor = customBgColor ?? template.bgColor;
+    final accentColor = customAccentColor ?? template.accentColor;
+    final fgColor = customFgColor ?? template.fgColor;
+    final badgeTextColor = accentColor.computeLuminance() > 0.55
+        ? const Color(0xFF16120F)
+        : Colors.white;
+
     return Container(
-      width: 260,
+      width: 264,
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
       decoration: BoxDecoration(
-        color: template.bgColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: template.accentColor.withValues(alpha: 0.45), width: 1.5),
+        color: bgColor,
+        borderRadius: BorderRadius.circular(cardRadius),
+        border: Border.all(
+          color: accentColor.withValues(alpha: showAccentFrame ? 0.85 : 0.45),
+          width: showAccentFrame ? 2.4 : 1.5,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.14),
@@ -56,14 +84,14 @@ class WaiterCallStickerWidget extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: template.accentColor.withValues(alpha: 0.16),
+              color: accentColor.withValues(alpha: 0.16),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(Icons.notifications_active_rounded,
-                    size: 13, color: template.accentColor),
+                    size: 13, color: accentColor),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
@@ -74,7 +102,7 @@ class WaiterCallStickerWidget extends StatelessWidget {
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                       letterSpacing: 0.7,
-                      color: template.accentColor,
+                      color: accentColor,
                     ),
                   ),
                 ),
@@ -83,22 +111,23 @@ class WaiterCallStickerWidget extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            'BUTUH WAITERS?',
+            headlineText,
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w900,
               letterSpacing: 0.4,
-              color: template.fgColor,
+              color: fgColor,
             ),
           ),
           const SizedBox(height: 2),
           Text(
-            'Scan QR untuk panggil barista / pelayan',
+            subtitleText,
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w600,
-              color: template.fgColor.withValues(alpha: 0.75),
+              color: fgColor.withValues(alpha: 0.75),
             ),
           ),
           const SizedBox(height: 12),
@@ -107,19 +136,28 @@ class WaiterCallStickerWidget extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(14),
+              border: showAccentFrame
+                  ? Border.all(
+                      color: accentColor.withValues(alpha: 0.35),
+                      width: 1.2,
+                    )
+                  : null,
             ),
             child: QrImageView(
               data: callUrl,
               version: QrVersions.auto,
               size: 146,
               errorCorrectionLevel: QrErrorCorrectLevel.H,
-              eyeStyle: const QrEyeStyle(
-                eyeShape: QrEyeShape.square,
-                color: Color(0xFF16120F),
+              eyeStyle: QrEyeStyle(
+                eyeShape:
+                    roundedQrModules ? QrEyeShape.circle : QrEyeShape.square,
+                color: const Color(0xFF16120F),
               ),
-              dataModuleStyle: const QrDataModuleStyle(
-                dataModuleShape: QrDataModuleShape.square,
-                color: Color(0xFF16120F),
+              dataModuleStyle: QrDataModuleStyle(
+                dataModuleShape: roundedQrModules
+                    ? QrDataModuleShape.circle
+                    : QrDataModuleShape.square,
+                color: const Color(0xFF16120F),
               ),
             ),
           ),
@@ -127,19 +165,19 @@ class WaiterCallStickerWidget extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             decoration: BoxDecoration(
-              color: template.accentColor,
+              color: accentColor,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
-              '${seatLabel.toUpperCase()} • ${zoneArea.toUpperCase()}',
+              showZoneBadge && zoneArea.trim().isNotEmpty
+                  ? '${seatLabel.toUpperCase()} • ${zoneArea.toUpperCase()}'
+                  : seatLabel.toUpperCase(),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w900,
-                color: template.id == 'WARM_CREAM'
-                    ? Colors.white
-                    : const Color(0xFF16120F),
+                color: badgeTextColor,
               ),
             ),
           ),
@@ -149,7 +187,7 @@ class WaiterCallStickerWidget extends StatelessWidget {
             style: TextStyle(
               fontSize: 9,
               fontWeight: FontWeight.w600,
-              color: template.fgColor.withValues(alpha: 0.55),
+              color: fgColor.withValues(alpha: 0.55),
             ),
           ),
         ],

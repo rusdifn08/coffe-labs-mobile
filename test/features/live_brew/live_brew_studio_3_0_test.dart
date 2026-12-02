@@ -8,9 +8,12 @@ import 'package:coffee_hub_mobile/features/admin_control/models/admin_control_mo
 import 'package:coffee_hub_mobile/features/live_brew/data/live_brew_v2_api_service.dart';
 import 'package:coffee_hub_mobile/features/live_brew/domain/live_brew_mirror_models.dart';
 import 'package:coffee_hub_mobile/features/live_brew/domain/table_order_models.dart';
+import 'package:coffee_hub_mobile/features/live_brew/presentation/controllers/live_brew_mirror_controller.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/screens/live_brew_active_timer_screen.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/screens/live_brew_viewer_mirror_screen.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/add_table_order_item_sheet.dart';
+import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/brewer_live_studio_tab.dart';
+import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/business_seat_studio_tab.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/live_brew_tier_gate_card.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/smart_bean_quick_selector_sheet.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/table_qr_control_sheet.dart';
@@ -397,6 +400,119 @@ void main() {
       expect(find.byType(LiveBrewTierGateCard), findsOneWidget);
       expect(find.text('AKSES MINIMAL: PRO'), findsOneWidget);
       expect(find.text('Upgrade ke Coffee Labs Pro'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'BrewerLiveStudioTab & BusinessSeatStudioTab render 5x3 seat grid, zone filters, 5x1 bean/recipe cards & direct Brew button on tablet (1200x800)',
+        (tester) async {
+      tester.view.physicalSize = const Size(1200, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      const sampleSeats = [
+        CafeSeatModel(
+          id: 'seat-l1',
+          storeId: 'st-1',
+          seatKind: CafeSeatKind.meja,
+          seatLabel: 'Meja 01',
+          seatSlug: 'meja-01',
+          zoneArea: 'Lantai 1',
+          capacityPersons: 2,
+          numericFallbackCode: '7000000000001',
+          brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/cafe/meja-01',
+          deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-01',
+        ),
+        CafeSeatModel(
+          id: 'seat-out',
+          storeId: 'st-1',
+          seatKind: CafeSeatKind.meja,
+          seatLabel: 'Meja Garden 02',
+          seatSlug: 'meja-garden-02',
+          zoneArea: 'Outdoor',
+          capacityPersons: 4,
+          numericFallbackCode: '7000000000002',
+          brandedUrl:
+              'https://brewingcoffee.vercel.app/livebrew/cafe/meja-garden-02',
+          deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-garden-02',
+        ),
+      ];
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(body: BrewerLiveStudioTab()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      container.read(liveBrewMirrorProvider.notifier).debugSeedSeatsAndTierForTest(
+            seats: sampleSeats,
+          );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('live_brew_seat_card_grid')), findsOneWidget);
+      expect(find.byKey(const Key('live_brew_zone_chip_Semua')), findsOneWidget);
+      expect(
+          find.byKey(const Key('live_brew_zone_chip_Outdoor')), findsOneWidget);
+      expect(find.byKey(const Key('live_brew_bean_card_grid')), findsOneWidget);
+      expect(
+          find.byKey(const Key('live_brew_recipe_card_grid')), findsOneWidget);
+      expect(find.byKey(const Key('live_brew_bean_more_btn')), findsOneWidget);
+      expect(
+          find.byKey(const Key('live_brew_recipe_more_btn')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('live_brew_zone_chip_Outdoor')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('live_brew_seat_card_seat-out')),
+          findsOneWidget);
+      expect(
+          find.byKey(const Key('live_brew_seat_card_seat-l1')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('live_brew_seat_card_seat-out')));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(liveBrewMirrorProvider).selectedSeatId,
+        'seat-out',
+      );
+      expect(tester.takeException(), isNull);
+
+      CafeSeatModel? brewedSeat;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: Scaffold(
+              body: BusinessSeatStudioTab(
+                onStartBrewForSeat: (seat) => brewedSeat = seat,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      container.read(liveBrewMirrorProvider.notifier).debugSeedSeatsAndTierForTest(
+            seats: sampleSeats,
+          );
+      await tester.pumpAndSettle();
+
+      final gridFinder = find.byKey(const Key('qr_meja_grid_view'));
+      expect(gridFinder, findsOneWidget);
+      expect(find.byKey(const Key('qr_meja_zone_chip_Lantai 1')),
+          findsOneWidget);
+      final brewBtn = find.byKey(const Key('qr_meja_brew_btn_seat-out'));
+      await tester.ensureVisible(brewBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(brewBtn);
+      await tester.pumpAndSettle();
+      expect(brewedSeat?.id, 'seat-out');
       expect(tester.takeException(), isNull);
     });
   });

@@ -42,6 +42,7 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
   final TextEditingController _endNumCtrl = TextEditingController(text: '6');
   final TextEditingController _zoneCtrl =
       TextEditingController(text: 'Slow Bar Lantai 1');
+  String _selectedZoneFilter = 'Semua';
 
   CafeSeatKind _seatKind = CafeSeatKind.meja;
   bool _hydrated = false;
@@ -831,155 +832,331 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
           ),
           const SizedBox(height: 14),
 
-          Text(
-            'DAFTAR MEJA & KURSI (${state.seats.length}) — KETUK UNTUK ATUR',
-            style: const TextStyle(
-              color: AppTheme.textMuted,
-              fontSize: 10.8,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.4,
+          Builder(
+            builder: (context) {
+              final zones = <String>['Semua'];
+              for (final s in state.seats) {
+                final z = s.zoneArea.trim();
+                if (z.isNotEmpty && !zones.contains(z)) {
+                  zones.add(z);
+                }
+              }
+              final activeZone = zones.contains(_selectedZoneFilter)
+                  ? _selectedZoneFilter
+                  : 'Semua';
+              final filteredSeats = activeZone == 'Semua'
+                  ? state.seats
+                  : state.seats
+                      .where((s) => s.zoneArea.trim() == activeZone)
+                      .toList();
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'GRID MEJA & KURSI (${filteredSeats.length}/${state.seats.length}) — KETUK BREW ATAU ATUR',
+                          style: const TextStyle(
+                            color: AppTheme.textMuted,
+                            fontSize: 10.8,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (zones.length > 1) ...[
+                    const SizedBox(height: 8),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: zones.map((zone) {
+                          final selected = zone == activeZone;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              key: Key('qr_meja_zone_chip_$zone'),
+                              label: Text(zone),
+                              selected: selected,
+                              onSelected: (_) =>
+                                  setState(() => _selectedZoneFilter = zone),
+                              selectedColor: const Color(0xFF15803D),
+                              labelStyle: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: selected
+                                    ? Colors.white
+                                    : AppTheme.textDark,
+                              ),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  if (filteredSeats.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppTheme.borderWarm),
+                      ),
+                      child: const Text(
+                        'Belum ada QR Meja di zona ini. Ketuk "Tambah / Generate Meja" untuk membuat barcode meja & kursi bar Anda.',
+                        textAlign: TextAlign.center,
+                        style:
+                            TextStyle(color: AppTheme.textMuted, fontSize: 12),
+                      ),
+                    )
+                  else
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final cols = constraints.maxWidth >= 1050
+                            ? 4
+                            : (constraints.maxWidth >= 700 ? 3 : 2);
+                        final extent = constraints.maxWidth < 460 ? 236.0 : 228.0;
+                        return GridView.builder(
+                          key: const Key('qr_meja_grid_view'),
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: filteredSeats.length,
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: cols,
+                            mainAxisSpacing: 10,
+                            crossAxisSpacing: 10,
+                            mainAxisExtent: extent,
+                          ),
+                          itemBuilder: (context, index) {
+                            final seat = filteredSeats[index];
+                            return _buildSeatGridCard(
+                              context,
+                              branding: branding,
+                              seat: seat,
+                              ctrl: ctrl,
+                            );
+                          },
+                        );
+                      },
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSeatGridCard(
+    BuildContext context, {
+    required BusinessBrandingModel branding,
+    required CafeSeatModel seat,
+    required LiveBrewMirrorController ctrl,
+  }) {
+    final seatUrl = LiveBrewV2ApiService.normalizePublicShareUrl(
+      seat.brandedUrl,
+    );
+    final isLive = seat.isLiveBrewingActive;
+    final hasItems = seat.activeItemsCount > 0;
+    final badgeColor = isLive
+        ? const Color(0xFFDC2626)
+        : (hasItems ? const Color(0xFFEA580C) : const Color(0xFF16A34A));
+    final badgeLabel = isLive
+        ? 'Live'
+        : (hasItems ? '${seat.activeItemsCount} Item' : 'Kosong');
+
+    void openSheet() {
+      TableQrControlSheet.show(
+        context,
+        branding: branding,
+        seat: seat,
+        onAddOrManageOrder: () async {
+          if (widget.onManageOrderForSeat != null &&
+              seat.activeItemsCount > 0) {
+            widget.onManageOrderForSeat!(seat);
+            return;
+          }
+          await AddTableOrderItemSheet.show(
+            context,
+            initialSeatId: seat.id,
+            lockSeat: true,
+          );
+        },
+        onStartLiveBrew: () => widget.onStartBrewForSeat?.call(seat),
+        onPrintQr: () => _openPrintDialog(branding, [seat]),
+        onClearTable: () => ctrl.clearSeatWorkspace(seat.id),
+        onDeleteTable: () => ctrl.deleteSeat(seat.id),
+      );
+    }
+
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        key: Key('qr_meja_grid_card_${seat.id}'),
+        borderRadius: BorderRadius.circular(16),
+        hoverColor: const Color(0xFFECFDF5),
+        onTap: openSheet,
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isLive
+                  ? const Color(0xFFDC2626).withValues(alpha: 0.45)
+                  : AppTheme.borderWarm,
+              width: isLive ? 1.5 : 1,
             ),
           ),
-          const SizedBox(height: 8),
-
-          if (state.seats.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppTheme.borderWarm),
-              ),
-              child: const Text(
-                'Belum ada QR Meja. Ketuk "Tambah / Generate Meja" untuk membuat barcode meja & kursi bar Anda.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
-              ),
-            )
-          else
-            ...state.seats.map((seat) {
-              final seatUrl = LiveBrewV2ApiService.normalizePublicShareUrl(
-                seat.brandedUrl,
-              );
-              final isLive = seat.activeLiveSessionId != null;
-              final hasItems = seat.activeItemsCount > 0;
-              final badgeColor = isLive
-                  ? const Color(0xFFDC2626)
-                  : (hasItems
-                      ? const Color(0xFFEA580C)
-                      : const Color(0xFF16A34A));
-              final badgeLabel = isLive
-                  ? '🔴 Live Brewing'
-                  : (hasItems
-                      ? '🍽️ ${seat.activeItemsCount} Item'
-                      : '🟢 Kosong');
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => TableQrControlSheet.show(
-                    context,
-                    branding: branding,
-                    seat: seat,
-                    onAddOrManageOrder: () async {
-                      if (widget.onManageOrderForSeat != null &&
-                          seat.activeItemsCount > 0) {
-                        widget.onManageOrderForSeat!(seat);
-                        return;
-                      }
-                      await AddTableOrderItemSheet.show(
-                        context,
-                        initialSeatId: seat.id,
-                        lockSeat: true,
-                      );
-                    },
-                    onStartLiveBrew: () => widget.onStartBrewForSeat?.call(seat),
-                    onPrintQr: () => _openPrintDialog(branding, [seat]),
-                    onClearTable: () => ctrl.clearSeatWorkspace(seat.id),
-                    onDeleteTable: () => ctrl.deleteSeat(seat.id),
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AppTheme.borderWarm),
+                      color: badgeColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(4),
+                          width: 6,
+                          height: 6,
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: AppTheme.borderWarm),
-                          ),
-                          child: QrImageView(data: seatUrl, size: 54),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      seat.seatLabel,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: AppTheme.textDark,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: badgeColor.withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(7),
-                                    ),
-                                    child: Text(
-                                      badgeLabel,
-                                      style: TextStyle(
-                                        color: badgeColor,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${seat.zoneArea} · Ketuk untuk set pesanan & aksi',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppTheme.textMuted,
-                                  fontSize: 11,
-                                ),
-                              ),
-                            ],
+                            color: badgeColor,
+                            shape: BoxShape.circle,
                           ),
                         ),
-                        const Icon(
-                          Icons.chevron_right_rounded,
-                          color: AppTheme.textMuted,
+                        const SizedBox(width: 4),
+                        Text(
+                          badgeLabel,
+                          style: TextStyle(
+                            color: badgeColor,
+                            fontSize: 9.8,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ],
                     ),
                   ),
+                  const Spacer(),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints(minWidth: 26, minHeight: 26),
+                    tooltip: 'Cetak QR Meja',
+                    onPressed: () => _openPrintDialog(branding, [seat]),
+                    icon: const Icon(
+                      Icons.print_rounded,
+                      size: 16,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Center(
+                child: Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFEDE4D7)),
+                  ),
+                  child: QrImageView(data: seatUrl, size: 68),
                 ),
-              );
-            }),
-        ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                seat.seatLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppTheme.textDark,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13.5,
+                ),
+              ),
+              Text(
+                seat.zoneArea,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: AppTheme.textMuted,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 32,
+                      child: FilledButton.icon(
+                        key: Key('qr_meja_brew_btn_${seat.id}'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF15803D),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: () => widget.onStartBrewForSeat?.call(seat),
+                        icon: const Icon(Icons.local_cafe_rounded, size: 14),
+                        label: const Text(
+                          'Brew',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.2,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  SizedBox(
+                    height: 32,
+                    width: 34,
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        side: const BorderSide(color: AppTheme.borderWarm),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: openSheet,
+                      child: const Icon(
+                        Icons.tune_rounded,
+                        size: 15,
+                        color: AppTheme.primaryBrown,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

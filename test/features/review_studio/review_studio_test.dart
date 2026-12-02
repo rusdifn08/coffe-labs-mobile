@@ -238,5 +238,43 @@ void main() {
         FlutterError.onError = oldHandler;
       }
     });
+
+    testWidgets(
+        'GoogleReviewQrStudioScreen renders split layout (QR preview left, settings right) at 1024x768',
+        (tester) async {
+      final errors = <FlutterErrorDetails>[];
+      final oldHandler = FlutterError.onError;
+      FlutterError.onError = (d) {
+        errors.add(d);
+        oldHandler?.call(d);
+      };
+
+      try {
+        await tester.binding.setSurfaceSize(const Size(1024, 768));
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(home: GoogleReviewQrStudioScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('review_split_layout')), findsOneWidget);
+        expect(find.byKey(const Key('review_left_preview_pane')), findsOneWidget);
+        expect(
+            find.byKey(const Key('review_right_settings_pane')), findsOneWidget);
+
+        final leftRect =
+            tester.getRect(find.byKey(const Key('review_left_preview_pane')));
+        final rightRect =
+            tester.getRect(find.byKey(const Key('review_right_settings_pane')));
+        expect(leftRect.right, lessThanOrEqualTo(rightRect.left));
+        expect(find.byKey(const Key('review_maps_url_field')), findsOneWidget);
+        expect(find.byKey(const Key('export_pdf_btn')), findsOneWidget);
+        expect(errors, isEmpty);
+      } finally {
+        await tester.binding.setSurfaceSize(null);
+        FlutterError.onError = oldHandler;
+      }
+    });
   });
 }
