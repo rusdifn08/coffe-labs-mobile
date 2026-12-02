@@ -361,13 +361,31 @@ class AuthService {
     return updatedUser;
   }
 
+  /// Mendeteksi token placeholder/palsu offline agar tidak pernah dikirim ke server (mencegah 401).
+  static bool isPlaceholderToken(String? token) {
+    if (token == null) return true;
+    final t = token.trim();
+    if (t.isEmpty) return true;
+    return t.startsWith('demo_business_jwt_token') ||
+        t.startsWith('session_token_') ||
+        t == 'null' ||
+        t == 'undefined';
+  }
+
   /// Mengambil JWT token yang tersimpan di memori perangkat
   static Future<String?> getToken() async {
     final prefs = await SharedPreferences.getInstance();
     final primary = prefs.getString(_tokenKey)?.trim();
-    if (primary != null && primary.isNotEmpty) return primary;
+    if (primary != null && primary.isNotEmpty && !isPlaceholderToken(primary)) {
+      return primary;
+    }
     final secondary = prefs.getString(_v1TokenKey)?.trim();
-    return (secondary != null && secondary.isNotEmpty) ? secondary : null;
+    if (secondary != null &&
+        secondary.isNotEmpty &&
+        !isPlaceholderToken(secondary)) {
+      return secondary;
+    }
+    return null;
   }
 
   /// Mengambil profil pengguna yang sedang login (dengan sinkronisasi multi-key & fallback JWT `sub`)
@@ -510,7 +528,14 @@ class AuthService {
 
       if (response.statusCode == 200) {
         final payload = (data['data'] as Map<String, dynamic>?) ?? data;
-        final token = payload['token'] as String;
+        final token = (payload['token'] ?? payload['access_token'])
+            ?.toString()
+            .trim();
+        if (isPlaceholderToken(token)) {
+          return AuthResult.error(
+            'Token sesi dari server tidak valid. Silakan coba login ulang.',
+          );
+        }
         final refreshToken =
             (payload['refresh_token'] ?? data['refresh_token'])?.toString().trim();
         final user = AuthUser.fromJson(payload['user'] as Map<String, dynamic>);
@@ -545,7 +570,7 @@ class AuthService {
         await persistSessionMirrors(
           prefs,
           user: user,
-          token: token,
+          token: token!,
           refreshToken: refreshToken,
         );
         UserScopedStorage.setActiveUserId(user.id);
@@ -592,13 +617,33 @@ class AuthService {
       } else if (response.statusCode == 401) {
         return AuthResult.error(data['message'] ?? 'Username atau password salah.');
       } else {
+        final offlineBiz = await PresetAdminService.tryLoginBusinessOfflineFallback(
+          username,
+          password,
+          notify: notify,
+        );
+        if (offlineBiz != null && response.statusCode >= 500) {
+          return offlineBiz;
+        }
         return AuthResult.error(data['message'] ?? 'Terjadi kesalahan (${response.statusCode}).');
       }
     } on TimeoutException {
+      final offlineBiz = await PresetAdminService.tryLoginBusinessOfflineFallback(
+        username,
+        password,
+        notify: notify,
+      );
+      if (offlineBiz != null) return offlineBiz;
       return AuthResult.error(
         'Koneksi timeout (server Cloud Render sedang bangun dari mode siaga, proses ini memakan waktu ~30 detik). Silakan coba tekan tombol Login sekali lagi.',
       );
     } on SocketException {
+      final offlineBiz = await PresetAdminService.tryLoginBusinessOfflineFallback(
+        username,
+        password,
+        notify: notify,
+      );
+      if (offlineBiz != null) return offlineBiz;
       return AuthResult.error(
         'Tidak dapat terhubung ke server backend Cloud Render. Periksa koneksi internet Anda atau coba sesaat lagi.',
       );

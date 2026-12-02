@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/storage/user_scoped_storage.dart';
+import '../../../services/auth_service.dart';
 import '../models/business_enterprise_models.dart';
+import '../services/business_demo_policy.dart';
 
 class BusinessEnterpriseState {
   final BusinessEnterpriseSettings settings;
@@ -10,6 +14,7 @@ class BusinessEnterpriseState {
   final List<BusinessFinanceEntry> entries;
   final List<ParkedPosOrder> parkedOrders;
   final bool baselineActive;
+  final bool isDemoUser;
   final bool loaded;
 
   const BusinessEnterpriseState({
@@ -17,7 +22,8 @@ class BusinessEnterpriseState {
     required this.cardPrefs,
     this.entries = const [],
     this.parkedOrders = const [],
-    this.baselineActive = true,
+    this.baselineActive = false,
+    this.isDemoUser = false,
     this.loaded = false,
   });
 
@@ -102,12 +108,112 @@ class BusinessEnterpriseState {
   List<BusinessHomeCardPref> get orderedVisibleCards =>
       orderedAllCards.where((c) => c.isVisible).toList();
 
+  /// Analisis jam sibuk: hanya menampilkan baseline demo untuk akun `rusdifn08`,
+  /// sedangkan akun bisnis lain murni dihitung dari transaksi nyata.
+  List<({String hour, int orders, bool isPeak})> get peakHoursData {
+    const slots = [7, 8, 10, 12, 14, 17, 19, 21];
+    final countsBySlot = <int, int>{
+      for (final h in slots) h: 0,
+    };
+
+    if (baselineActive && isDemoUser) {
+      countsBySlot[7] = 12;
+      countsBySlot[8] = 44;
+      countsBySlot[10] = 21;
+      countsBySlot[12] = 38;
+      countsBySlot[14] = 24;
+      countsBySlot[17] = 31;
+      countsBySlot[19] = 42;
+      countsBySlot[21] = 18;
+    }
+
+    for (final entry in _incomeEntries) {
+      final h = entry.timestamp.hour;
+      int nearest = slots.first;
+      int minDiff = (h - nearest).abs();
+      for (final s in slots) {
+        final d = (h - s).abs();
+        if (d < minDiff) {
+          minDiff = d;
+          nearest = s;
+        }
+      }
+      countsBySlot[nearest] = (countsBySlot[nearest] ?? 0) + 1;
+    }
+
+    final maxOrders = countsBySlot.values.fold<int>(0, (a, b) => a > b ? a : b);
+    return slots.map((h) {
+      final orders = countsBySlot[h] ?? 0;
+      final label = '${h.toString().padLeft(2, '0')}:00';
+      return (
+        hour: label,
+        orders: orders,
+        isPeak: maxOrders > 0 && orders >= (maxOrders * 0.85).ceil(),
+      );
+    }).toList();
+  }
+
+  /// Top menu terlaris: demo hanya untuk `rusdifn08`, akun lain dari order nyata.
+  List<({String name, String meta, int cups, int revenueRp})> get topMenuData {
+    if (baselineActive && isDemoUser) {
+      return const [
+        (
+          name: 'Geisha Panama Pour Over',
+          meta: 'Filter • Geisha Specialty',
+          cups: 18,
+          revenueRp: 630000,
+        ),
+        (
+          name: 'Iced Oat Flat White (Oatside)',
+          meta: 'Espresso • Oatmilk',
+          cups: 15,
+          revenueRp: 720000,
+        ),
+        (
+          name: 'Single Origin Filter V60 Ethiopia',
+          meta: 'Manual Brew • Floral Jasmine',
+          cups: 11,
+          revenueRp: 462000,
+        ),
+        (
+          name: 'Cappucino Double Ristretto',
+          meta: 'Espresso • Fresh Milk',
+          cups: 9,
+          revenueRp: 225000,
+        ),
+      ];
+    }
+
+    final grouped = <String, ({int cups, int rev, String pm})>{};
+    for (final e in _incomeEntries) {
+      final cleanTitle = e.title.trim().isEmpty ? 'Order Kedai' : e.title.trim();
+      final prev = grouped[cleanTitle];
+      grouped[cleanTitle] = (
+        cups: (prev?.cups ?? 0) + (e.cupsCount > 0 ? e.cupsCount : 1),
+        rev: (prev?.rev ?? 0) + e.amountRp,
+        pm: e.paymentMethod,
+      );
+    }
+
+    final list = grouped.entries
+        .map((kv) => (
+              name: kv.key,
+              meta: 'Pembayaran ${kv.value.pm}',
+              cups: kv.value.cups,
+              revenueRp: kv.value.rev,
+            ))
+        .toList()
+      ..sort((a, b) => b.revenueRp.compareTo(a.revenueRp));
+    return list.take(5).toList();
+  }
+
   BusinessEnterpriseState copyWith({
     BusinessEnterpriseSettings? settings,
     List<BusinessHomeCardPref>? cardPrefs,
     List<BusinessFinanceEntry>? entries,
     List<ParkedPosOrder>? parkedOrders,
     bool? baselineActive,
+    bool? isDemoUser,
     bool? loaded,
   }) {
     return BusinessEnterpriseState(
@@ -116,34 +222,100 @@ class BusinessEnterpriseState {
       entries: entries ?? this.entries,
       parkedOrders: parkedOrders ?? this.parkedOrders,
       baselineActive: baselineActive ?? this.baselineActive,
+      isDemoUser: isDemoUser ?? this.isDemoUser,
       loaded: loaded ?? this.loaded,
     );
   }
 }
 
 class BusinessEnterpriseNotifier extends Notifier<BusinessEnterpriseState> {
-  static const String _storageKey = 'business_enterprise_state_v1';
+  static const String _storageBaseKey = 'business_enterprise_state_v2';
+  Completer<void>? _hydrateCompleter;
 
   @override
   BusinessEnterpriseState build() {
-    Future.microtask(_hydrate);
+    void onSessionChanged() {
+      unawaited(reloadForActiveUser());
+    }
+
+    AuthService.changeNotifier.addListener(onSessionChanged);
+    ref.onDispose(() {
+      AuthService.changeNotifier.removeListener(onSessionChanged);
+    });
+
+    Future.microtask(_ensureHydrated);
     return BusinessEnterpriseState.initial();
   }
 
+  Future<void> _ensureHydrated() async {
+    if (state.loaded) return;
+    if (_hydrateCompleter != null) {
+      await _hydrateCompleter!.future;
+      return;
+    }
+    await _hydrate();
+  }
+
+  Future<void> reloadForActiveUser() => _hydrate();
+
+  Future<String> _resolveScopedStorageKey() async {
+    final user = await AuthService.getCurrentUser();
+    final uid = (user != null && user.id.trim().isNotEmpty)
+        ? user.id
+        : (user?.username.trim().isNotEmpty == true
+            ? 'usr_${user!.username.trim()}'
+            : null);
+    return UserScopedStorage.scopedKeyAsync(_storageBaseKey, userId: uid);
+  }
+
   Future<void> _hydrate() async {
+    final completer = Completer<void>();
+    _hydrateCompleter = completer;
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_storageKey);
+      final user = await AuthService.getCurrentUser();
+      final isDemo = BusinessDemoPolicy.isDemoUsername(user?.username);
+      final key = await _resolveScopedStorageKey();
+      final raw = prefs.getString(key);
+
+      final defaultBarista = (user?.fullName.trim().isNotEmpty == true)
+          ? user!.fullName.trim()
+          : (isDemo ? 'Labs Business Demo' : 'Barista / Owner');
+      final defaultSettings = isDemo
+          ? const BusinessEnterpriseSettings(
+              activeBaristaName: 'Labs Business Demo',
+              baristaRoster: [
+                'Labs Business Demo',
+                'Barista Shift Pagi',
+                'Barista Shift Sore',
+              ],
+              storeAddress: 'Coffee Labs Slow Bar & Roastery',
+            )
+          : BusinessEnterpriseSettings(
+              openingCashRp: 0,
+              activeBaristaName: defaultBarista,
+              baristaRoster: [defaultBarista],
+            );
+
       if (raw == null || raw.isEmpty) {
-        state = state.copyWith(loaded: true);
+        state = BusinessEnterpriseState(
+          settings: defaultSettings,
+          cardPrefs: BusinessHomeCardPref.defaults(),
+          entries: const [],
+          parkedOrders: const [],
+          baselineActive: isDemo,
+          isDemoUser: isDemo,
+          loaded: true,
+        );
         return;
       }
+
       final map = json.decode(raw) as Map<String, dynamic>;
       final settings = map['settings'] is Map
           ? BusinessEnterpriseSettings.fromJson(
               Map<String, dynamic>.from(map['settings'] as Map),
             )
-          : const BusinessEnterpriseSettings();
+          : defaultSettings;
 
       final savedCardsRaw = map['cardPrefs'];
       var cardPrefs = BusinessHomeCardPref.defaults();
@@ -177,22 +349,31 @@ class BusinessEnterpriseNotifier extends Notifier<BusinessEnterpriseState> {
               .toList()
           : <ParkedPosOrder>[];
 
-      state = state.copyWith(
+      state = BusinessEnterpriseState(
         settings: settings,
         cardPrefs: cardPrefs,
         entries: entries,
         parkedOrders: parkedOrders,
-        baselineActive: map['baselineActive'] != false,
+        baselineActive: isDemo ? (map['baselineActive'] != false) : false,
+        isDemoUser: isDemo,
         loaded: true,
       );
     } catch (_) {
       state = state.copyWith(loaded: true);
+    } finally {
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+      if (identical(_hydrateCompleter, completer)) {
+        _hydrateCompleter = null;
+      }
     }
   }
 
   Future<void> _persist() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final key = await _resolveScopedStorageKey();
       final payload = {
         'settings': state.settings.toJson(),
         'cardPrefs': state.cardPrefs.map((c) => c.toJson()).toList(),
@@ -200,11 +381,12 @@ class BusinessEnterpriseNotifier extends Notifier<BusinessEnterpriseState> {
         'parkedOrders': state.parkedOrders.map((o) => o.toJson()).toList(),
         'baselineActive': state.baselineActive,
       };
-      await prefs.setString(_storageKey, json.encode(payload));
+      await prefs.setString(key, json.encode(payload));
     } catch (_) {}
   }
 
   Future<void> updateSettings(BusinessEnterpriseSettings next) async {
+    await _ensureHydrated();
     state = state.copyWith(settings: next);
     await _persist();
   }
@@ -275,6 +457,7 @@ class BusinessEnterpriseNotifier extends Notifier<BusinessEnterpriseState> {
     required int cupsCount,
     required String summaryTitle,
   }) async {
+    await _ensureHydrated();
     final entry = BusinessFinanceEntry(
       id: 'sale_${DateTime.now().microsecondsSinceEpoch}',
       title: summaryTitle,
@@ -299,6 +482,7 @@ class BusinessEnterpriseNotifier extends Notifier<BusinessEnterpriseState> {
     required int amountRp,
     String paymentMethod = 'Cash',
   }) async {
+    await _ensureHydrated();
     final entry = BusinessFinanceEntry(
       id: 'exp_${DateTime.now().microsecondsSinceEpoch}',
       title: title,
@@ -320,6 +504,7 @@ class BusinessEnterpriseNotifier extends Notifier<BusinessEnterpriseState> {
   }
 
   Future<void> parkOrder(ParkedPosOrder order) async {
+    await _ensureHydrated();
     state = state.copyWith(parkedOrders: [order, ...state.parkedOrders]);
     await _persist();
   }

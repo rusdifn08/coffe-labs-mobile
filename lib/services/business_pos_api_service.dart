@@ -3,13 +3,42 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../core/storage/user_scoped_storage.dart';
+import '../features/business_pos/services/business_demo_policy.dart';
 import '../models/business_pos_models.dart';
 import 'auth_service.dart';
 
 class BusinessPosApiService {
-  static const String _localCustomMenuKey = 'coffe_labs_business_custom_menu_items_json';
-  static const String _localDeletedMenuIdsKey = 'coffe_labs_business_deleted_menu_ids';
-  static const String _storeConfigPrefsKey = 'coffe_labs_business_store_config_json_v1';
+  static const String _localCustomMenuBaseKey =
+      'coffe_labs_business_custom_menu_items_json_v2';
+  static const String _localDeletedMenuIdsBaseKey =
+      'coffe_labs_business_deleted_menu_ids_v2';
+  static const String _storeConfigPrefsBaseKey =
+      'coffe_labs_business_store_config_json_v2';
+
+  static Future<String> _scopedKey(String baseKey) async {
+    final user = await AuthService.getCurrentUser();
+    final uid = (user != null && user.id.trim().isNotEmpty)
+        ? user.id
+        : (user?.username.trim().isNotEmpty == true
+            ? 'usr_${user!.username.trim()}'
+            : null);
+    return UserScopedStorage.scopedKeyAsync(baseKey, userId: uid);
+  }
+
+  static Future<BusinessStoreConfig> _defaultConfigForCurrentUser() async {
+    final user = await AuthService.getCurrentUser();
+    if (BusinessDemoPolicy.isDemoUsername(user?.username)) {
+      return BusinessStoreConfig.defaultBarConfig();
+    }
+    final displayName = (user?.fullName.trim().isNotEmpty == true)
+        ? user!.fullName.trim()
+        : 'Kedai Kopi Anda';
+    return BusinessStoreConfig.defaultBarConfig().copyWith(
+      storeName: displayName,
+      storeTagline: 'Mode Bisnis Coffee Labs',
+    );
+  }
 
   static Future<Map<String, String>> _headers() async {
     final token = await AuthService.getToken();
@@ -22,7 +51,8 @@ class BusinessPosApiService {
   static Future<Set<String>> loadDeletedMenuIds() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final list = prefs.getStringList(_localDeletedMenuIdsKey);
+      final key = await _scopedKey(_localDeletedMenuIdsBaseKey);
+      final list = prefs.getStringList(key);
       return list?.toSet() ?? <String>{};
     } catch (e) {
       debugPrint('Error reading deleted menu ids: $e');
@@ -33,7 +63,8 @@ class BusinessPosApiService {
   static Future<void> _saveDeletedMenuIds(Set<String> ids) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(_localDeletedMenuIdsKey, ids.toList());
+      final key = await _scopedKey(_localDeletedMenuIdsBaseKey);
+      await prefs.setStringList(key, ids.toList());
     } catch (e) {
       debugPrint('Error saving deleted menu ids: $e');
     }
@@ -42,14 +73,19 @@ class BusinessPosApiService {
   static Future<BusinessStoreConfig?> fetchStoreConfig() async {
     try {
       final baseUrl = await AuthService.getBaseUrl();
-      final uri = Uri.parse('$baseUrl/api/v1/business/config');
-      final res = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 8));
+      final token = await AuthService.getToken();
+      if (token != null && token.isNotEmpty) {
+        final uri = Uri.parse('$baseUrl/api/v1/business/config');
+        final res = await http
+            .get(uri, headers: await _headers())
+            .timeout(const Duration(seconds: 8));
 
-      if (res.statusCode == 200) {
-        final data = json.decode(res.body)['data'];
-        final conf = BusinessStoreConfig.fromJson(data);
-        await _saveLocalStoreConfig(conf);
-        return conf;
+        if (res.statusCode == 200) {
+          final data = json.decode(res.body)['data'];
+          final conf = BusinessStoreConfig.fromJson(data);
+          await _saveLocalStoreConfig(conf);
+          return conf;
+        }
       }
     } catch (e) {
       debugPrint('Error fetching store config: $e');
@@ -57,13 +93,14 @@ class BusinessPosApiService {
 
     // Fallback to local persisted config
     final local = await loadLocalStoreConfig();
-    return local ?? BusinessStoreConfig.defaultBarConfig();
+    return local ?? await _defaultConfigForCurrentUser();
   }
 
   static Future<BusinessStoreConfig?> loadLocalStoreConfig() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_storeConfigPrefsKey);
+      final key = await _scopedKey(_storeConfigPrefsBaseKey);
+      final raw = prefs.getString(key);
       if (raw != null && raw.isNotEmpty) {
         return BusinessStoreConfig.fromJson(json.decode(raw));
       }
@@ -76,7 +113,8 @@ class BusinessPosApiService {
   static Future<void> _saveLocalStoreConfig(BusinessStoreConfig config) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_storeConfigPrefsKey, json.encode(config.toJson()));
+      final key = await _scopedKey(_storeConfigPrefsBaseKey);
+      await prefs.setString(key, json.encode(config.toJson()));
     } catch (e) {
       debugPrint('Error saving local store config: $e');
     }
@@ -84,7 +122,8 @@ class BusinessPosApiService {
 
   static Future<BusinessStoreConfig?> updateStoreConfig(Map<String, dynamic> payload) async {
     // 1. Update local config first
-    final current = await loadLocalStoreConfig() ?? BusinessStoreConfig.defaultBarConfig();
+    final current =
+        await loadLocalStoreConfig() ?? await _defaultConfigForCurrentUser();
     final updated = current.copyWith(
       storeName: payload['store_name']?.toString() ?? current.storeName,
       storeTagline: payload['store_tagline']?.toString() ?? current.storeTagline,
@@ -124,27 +163,35 @@ class BusinessPosApiService {
     List<BusinessMenuItem> serverItems = [];
     try {
       final baseUrl = await AuthService.getBaseUrl();
-      final uri = Uri.parse('$baseUrl/api/v1/business/menu');
-      final res = await http.get(uri, headers: await _headers()).timeout(const Duration(seconds: 8));
+      final token = await AuthService.getToken();
+      if (token != null && token.isNotEmpty) {
+        final uri = Uri.parse('$baseUrl/api/v1/business/menu');
+        final res = await http
+            .get(uri, headers: await _headers())
+            .timeout(const Duration(seconds: 8));
 
-      if (res.statusCode == 200) {
-        final list = json.decode(res.body)['data'] as List?;
-        if (list != null && list.isNotEmpty) {
-          serverItems = list.map((item) => BusinessMenuItem.fromJson(item)).toList();
+        if (res.statusCode == 200) {
+          final list = json.decode(res.body)['data'] as List?;
+          if (list != null && list.isNotEmpty) {
+            serverItems = list.map((item) => BusinessMenuItem.fromJson(item)).toList();
+          }
         }
       }
     } catch (e) {
       debugPrint('Error fetching menu list from server: $e');
     }
 
+    final isDemo = await BusinessDemoPolicy.isDemoAccount();
     final localCustom = await loadLocalMenuItems();
     final deletedIds = await loadDeletedMenuIds();
 
-    // 1. Mulai dari menu fallback artisan barista
+    // 1. Menu fallback contoh HANYA diberikan untuk akun demo `rusdifn08`.
     final Map<String, BusinessMenuItem> merged = {};
-    for (final baseItem in _getFallbackMenuItems()) {
-      if (!deletedIds.contains(baseItem.id)) {
-        merged[baseItem.id] = baseItem;
+    if (isDemo) {
+      for (final baseItem in _getFallbackMenuItems()) {
+        if (!deletedIds.contains(baseItem.id)) {
+          merged[baseItem.id] = baseItem;
+        }
       }
     }
 
@@ -176,7 +223,8 @@ class BusinessPosApiService {
   static Future<List<BusinessMenuItem>> loadLocalMenuItems() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_localCustomMenuKey);
+      final key = await _scopedKey(_localCustomMenuBaseKey);
+      final raw = prefs.getString(key);
       if (raw != null && raw.isNotEmpty) {
         final list = json.decode(raw) as List;
         return list.map((e) => BusinessMenuItem.fromJson(e as Map<String, dynamic>)).toList();
@@ -190,8 +238,9 @@ class BusinessPosApiService {
   static Future<void> _saveLocalMenuItems(List<BusinessMenuItem> items) async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      final key = await _scopedKey(_localCustomMenuBaseKey);
       final jsonList = items.map((i) => i.toJson()).toList();
-      await prefs.setString(_localCustomMenuKey, json.encode(jsonList));
+      await prefs.setString(key, json.encode(jsonList));
     } catch (e) {
       debugPrint('Error saving local menu cache: $e');
     }

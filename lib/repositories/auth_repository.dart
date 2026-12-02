@@ -99,16 +99,30 @@ class AuthRepositoryImpl implements AuthRepository {
       });
 
       if (response is Map) {
-        final userMap = response['user'] as Map<String, dynamic>? ?? response as Map<String, dynamic>;
+        final Map<String, dynamic> payload = response['data'] is Map
+            ? Map<String, dynamic>.from(response['data'] as Map)
+            : Map<String, dynamic>.from(response);
+        final Map<String, dynamic> userMap = payload['user'] is Map
+            ? Map<String, dynamic>.from(payload['user'] as Map)
+            : payload;
         final user = AuthUser.fromJson(userMap);
-        final token = response['token']?.toString() ?? 'session_token_${user.id}';
-        final refreshToken = (response['refresh_token'] ??
-                (response['data'] is Map
-                    ? (response['data'] as Map)['refresh_token']
-                    : null))
+        final token = (payload['token'] ??
+                payload['access_token'] ??
+                response['token'])
             ?.toString()
             .trim();
-        await _persistUnifiedSession(user, token, refreshToken: refreshToken);
+        if (AuthService.isPlaceholderToken(token)) {
+          return const AuthResult(
+            success: false,
+            message:
+                'Token sesi dari server tidak valid. Silakan coba login ulang.',
+          );
+        }
+        final refreshToken =
+            (payload['refresh_token'] ?? response['refresh_token'])
+                ?.toString()
+                .trim();
+        await _persistUnifiedSession(user, token!, refreshToken: refreshToken);
 
         return AuthResult(success: true, message: 'Login berhasil', user: user, token: token);
       }
@@ -138,16 +152,30 @@ class AuthRepositoryImpl implements AuthRepository {
       });
 
       if (response is Map) {
-        final userMap = response['user'] as Map<String, dynamic>? ?? response as Map<String, dynamic>;
+        final Map<String, dynamic> payload = response['data'] is Map
+            ? Map<String, dynamic>.from(response['data'] as Map)
+            : Map<String, dynamic>.from(response);
+        final Map<String, dynamic> userMap = payload['user'] is Map
+            ? Map<String, dynamic>.from(payload['user'] as Map)
+            : payload;
         final user = AuthUser.fromJson(userMap);
-        final token = response['token']?.toString() ?? 'session_token_${user.id}';
-        final refreshToken = (response['refresh_token'] ??
-                (response['data'] is Map
-                    ? (response['data'] as Map)['refresh_token']
-                    : null))
+        final token = (payload['token'] ??
+                payload['access_token'] ??
+                response['token'])
             ?.toString()
             .trim();
-        await _persistUnifiedSession(user, token, refreshToken: refreshToken);
+        if (AuthService.isPlaceholderToken(token)) {
+          return const AuthResult(
+            success: false,
+            message:
+                'Registrasi berhasil, silakan login kembali untuk mengaktifkan sesi Anda.',
+          );
+        }
+        final refreshToken =
+            (payload['refresh_token'] ?? response['refresh_token'])
+                ?.toString()
+                .trim();
+        await _persistUnifiedSession(user, token!, refreshToken: refreshToken);
 
         return AuthResult(success: true, message: 'Registrasi berhasil', user: user, token: token);
       }

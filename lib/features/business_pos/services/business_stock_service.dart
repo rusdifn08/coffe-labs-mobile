@@ -1,14 +1,46 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/storage/user_scoped_storage.dart';
+import '../../../services/auth_service.dart';
 import '../models/business_stock_models.dart';
+import 'business_demo_policy.dart';
 
 class BusinessStockService {
-  static const String _stockPrefsKey = 'coffe_labs_business_stock_items_v1';
-  static const String _logsPrefsKey = 'coffe_labs_business_stock_logs_v1';
+  static const String _stockPrefsBaseKey = 'coffe_labs_business_stock_items_v2';
+  static const String _logsPrefsBaseKey = 'coffe_labs_business_stock_logs_v2';
 
+  static String? _cachedScopeKey;
   static List<StockItem>? _memoryCache;
   static List<StockMovementLog>? _logsCache;
+
+  /// Bersihkan cache memori saat pergantian akun atau di dalam unit test.
+  static void clearCache() {
+    _cachedScopeKey = null;
+    _memoryCache = null;
+    _logsCache = null;
+  }
+
+  static Future<({String stockKey, String logsKey, bool isDemo, String scope})>
+      _resolveScope() async {
+    final user = await AuthService.getCurrentUser();
+    final uid = (user != null && user.id.trim().isNotEmpty)
+        ? user.id
+        : (user?.username.trim().isNotEmpty == true
+            ? 'usr_${user!.username.trim()}'
+            : null);
+    final stockKey =
+        await UserScopedStorage.scopedKeyAsync(_stockPrefsBaseKey, userId: uid);
+    final logsKey =
+        await UserScopedStorage.scopedKeyAsync(_logsPrefsBaseKey, userId: uid);
+    final isDemo = BusinessDemoPolicy.isDemoUsername(user?.username);
+    return (
+      stockKey: stockKey,
+      logsKey: logsKey,
+      isDemo: isDemo,
+      scope: stockKey,
+    );
+  }
 
   /// Daftar stok awal realistis kafe specialty coffee
   static List<StockItem> getInitialSeedStock() {
@@ -219,13 +251,20 @@ class BusinessStockService {
     ];
   }
 
-  /// Memuat daftar stok lengkap (dari SharedPreferences atau memory cache)
+  /// Memuat daftar stok lengkap (dari SharedPreferences terisolasi per-user).
+  /// Data dummy awal HANYA dimuat untuk akun `rusdifn08`.
   static Future<List<StockItem>> loadStockItems() async {
+    final info = await _resolveScope();
+    if (_cachedScopeKey != info.scope) {
+      _cachedScopeKey = info.scope;
+      _memoryCache = null;
+      _logsCache = null;
+    }
     if (_memoryCache != null) return List.unmodifiable(_memoryCache!);
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      final rawJson = prefs.getString(_stockPrefsKey);
+      final rawJson = prefs.getString(info.stockKey);
       if (rawJson != null && rawJson.isNotEmpty) {
         final List decoded = json.decode(rawJson);
         _memoryCache = decoded.map((e) => StockItem.fromJson(e)).toList();
@@ -235,20 +274,44 @@ class BusinessStockService {
       debugPrint('Error loading stock items: $e');
     }
 
-    _memoryCache = getInitialSeedStock();
-    await _persistStockItems();
+    if (info.isDemo) {
+      _memoryCache = getInitialSeedStock();
+      await _persistStockItems();
+    } else {
+      _memoryCache = <StockItem>[];
+    }
     return List.unmodifiable(_memoryCache!);
   }
 
   static Future<void> _persistStockItems() async {
     if (_memoryCache == null) return;
     try {
+      final info = await _resolveScope();
       final prefs = await SharedPreferences.getInstance();
       final raw = json.encode(_memoryCache!.map((e) => e.toJson()).toList());
-      await prefs.setString(_stockPrefsKey, raw);
+      await prefs.setString(info.stockKey, raw);
     } catch (e) {
       debugPrint('Error persisting stock: $e');
     }
+  }
+
+  /// Menambahkan bahan baku baru milik kedai ke daftar inventaris.
+  static Future<bool> addStockItem(StockItem item) async {
+    await loadStockItems();
+    _memoryCache = [item, ...(_memoryCache ?? const [])];
+    await _persistStockItems();
+    await _recordLog(StockMovementLog(
+      id: 'log_${DateTime.now().millisecondsSinceEpoch}',
+      stockItemId: item.id,
+      itemName: item.name,
+      deltaQty: item.currentQty,
+      unit: item.unit,
+      actionType: 'Bahan Baru',
+      barista: 'Owner / Barista',
+      timestamp: DateTime.now(),
+      note: item.notes.isEmpty ? 'Registrasi bahan baku baru' : item.notes,
+    ));
+    return true;
   }
 
   /// Catat penambahan stok (Restock)
@@ -336,11 +399,17 @@ class BusinessStockService {
 
   /// Memuat riwayat pergerakan stok
   static Future<List<StockMovementLog>> loadRecentLogs() async {
+    final info = await _resolveScope();
+    if (_cachedScopeKey != info.scope) {
+      _cachedScopeKey = info.scope;
+      _memoryCache = null;
+      _logsCache = null;
+    }
     if (_logsCache != null) return List.unmodifiable(_logsCache!);
 
     try {
       final prefs = await SharedPreferences.getInstance();
-      final rawJson = prefs.getString(_logsPrefsKey);
+      final rawJson = prefs.getString(info.logsKey);
       if (rawJson != null && rawJson.isNotEmpty) {
         final List decoded = json.decode(rawJson);
         _logsCache = decoded.map((e) => StockMovementLog.fromJson(e)).toList();
@@ -350,8 +419,12 @@ class BusinessStockService {
       debugPrint('Error loading stock logs: $e');
     }
 
-    _logsCache = getInitialSeedLogs();
-    await _persistLogs();
+    if (info.isDemo) {
+      _logsCache = getInitialSeedLogs();
+      await _persistLogs();
+    } else {
+      _logsCache = <StockMovementLog>[];
+    }
     return List.unmodifiable(_logsCache!);
   }
 
@@ -369,9 +442,10 @@ class BusinessStockService {
   static Future<void> _persistLogs() async {
     if (_logsCache == null) return;
     try {
+      final info = await _resolveScope();
       final prefs = await SharedPreferences.getInstance();
       final raw = json.encode(_logsCache!.map((e) => e.toJson()).toList());
-      await prefs.setString(_logsPrefsKey, raw);
+      await prefs.setString(info.logsKey, raw);
     } catch (e) {
       debugPrint('Error persisting stock logs: $e');
     }

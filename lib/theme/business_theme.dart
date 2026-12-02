@@ -9,6 +9,7 @@ class BusinessTheme {
   static const Color bgDark = Color(0xFFF7F3EC);
   static const Color bgSurface = Color(0xFFF0E9DF);
   static const Color cardBg = Color(0xFFFFFFFF);
+  static const Color surfaceCard = cardBg;
   static const Color cardElevated = Color(0xFFFFFFFF);
   static const Color cardHover = Color(0xFFFAF6F0);
   static const Color modalBg = Color(0xFFFFFFFF);

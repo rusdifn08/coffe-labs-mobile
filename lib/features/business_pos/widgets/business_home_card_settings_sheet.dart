@@ -2,8 +2,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../theme/business_theme.dart';
+import '../models/business_enterprise_models.dart';
 import '../providers/business_enterprise_provider.dart';
 import 'business_enterprise_feature_card.dart';
+import 'business_module_custom_icons.dart';
 
 Future<void> showBusinessHomeCardSettingsSheet(
   BuildContext context, {
@@ -270,7 +272,7 @@ class _BusinessHomeCardSettingsSheetState
                     ),
                   ],
 
-                  // 1. Target & Layout Switches
+                  // 1. Tata Letak, Gaya Kartu, Tema Ikon & Target Harian
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -282,7 +284,7 @@ class _BusinessHomeCardSettingsSheetState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(
-                          'TAMPILAN & TARGET HARIAN',
+                          'TAMPILAN HOME & GAYA VISUAL',
                           style: TextStyle(
                             color: BusinessTheme.goldAccent,
                             fontSize: 10.5,
@@ -290,43 +292,190 @@ class _BusinessHomeCardSettingsSheetState
                             letterSpacing: 0.6,
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Tata Letak Grid Desktop / Tablet',
+                          style: TextStyle(
+                            color: BusinessTheme.textSecondary,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            (BusinessGridPreset.compact5x2, '5×2 (1 Halaman)'),
+                            (BusinessGridPreset.balanced4x3, '4×3 Seimbang'),
+                            (BusinessGridPreset.spacious3x4, '3×4 Luas'),
+                          ].map((item) {
+                            final selected = state.settings.gridPreset == item.$1;
+                            return ChoiceChip(
+                              key: Key('cfg_grid_${item.$1.name}'),
+                              label: Text(
+                                item.$2,
+                                style: TextStyle(
+                                  color: selected
+                                      ? Colors.white
+                                      : BusinessTheme.textSecondary,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              selected: selected,
+                              selectedColor: BusinessTheme.espressoPrimary,
+                              backgroundColor: Colors.white,
+                              onSelected: (_) => notifier.updateSettings(
+                                state.settings.copyWith(gridPreset: item.$1),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Gaya Kartu Modul',
+                          style: TextStyle(
+                            color: BusinessTheme.textSecondary,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            (BusinessCardStyle.minimalClean, 'Minimalis'),
+                            (BusinessCardStyle.softTint, 'Soft Tint'),
+                            (BusinessCardStyle.outlinedPro, 'Outlined Pro'),
+                          ].map((item) {
+                            final selected = state.settings.cardStyle == item.$1;
+                            return ChoiceChip(
+                              key: Key('cfg_card_style_${item.$1.name}'),
+                              label: Text(
+                                item.$2,
+                                style: TextStyle(
+                                  color: selected
+                                      ? Colors.white
+                                      : BusinessTheme.textSecondary,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              selected: selected,
+                              selectedColor: BusinessTheme.espressoPrimary,
+                              backgroundColor: Colors.white,
+                              onSelected: (_) => notifier.updateSettings(
+                                state.settings.copyWith(cardStyle: item.$1),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Tema Ikon Kustom Senada',
+                          style: TextStyle(
+                            color: BusinessTheme.textSecondary,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            (BusinessIconStyle.duotoneWarm, 'Duotone Warm'),
+                            (BusinessIconStyle.monoEspresso, 'Espresso Mono'),
+                            (BusinessIconStyle.vibrantPro, 'Vibrant Pro'),
+                          ].map((item) {
+                            final selected = state.settings.iconStyle == item.$1;
+                            return ChoiceChip(
+                              key: Key('cfg_icon_style_${item.$1.name}'),
+                              label: Text(
+                                item.$2,
+                                style: TextStyle(
+                                  color: selected
+                                      ? Colors.white
+                                      : BusinessTheme.textSecondary,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              selected: selected,
+                              selectedColor: BusinessTheme.espressoPrimary,
+                              backgroundColor: Colors.white,
+                              onSelected: (_) => notifier.updateSettings(
+                                state.settings.copyWith(iconStyle: item.$1),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                        const SizedBox(height: 10),
                         Material(
                           type: MaterialType.transparency,
                           child: Column(
                             children: [
                               SwitchListTile.adaptive(
+                                key: const Key('cfg_toggle_kpi_strip'),
                                 contentPadding: EdgeInsets.zero,
                                 dense: true,
                                 activeTrackColor: BusinessTheme.goldAccent,
                                 title: const Text(
-                                  'Tampilkan Analitik Jam Sibuk & Top Menu',
+                                  'Tampilkan Ringkasan KPI Omset di Home',
                                   style: TextStyle(
                                     color: BusinessTheme.textLight,
-                                    fontSize: 13,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                value: state.settings.showKpiStrip,
+                                onChanged: (v) => notifier.updateSettings(
+                                  state.settings.copyWith(showKpiStrip: v),
+                                ),
+                              ),
+                              SwitchListTile.adaptive(
+                                key: const Key('cfg_toggle_card_metric'),
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                activeTrackColor: BusinessTheme.goldAccent,
+                                title: const Text(
+                                  'Tampilkan Metrik Live pada Kartu',
+                                  style: TextStyle(
+                                    color: BusinessTheme.textLight,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                value: state.settings.showCardMetric,
+                                onChanged: (v) => notifier.updateSettings(
+                                  state.settings.copyWith(showCardMetric: v),
+                                ),
+                              ),
+                              SwitchListTile.adaptive(
+                                key: const Key('cfg_toggle_insights_home'),
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                activeTrackColor: BusinessTheme.goldAccent,
+                                title: const Text(
+                                  'Tampilkan Jam Sibuk & Top Menu di Home',
+                                  style: TextStyle(
+                                    color: BusinessTheme.textLight,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                subtitle: const Text(
+                                  'Default tersedia di menu Keuangan -> Analitik',
+                                  style: TextStyle(
+                                    color: BusinessTheme.textMuted,
+                                    fontSize: 10.5,
                                   ),
                                 ),
                                 value: state.settings.showOperationalInsights,
                                 onChanged: (v) => notifier.updateSettings(
                                   state.settings.copyWith(showOperationalInsights: v),
-                                ),
-                              ),
-                              SwitchListTile.adaptive(
-                                contentPadding: EdgeInsets.zero,
-                                dense: true,
-                                activeTrackColor: BusinessTheme.goldAccent,
-                                title: const Text(
-                                  'Grid Kartu 2 Kolom di Ponsel (Kompak)',
-                                  style: TextStyle(
-                                    color: BusinessTheme.textLight,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                value: state.settings.compactCardGrid,
-                                onChanged: (v) => notifier.updateSettings(
-                                  state.settings.copyWith(compactCardGrid: v),
                                 ),
                               ),
                             ],
@@ -419,14 +568,12 @@ class _BusinessHomeCardSettingsSheetState
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(meta.icon, color: accent, size: 17),
+                          BusinessModuleCustomIcon(
+                            moduleId: pref.id,
+                            accentColor: accent,
+                            style: state.settings.iconStyle,
+                            size: 36,
+                            badgeRadius: 10,
                           ),
                           const SizedBox(width: 10),
                           Expanded(

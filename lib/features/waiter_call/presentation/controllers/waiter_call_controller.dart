@@ -99,6 +99,7 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
   DateTime? _lastSyncPollAt;
   int _reconnectAttempt = 0;
   bool _businessAuthorized = false;
+  String? _activeUserId;
   bool _disposed = false;
 
   bool get _isTestEnv =>
@@ -120,22 +121,28 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
         (user.isAdmin ||
             user.isBusiness ||
             user.username.trim().toLowerCase() == 'bisnis123');
-    if (authorized == _businessAuthorized) return;
+    final nextUserId = user?.id;
+    if (authorized == _businessAuthorized && nextUserId == _activeUserId) {
+      return;
+    }
     _businessAuthorized = authorized;
+    _activeUserId = nextUserId;
     if (_isTestEnv) return;
 
+    _stopSyncPolling();
+    _teardownWs();
     if (authorized && state.isShiftOnline) {
       unawaited(connectAndLoad());
     } else {
-      _stopSyncPolling();
-      _teardownWs();
       unawaited(_audio.stopRinging());
-      state = state.copyWith(isWsConnected: false);
+      state = state.copyWith(isWsConnected: false, activeCalls: const []);
     }
   }
 
   Future<void> connectAndLoad() async {
     if (_disposed || _isTestEnv || !state.isShiftOnline) return;
+    final token = await AuthService.getToken();
+    if (token == null || token.trim().isEmpty || _disposed) return;
     _startSyncPolling();
     await refreshAll();
     await _connectWebSocket();
@@ -210,6 +217,11 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
 
   Future<void> refreshAll() async {
     if (_disposed || _isTestEnv) return;
+    final token = await AuthService.getToken();
+    if (token == null || token.trim().isEmpty || _disposed) {
+      state = state.copyWith(isLoading: false);
+      return;
+    }
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final api = ref.read(waiterCallApiServiceProvider);

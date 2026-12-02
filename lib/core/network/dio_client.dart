@@ -105,10 +105,28 @@ class AuthAndRefreshInterceptor extends QueuedInterceptor {
 
   Future<String> _resolveBaseUrl() => resolveActiveBaseUrl();
 
+  static bool _isPlaceholderToken(String? token) {
+    if (token == null) return true;
+    final t = token.trim();
+    if (t.isEmpty) return true;
+    return t.startsWith('demo_business_jwt_token') ||
+        t.startsWith('session_token_') ||
+        t == 'null' ||
+        t == 'undefined';
+  }
+
   Future<String?> _getAccessToken() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      return prefs.getString(_authTokenKey) ?? prefs.getString(_legacyJwtKey);
+      final primary = prefs.getString(_authTokenKey)?.trim();
+      if (primary != null && !_isPlaceholderToken(primary)) {
+        return primary;
+      }
+      final legacy = prefs.getString(_legacyJwtKey)?.trim();
+      if (legacy != null && !_isPlaceholderToken(legacy)) {
+        return legacy;
+      }
+      return null;
     } catch (_) {
       return null;
     }

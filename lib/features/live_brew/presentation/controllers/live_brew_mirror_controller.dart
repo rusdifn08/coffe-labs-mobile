@@ -218,9 +218,17 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
 
   @override
   LiveBrewMirrorState build() {
+    void onAuthChanged() {
+      if (!_isTestEnv) {
+        unawaited(loadBusinessStudio());
+      }
+    }
+
+    AuthService.changeNotifier.addListener(onAuthChanged);
     ref.onDispose(() {
+      AuthService.changeNotifier.removeListener(onAuthChanged);
       _closeSocket();
-      timerEngine.dispose();
+      timerEngine.stopForRebuild();
     });
     ref.listen<LiveBrewAccessConfig>(liveBrewControlProvider, (_, next) {
       final canB = next.canBroadcast(
@@ -749,21 +757,51 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
     required double finalWeightG,
     double accuracyScorePct = 97.5,
   }) async {
+    final seatId = state.activeSession?.seatId;
+    final sessionId = state.activeSession?.sessionId;
     await dispatchCommand({
       'cmd': 'COMPLETE_AND_SERVE',
       'final_weight_g': finalWeightG,
       'accuracy_score_pct': accuracyScorePct,
     });
+    if (seatId != null || sessionId != null) {
+      final seats = state.seats.map((s) {
+        final matchSeat = seatId != null && s.id == seatId;
+        final matchSession =
+            sessionId != null && s.activeLiveSessionId == sessionId;
+        if (matchSeat || matchSession) {
+          return s.copyWith(clearActiveLiveSession: true);
+        }
+        return s;
+      }).toList();
+      state = state.copyWith(seats: seats, clearSession: true);
+    }
     if (state.isBusinessUser && state.isAuthenticated) {
       unawaited(refreshTableOrders());
+      unawaited(_refreshSeatsSilently());
     }
   }
 
   Future<void> stopBroadcast() async {
     final sessionId = state.activeSession?.sessionId;
+    final seatId = state.activeSession?.seatId;
     await _closeSocket();
     timerEngine.reset();
-    state = state.copyWith(clearSession: true, isWsConnected: false);
+    // Optimistic clear so QR Meja does not keep a stale "Live Brewing" badge.
+    final seats = state.seats.map((s) {
+      final matchSeat = seatId != null && s.id == seatId;
+      final matchSession =
+          sessionId != null && s.activeLiveSessionId == sessionId;
+      if (matchSeat || matchSession) {
+        return s.copyWith(clearActiveLiveSession: true);
+      }
+      return s;
+    }).toList();
+    state = state.copyWith(
+      seats: seats,
+      clearSession: true,
+      isWsConnected: false,
+    );
     if (sessionId != null && !_isTestEnv) {
       unawaited(_api.endRealMirrorSession(sessionId));
     }

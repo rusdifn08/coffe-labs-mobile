@@ -1,25 +1,99 @@
+import 'dart:convert';
+import 'package:coffee_hub_mobile/core/network/rust_api_client.dart';
+import 'package:coffee_hub_mobile/core/storage/user_scoped_storage.dart';
 import 'package:coffee_hub_mobile/features/business_pos/models/business_enterprise_models.dart';
 import 'package:coffee_hub_mobile/features/business_pos/providers/business_enterprise_provider.dart';
 import 'package:coffee_hub_mobile/features/business_pos/screens/business_dashboard_home_screen.dart';
 import 'package:coffee_hub_mobile/features/business_pos/screens/business_finance_screen.dart';
 import 'package:coffee_hub_mobile/features/business_pos/screens/business_main_layout.dart';
+import 'package:coffee_hub_mobile/features/business_pos/services/business_stock_service.dart';
+import 'package:coffee_hub_mobile/repositories/auth_repository.dart';
+import 'package:coffee_hub_mobile/services/auth_service.dart';
 import 'package:coffee_hub_mobile/theme/business_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _FakeAuthRustApiClient extends Fake implements RustApiClient {
+  @override
+  Future<dynamic> post(
+    String endpoint, {
+    dynamic body,
+    Map<String, String>? headers,
+    Duration? receiveTimeout,
+    Duration? sendTimeout,
+  }) async {
+    return {
+      'data': {
+        'token': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1X2Jpel8xIn0.sig',
+        'refresh_token': 'refresh_tok_real_123',
+        'user': {
+          'id': 'u_biz_1',
+          'username': 'cafe_real',
+          'full_name': 'Kopi Real',
+          'role': 'user',
+          'status': 'approved',
+          'tier': 'business',
+          'avatar_url': '',
+        },
+      },
+    };
+  }
+}
+
+Future<void> _seedAuthUser(String username, {String id = 'u_test'}) async {
+  SharedPreferences.setMockInitialValues({
+    'coffeehub_auth_user_json': jsonEncode({
+      'id': id,
+      'username': username,
+      'full_name': username == 'rusdifn08' ? 'Admin Rusdi' : 'Cafe Real Owner',
+      'role': username == 'rusdifn08' ? 'admin' : 'user',
+      'status': 'approved',
+      'tier': 'business',
+      'avatar_url': '',
+    }),
+  });
+  await UserScopedStorage.resolveActiveUserId();
+  BusinessStockService.clearCache();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+    UserScopedStorage.resetForTesting();
+    BusinessStockService.clearCache();
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('Mode Business Enterprise Bright Upgrade Tests', () {
+  group('Mode Business Enterprise Bright Upgrade & 5x2 Grid Tests', () {
+    test(
+      'AuthRepositoryImpl unwraps nested backend data.token & AuthService rejects fake placeholder tokens',
+      () async {
+        expect(AuthService.isPlaceholderToken('demo_business_jwt_token_2026'), true);
+        expect(AuthService.isPlaceholderToken('session_token_u_123'), true);
+        expect(AuthService.isPlaceholderToken('eyJhbGciOiJIUzI1NiJ9.abc.def'), false);
+
+        final repo = AuthRepositoryImpl(apiClient: _FakeAuthRustApiClient());
+        final res = await repo.login(username: 'cafe_real', password: 'secret');
+
+        expect(res.success, true);
+        expect(
+          res.token,
+          'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1X2Jpel8xIn0.sig',
+        );
+        expect(
+          await AuthService.getToken(),
+          'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1X2Jpel8xIn0.sig',
+        );
+      },
+    );
+
     testWidgets(
-      'Landscape BusinessMainLayout shows bright sidebar for all enterprise modules & switches to Keuangan cleanly',
+      'Landscape BusinessMainLayout fits ALL 10 compact 5x2 cards + custom icons cleanly without Peak Hours clutter on Home',
       (tester) async {
+        await _seedAuthUser('cafe_real', id: 'biz_owner_1');
         tester.view.physicalSize = const Size(1280, 800);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
@@ -34,33 +108,45 @@ void main() {
 
         expect(BusinessTheme.bgDark.computeLuminance(), greaterThan(0.75));
         expect(find.byKey(const Key('biz_sidebar_collapse_btn')), findsOneWidget);
-        expect(find.byKey(const Key('biz_sidebar_item_0')), findsOneWidget);
-        expect(find.byKey(const Key('biz_sidebar_item_5')), findsOneWidget);
-        expect(find.byKey(const Key('biz_sidebar_item_6')), findsOneWidget);
-        expect(find.byKey(const Key('biz_sidebar_item_7')), findsOneWidget);
-        expect(find.byKey(const Key('biz_sidebar_item_8')), findsOneWidget);
-        expect(find.byKey(const Key('biz_sidebar_item_9')), findsOneWidget);
-        expect(find.byKey(const Key('biz_sidebar_item_10')), findsOneWidget);
-        expect(find.byKey(const Key('biz_feature_card_pos_kasir')), findsOneWidget);
-        expect(find.byKey(const Key('biz_feature_card_live_brew')), findsOneWidget);
-        expect(find.byKey(const Key('biz_feature_card_waiter_call')), findsOneWidget);
-        expect(find.byKey(const Key('biz_feature_card_radar_system')), findsOneWidget);
-        expect(find.byKey(const Key('biz_feature_card_finance_report')), findsOneWidget);
+
+        // Clean non-rusdifn08 account shows Rp 0 and 0 Order
+        expect(find.text('Rp 0'), findsOneWidget);
+        expect(find.text('0 Order'), findsOneWidget);
+        expect(find.text('0 Cup'), findsOneWidget);
+
+        // All 10 compact cards + bespoke custom icons visible in 5x2 on 1 page
+        for (final id in BusinessHomeCardPref.defaultModuleOrder) {
+          expect(find.byKey(Key('biz_feature_card_$id')), findsOneWidget);
+          expect(
+            find.byKey(Key('biz_custom_icon_${id}_duotoneWarm')),
+            findsOneWidget,
+          );
+        }
+
+        // Peak Hours analytics is NOT cluttering Home by default
+        expect(find.text('ANALISIS JAM SIBUK (PEAK HOURS)'), findsNothing);
         expect(tester.takeException(), isNull);
 
+        // Switch to Keuangan and open Analitik & Jam Sibuk tab
         await tester.tap(find.byKey(const Key('biz_sidebar_item_7')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
 
         expect(find.text('Laporan Keuangan & P&L Kedai'), findsOneWidget);
         expect(find.byKey(const Key('finance_add_expense_btn')), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('finance_tab_analytics')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('finance_peak_hours_card')), findsOneWidget);
+        expect(find.byKey(const Key('finance_top_menu_card')), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
 
     testWidgets(
-      'Portrait BusinessDashboardHomeScreen renders large cards & card customization sheet cleanly without overflow',
+      'Upgraded BusinessHomeCardSettingsSheet customizes grid preset, card style, icon theme & card pin cleanly',
       (tester) async {
+        await _seedAuthUser('rusdifn08', id: 'demo_rusdi');
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
@@ -88,9 +174,21 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Pengaturan Kartu & Dashboard Home'), findsOneWidget);
+        expect(find.byKey(const Key('cfg_grid_balanced4x3')), findsOneWidget);
+        expect(find.byKey(const Key('cfg_card_style_softTint')), findsOneWidget);
+        expect(find.byKey(const Key('cfg_icon_style_vibrantPro')), findsOneWidget);
+        expect(find.byKey(const Key('cfg_toggle_kpi_strip')), findsOneWidget);
         expect(find.byKey(const Key('cfg_pin_pos_kasir')), findsOneWidget);
         expect(find.byKey(const Key('cfg_save_cards_btn')), findsOneWidget);
 
+        await tester.ensureVisible(find.byKey(const Key('cfg_card_style_softTint')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('cfg_card_style_softTint')));
+        await tester.pump();
+        await tester.ensureVisible(find.byKey(const Key('cfg_icon_style_vibrantPro')));
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('cfg_icon_style_vibrantPro')));
+        await tester.pump();
         await tester.ensureVisible(find.byKey(const Key('cfg_pin_pos_kasir')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('cfg_pin_pos_kasir')));
@@ -98,6 +196,11 @@ void main() {
         await tester.ensureVisible(find.byKey(const Key('cfg_save_cards_btn')));
         await tester.tap(find.byKey(const Key('cfg_save_cards_btn')));
         await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('biz_custom_icon_pos_kasir_vibrantPro')),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
       },
     );
@@ -105,6 +208,7 @@ void main() {
     testWidgets(
       'BusinessFinanceScreen records new OpEx expense and updates Net Profit cleanly',
       (tester) async {
+        await _seedAuthUser('rusdifn08', id: 'demo_rusdi');
         tester.view.physicalSize = const Size(420, 820);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.reset);
@@ -151,8 +255,9 @@ void main() {
     );
 
     test(
-      'BusinessEnterpriseNotifier tracks live POS sales, parked orders, and owner report export',
+      'BusinessEnterpriseNotifier tracks live POS sales, parked orders & owner report cleanly for real vs demo user',
       () async {
+        await _seedAuthUser('rusdifn08', id: 'demo_rusdi');
         final container = ProviderContainer();
         addTearDown(container.dispose);
 

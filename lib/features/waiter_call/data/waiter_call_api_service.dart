@@ -101,8 +101,19 @@ class WaiterCallApiService {
   Future<String?> _ensureFreshAccessToken(String baseUrl) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('coffeehub_auth_token_v1') ??
-          prefs.getString('coffeehub_auth_jwt_token');
+      final primary = prefs.getString('coffeehub_auth_token_v1')?.trim();
+      final legacy = prefs.getString('coffeehub_auth_jwt_token')?.trim();
+      final token = (primary != null &&
+              primary.isNotEmpty &&
+              !primary.startsWith('demo_business_jwt_token') &&
+              !primary.startsWith('session_token_'))
+          ? primary
+          : (legacy != null &&
+                  legacy.isNotEmpty &&
+                  !legacy.startsWith('demo_business_jwt_token') &&
+                  !legacy.startsWith('session_token_'))
+              ? legacy
+              : null;
       if (token == null || token.trim().isEmpty) return null;
 
       if (_isJwtExpiringSoon(token)) {

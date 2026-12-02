@@ -679,12 +679,29 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                       const Icon(CupertinoIcons.tray, color: BusinessTheme.textMutedDark, size: 40),
                       const SizedBox(height: 10),
                       Text(
-                        _selectedScope == 'aod'
-                            ? 'Belum ada menu yang diatur untuk tayang di AOD.\nBuka "Kelola" dan nyalakan switch AOD.'
-                            : 'Tidak ada menu pada kategori ini.',
+                        _menuItems.isEmpty
+                            ? 'Belum ada menu kedai.\nTambahkan menu pertama Anda agar siap transaksi di POS Kasir.'
+                            : (_selectedScope == 'aod'
+                                ? 'Belum ada menu yang diatur untuk tayang di AOD.\nBuka "Kelola" dan nyalakan switch AOD.'
+                                : 'Tidak ada menu pada kategori ini.'),
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: BusinessTheme.textMuted, fontSize: 12),
                       ),
+                      if (_menuItems.isEmpty) ...[
+                        const SizedBox(height: 12),
+                        ElevatedButton.icon(
+                          onPressed: _openAddMenuModal,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: BusinessTheme.espressoPrimary,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          icon: const Icon(CupertinoIcons.plus, size: 15),
+                          label: const Text('Tambah Menu Pertama'),
+                        ),
+                      ],
                     ],
                   ),
                 )

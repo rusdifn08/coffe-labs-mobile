@@ -1,3 +1,9 @@
+enum BusinessGridPreset { compact5x2, balanced4x3, spacious3x4 }
+
+enum BusinessCardStyle { minimalClean, softTint, outlinedPro }
+
+enum BusinessIconStyle { duotoneWarm, monoEspresso, vibrantPro }
+
 class BusinessHomeCardPref {
   final String id;
   final bool isVisible;
@@ -102,6 +108,11 @@ class BusinessEnterpriseSettings {
   final int waiterSlaSeconds;
   final bool showOperationalInsights;
   final bool compactCardGrid;
+  final bool showKpiStrip;
+  final bool showCardMetric;
+  final BusinessGridPreset gridPreset;
+  final BusinessCardStyle cardStyle;
+  final BusinessIconStyle iconStyle;
   final String storeAddress;
   final String receiptFooter;
 
@@ -110,17 +121,18 @@ class BusinessEnterpriseSettings {
     this.taxPercent = 0.0,
     this.serviceChargePercent = 0.0,
     this.openingCashRp = 500000,
-    this.activeBaristaName = 'Labs Business Demo',
-    this.baristaRoster = const [
-      'Labs Business Demo',
-      'Barista Shift Pagi',
-      'Barista Shift Sore',
-    ],
+    this.activeBaristaName = 'Barista / Owner',
+    this.baristaRoster = const ['Barista / Owner'],
     this.autoDeductStock = true,
     this.waiterSlaSeconds = 30,
-    this.showOperationalInsights = true,
-    this.compactCardGrid = false,
-    this.storeAddress = 'Coffee Labs Slow Bar & Roastery',
+    this.showOperationalInsights = false,
+    this.compactCardGrid = true,
+    this.showKpiStrip = true,
+    this.showCardMetric = true,
+    this.gridPreset = BusinessGridPreset.compact5x2,
+    this.cardStyle = BusinessCardStyle.minimalClean,
+    this.iconStyle = BusinessIconStyle.duotoneWarm,
+    this.storeAddress = '',
     this.receiptFooter = 'Terima kasih telah menikmati kopi kami!',
   });
 
@@ -135,6 +147,11 @@ class BusinessEnterpriseSettings {
     int? waiterSlaSeconds,
     bool? showOperationalInsights,
     bool? compactCardGrid,
+    bool? showKpiStrip,
+    bool? showCardMetric,
+    BusinessGridPreset? gridPreset,
+    BusinessCardStyle? cardStyle,
+    BusinessIconStyle? iconStyle,
     String? storeAddress,
     String? receiptFooter,
   }) {
@@ -147,8 +164,14 @@ class BusinessEnterpriseSettings {
       baristaRoster: baristaRoster ?? this.baristaRoster,
       autoDeductStock: autoDeductStock ?? this.autoDeductStock,
       waiterSlaSeconds: waiterSlaSeconds ?? this.waiterSlaSeconds,
-      showOperationalInsights: showOperationalInsights ?? this.showOperationalInsights,
+      showOperationalInsights:
+          showOperationalInsights ?? this.showOperationalInsights,
       compactCardGrid: compactCardGrid ?? this.compactCardGrid,
+      showKpiStrip: showKpiStrip ?? this.showKpiStrip,
+      showCardMetric: showCardMetric ?? this.showCardMetric,
+      gridPreset: gridPreset ?? this.gridPreset,
+      cardStyle: cardStyle ?? this.cardStyle,
+      iconStyle: iconStyle ?? this.iconStyle,
       storeAddress: storeAddress ?? this.storeAddress,
       receiptFooter: receiptFooter ?? this.receiptFooter,
     );
@@ -165,28 +188,62 @@ class BusinessEnterpriseSettings {
         'waiterSlaSeconds': waiterSlaSeconds,
         'showOperationalInsights': showOperationalInsights,
         'compactCardGrid': compactCardGrid,
+        'showKpiStrip': showKpiStrip,
+        'showCardMetric': showCardMetric,
+        'gridPreset': gridPreset.name,
+        'cardStyle': cardStyle.name,
+        'iconStyle': iconStyle.name,
         'storeAddress': storeAddress,
         'receiptFooter': receiptFooter,
       };
+
+  static T _parseEnum<T extends Enum>(
+    List<T> values,
+    String? raw,
+    T fallback,
+  ) {
+    if (raw == null || raw.isEmpty) return fallback;
+    for (final v in values) {
+      if (v.name == raw) return v;
+    }
+    return fallback;
+  }
 
   factory BusinessEnterpriseSettings.fromJson(Map<String, dynamic> json) {
     final rosterRaw = json['baristaRoster'];
     final roster = rosterRaw is List && rosterRaw.isNotEmpty
         ? rosterRaw.map((e) => e.toString()).where((e) => e.trim().isNotEmpty).toList()
-        : const ['Labs Business Demo', 'Barista Shift Pagi', 'Barista Shift Sore'];
+        : const ['Barista / Owner'];
 
     return BusinessEnterpriseSettings(
       dailyTargetRp: (json['dailyTargetRp'] as num?)?.toInt() ?? 2000000,
       taxPercent: (json['taxPercent'] as num?)?.toDouble() ?? 0.0,
       serviceChargePercent: (json['serviceChargePercent'] as num?)?.toDouble() ?? 0.0,
       openingCashRp: (json['openingCashRp'] as num?)?.toInt() ?? 500000,
-      activeBaristaName: json['activeBaristaName']?.toString() ?? 'Labs Business Demo',
+      activeBaristaName: json['activeBaristaName']?.toString() ?? 'Barista / Owner',
       baristaRoster: roster,
       autoDeductStock: json['autoDeductStock'] != false,
       waiterSlaSeconds: (json['waiterSlaSeconds'] as num?)?.toInt() ?? 30,
-      showOperationalInsights: json['showOperationalInsights'] != false,
-      compactCardGrid: json['compactCardGrid'] == true,
-      storeAddress: json['storeAddress']?.toString() ?? 'Coffee Labs Slow Bar & Roastery',
+      showOperationalInsights: json['showOperationalInsights'] == true,
+      compactCardGrid: json['compactCardGrid'] != false,
+      showKpiStrip: json['showKpiStrip'] != false,
+      showCardMetric: json['showCardMetric'] != false,
+      gridPreset: _parseEnum(
+        BusinessGridPreset.values,
+        json['gridPreset']?.toString(),
+        BusinessGridPreset.compact5x2,
+      ),
+      cardStyle: _parseEnum(
+        BusinessCardStyle.values,
+        json['cardStyle']?.toString(),
+        BusinessCardStyle.minimalClean,
+      ),
+      iconStyle: _parseEnum(
+        BusinessIconStyle.values,
+        json['iconStyle']?.toString(),
+        BusinessIconStyle.duotoneWarm,
+      ),
+      storeAddress: json['storeAddress']?.toString() ?? '',
       receiptFooter:
           json['receiptFooter']?.toString() ?? 'Terima kasih telah menikmati kopi kami!',
     );

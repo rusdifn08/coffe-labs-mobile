@@ -60,6 +60,235 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
     }).toList();
   }
 
+  void _showAddStockItemDialog() {
+    final nameCtrl = TextEditingController();
+    final qtyCtrl = TextEditingController();
+    final minQtyCtrl = TextEditingController(text: '200');
+    final costCtrl = TextEditingController(text: '0');
+    final supplierCtrl = TextEditingController();
+    final usageCtrl = TextEditingController(text: '15');
+    StockCategory selectedCategory = StockCategory.beans;
+    String selectedUnit = 'g';
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setModalState) => AlertDialog(
+          backgroundColor: BusinessTheme.modalBg,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(
+                CupertinoIcons.plus_circle_fill,
+                color: BusinessTheme.goldAccent,
+                size: 22,
+              ),
+              SizedBox(width: 10),
+              Text(
+                'Tambah Bahan Baku Baru',
+                style: TextStyle(
+                  color: BusinessTheme.textLight,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: InputDecoration(
+                    labelText: 'Nama Bahan Baku',
+                    hintText: 'Contoh: House Blend Arabica 1kg',
+                    filled: true,
+                    fillColor: BusinessTheme.bgDark,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<StockCategory>(
+                  initialValue: selectedCategory,
+                  decoration: InputDecoration(
+                    labelText: 'Kategori',
+                    filled: true,
+                    fillColor: BusinessTheme.bgDark,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  items: StockCategory.values
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c.label)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) setModalState(() => selectedCategory = v);
+                  },
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: qtyCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: InputDecoration(
+                          labelText: 'Stok Awal',
+                          hintText: '1000',
+                          filled: true,
+                          fillColor: BusinessTheme.bgDark,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: selectedUnit,
+                        decoration: InputDecoration(
+                          labelText: 'Satuan',
+                          filled: true,
+                          fillColor: BusinessTheme.bgDark,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                        items: const ['g', 'ml', 'pcs']
+                            .map((u) => DropdownMenuItem(value: u, child: Text(u)))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setModalState(() => selectedUnit = v);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: minQtyCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: InputDecoration(
+                          labelText: 'Batas Min ($selectedUnit)',
+                          filled: true,
+                          fillColor: BusinessTheme.bgDark,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: usageCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: InputDecoration(
+                          labelText: 'Takaran / Cup',
+                          filled: true,
+                          fillColor: BusinessTheme.bgDark,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: costCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: 'HPP / $selectedUnit (Rp)',
+                          filled: true,
+                          fillColor: BusinessTheme.bgDark,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: supplierCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'Supplier',
+                          hintText: 'Opsional',
+                          filled: true,
+                          fillColor: BusinessTheme.bgDark,
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: BusinessTheme.espressoPrimary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () async {
+                final name = nameCtrl.text.trim();
+                final qty = double.tryParse(qtyCtrl.text.trim()) ?? 0;
+                if (name.isEmpty) return;
+                final newItem = StockItem(
+                  id: 'stock_${DateTime.now().microsecondsSinceEpoch}',
+                  name: name,
+                  category: selectedCategory,
+                  currentQty: qty,
+                  minQty: double.tryParse(minQtyCtrl.text.trim()) ?? 200,
+                  unit: selectedUnit,
+                  costPerUnit: int.tryParse(costCtrl.text.trim()) ?? 0,
+                  supplier: supplierCtrl.text.trim().isEmpty
+                      ? 'Mandiri'
+                      : supplierCtrl.text.trim(),
+                  usagePerServing: double.tryParse(usageCtrl.text.trim()) ?? 15,
+                  lastUpdated: DateTime.now(),
+                );
+                await BusinessStockService.addStockItem(newItem);
+                if (ctx.mounted) Navigator.pop(ctx);
+                await _loadStock();
+              },
+              child: const Text('Simpan Bahan'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showRestockDialog(StockItem item) {
     final qtyController = TextEditingController();
     final noteController = TextEditingController(text: 'Restock bahan operasional');
@@ -462,6 +691,14 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
         ),
         actions: [
           IconButton(
+            tooltip: 'Tambah Bahan Baku',
+            icon: const Icon(
+              CupertinoIcons.plus_circle_fill,
+              color: BusinessTheme.espressoPrimary,
+            ),
+            onPressed: _showAddStockItemDialog,
+          ),
+          IconButton(
             tooltip: 'Salin Daftar Restock Supplier',
             icon: const Icon(Icons.share_rounded, color: BusinessTheme.goldAccent),
             onPressed: () async {
@@ -553,13 +790,56 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0),
                     sliver: _filteredItems.isEmpty
-                        ? const SliverToBoxAdapter(
+                        ? SliverToBoxAdapter(
                             child: Padding(
-                              padding: EdgeInsets.symmetric(vertical: 40),
+                              padding: const EdgeInsets.symmetric(vertical: 32),
                               child: Center(
-                                child: Text(
-                                  'Tidak ada bahan baku yang cocok.',
-                                  style: TextStyle(color: BusinessTheme.textMuted),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      CupertinoIcons.cube_box,
+                                      size: 40,
+                                      color: BusinessTheme.textMuted.withValues(alpha: 0.65),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      _items.isEmpty
+                                          ? 'Belum ada data bahan baku'
+                                          : 'Tidak ada bahan baku yang cocok.',
+                                      style: const TextStyle(
+                                        color: BusinessTheme.textLight,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      _items.isEmpty
+                                          ? 'Tambahkan biji kopi, susu, sirup, atau kemasan kedai Anda untuk mulai menghitung estimasi cup.'
+                                          : 'Ubah kata kunci pencarian atau filter kategori.',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: BusinessTheme.textMuted,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    if (_items.isEmpty) ...[
+                                      const SizedBox(height: 14),
+                                      ElevatedButton.icon(
+                                        onPressed: _showAddStockItemDialog,
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: BusinessTheme.espressoPrimary,
+                                          foregroundColor: Colors.white,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(12),
+                                          ),
+                                        ),
+                                        icon: const Icon(CupertinoIcons.plus, size: 16),
+                                        label: const Text('Tambah Bahan Baku'),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
                             ),

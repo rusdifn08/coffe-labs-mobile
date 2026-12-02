@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../theme/business_theme.dart';
 import '../providers/business_enterprise_provider.dart';
+import '../services/business_stock_service.dart';
 import '../services/thermal_receipt_service.dart';
 import '../widgets/business_home_card_settings_sheet.dart';
 import 'shift_summary_screen.dart';
@@ -19,12 +20,29 @@ class BusinessFinanceScreen extends ConsumerStatefulWidget {
 
 class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
   String _selectedPeriod = 'Hari Ini';
+  int _selectedSubTab = 0; // 0 = P&L & Buku Kas, 1 = Analitik & Jam Sibuk
+  int _brewCapacity = 0;
   static const List<String> _periods = [
     'Hari Ini',
     'Shift Aktif',
     '7 Hari',
     '30 Hari',
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCapacity();
+  }
+
+  Future<void> _loadCapacity() async {
+    final stock = await BusinessStockService.loadStockItems();
+    if (mounted) {
+      setState(() {
+        _brewCapacity = BusinessStockService.calculateTotalBrewCapacity(stock);
+      });
+    }
+  }
 
   void _openAddExpenseDialog() {
     final titleCtrl = TextEditingController();
@@ -256,7 +274,100 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
               }).toList(),
             ),
           ),
+          const SizedBox(height: 10),
+
+          // Sub-Tab Switcher: P&L & Buku Kas vs Analitik & Jam Sibuk
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: BusinessTheme.bgSurface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: BusinessTheme.borderSubtle),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    key: const Key('finance_tab_pnl'),
+                    onTap: () => setState(() => _selectedSubTab = 0),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      decoration: BoxDecoration(
+                        color: _selectedSubTab == 0
+                            ? BusinessTheme.cardBg
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: _selectedSubTab == 0
+                            ? [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.05),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        'P&L & Buku Kas',
+                        style: TextStyle(
+                          color: _selectedSubTab == 0
+                              ? BusinessTheme.espressoPrimary
+                              : BusinessTheme.textMuted,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    key: const Key('finance_tab_analytics'),
+                    onTap: () => setState(() => _selectedSubTab = 1),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      decoration: BoxDecoration(
+                        color: _selectedSubTab == 1
+                            ? BusinessTheme.cardBg
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: _selectedSubTab == 1
+                            ? [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.05),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        'Analitik & Jam Sibuk',
+                        style: TextStyle(
+                          color: _selectedSubTab == 1
+                              ? BusinessTheme.espressoPrimary
+                              : BusinessTheme.textMuted,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 14),
+
+          if (_selectedSubTab == 1) ...[
+            _buildPeakHoursAnalyticsCard(state),
+            const SizedBox(height: 14),
+            _buildTopMenuAnalyticsCard(state, nf),
+            const SizedBox(height: 14),
+            _buildOperationalStatusAnalyticsCard(state),
+          ] else ...[
 
           // Hero P&L Card
           Container(
@@ -658,6 +769,296 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
                 ),
               );
             }),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPeakHoursAnalyticsCard(BusinessEnterpriseState ent) {
+    final slots = ent.peakHoursData;
+    final maxOrders = slots.fold<int>(1, (a, b) => a > b.orders ? a : b.orders);
+
+    return Container(
+      key: const Key('finance_peak_hours_card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BusinessTheme.cardDecoration(borderRadius: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'ANALISIS JAM SIBUK (PEAK HOURS)',
+                  style: TextStyle(
+                    color: BusinessTheme.goldAccent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BusinessTheme.badgeDecoration(
+                  color: BusinessTheme.goldAccent,
+                ),
+                child: Text(
+                  ent.totalOrdersCount == 0 ? 'Belum Ada Transaksi' : 'Pagi & Malam',
+                  style: const TextStyle(
+                    color: BusinessTheme.goldAccent,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 138,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: slots.map((h) {
+                final pct = h.orders <= 0 ? 0.08 : (h.orders / maxOrders).clamp(0.12, 1.0);
+                return Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (h.isPeak && h.orders > 0)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 3),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 4,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: BusinessTheme.espressoPrimary,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: const Text(
+                            'PEAK',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 7,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        )
+                      else
+                        Text(
+                          '${h.orders}',
+                          style: const TextStyle(
+                            color: BusinessTheme.textMuted,
+                            fontSize: 9.5,
+                          ),
+                        ),
+                      const SizedBox(height: 3),
+                      Container(
+                        width: 20,
+                        height: 86 * pct,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(6),
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: (h.isPeak && h.orders > 0)
+                                ? [BusinessTheme.goldLight, BusinessTheme.goldAccent]
+                                : [
+                                    BusinessTheme.goldAccent.withValues(alpha: 0.45),
+                                    BusinessTheme.goldAccent.withValues(alpha: 0.2),
+                                  ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        h.hour,
+                        style: TextStyle(
+                          color: (h.isPeak && h.orders > 0)
+                              ? BusinessTheme.textLight
+                              : BusinessTheme.textMuted,
+                          fontSize: 9,
+                          fontWeight:
+                              h.isPeak ? FontWeight.w800 : FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopMenuAnalyticsCard(BusinessEnterpriseState ent, NumberFormat nf) {
+    final items = ent.topMenuData;
+    return Container(
+      key: const Key('finance_top_menu_card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BusinessTheme.cardDecoration(borderRadius: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'TOP MENU TERLARIS HARI INI',
+            style: TextStyle(
+              color: BusinessTheme.goldAccent,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (items.isEmpty)
+            const Text(
+              'Belum ada penjualan tercatat hari ini. Lakukan transaksi di POS Kasir untuk melihat peringkat menu terlaris secara real-time.',
+              style: TextStyle(
+                color: BusinessTheme.textMuted,
+                fontSize: 12,
+                height: 1.4,
+              ),
+            )
+          else
+            ...items.asMap().entries.map((e) {
+              final idx = e.key + 1;
+              final it = e.value;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: idx == 1
+                            ? BusinessTheme.goldAccent.withValues(alpha: 0.18)
+                            : BusinessTheme.bgSurface,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '$idx',
+                        style: TextStyle(
+                          color: idx == 1
+                              ? BusinessTheme.goldAccent
+                              : BusinessTheme.textSecondary,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            it.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: BusinessTheme.textLight,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            it.meta,
+                            style: const TextStyle(
+                              color: BusinessTheme.textMuted,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${it.cups} cup · ${nf.format(it.revenueRp)}',
+                      style: const TextStyle(
+                        color: BusinessTheme.goldAccent,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOperationalStatusAnalyticsCard(BusinessEnterpriseState ent) {
+    final rows = [
+      (
+        icon: CupertinoIcons.person_crop_circle_badge_checkmark,
+        label: 'Barista Bertugas',
+        status: ent.settings.activeBaristaName,
+      ),
+      (
+        icon: CupertinoIcons.printer,
+        label: 'Printer Thermal',
+        status: 'Bluetooth 58mm Siap',
+      ),
+      (
+        icon: CupertinoIcons.cube_box,
+        label: 'Kapasitas Stok Seduh',
+        status: '~$_brewCapacity Cup Siap',
+      ),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BusinessTheme.cardDecoration(borderRadius: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'STATUS OPERASIONAL BAR',
+            style: TextStyle(
+              color: BusinessTheme.goldAccent,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.6,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ...rows.map((r) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Row(
+                children: [
+                  Icon(r.icon, size: 15, color: BusinessTheme.goldAccent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      r.label,
+                      style: const TextStyle(
+                        color: BusinessTheme.textSecondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    r.status,
+                    style: const TextStyle(
+                      color: BusinessTheme.textLight,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );

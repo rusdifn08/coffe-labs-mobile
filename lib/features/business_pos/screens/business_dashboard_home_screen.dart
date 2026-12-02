@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../models/business_pos_models.dart';
+import '../../../services/auth_service.dart';
 import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
 import '../../waiter_call/presentation/controllers/waiter_call_controller.dart';
@@ -40,7 +41,20 @@ class _BusinessDashboardHomeScreenState
   @override
   void initState() {
     super.initState();
+    AuthService.changeNotifier.addListener(_onAuthChanged);
     _loadDashboardData();
+  }
+
+  @override
+  void dispose() {
+    AuthService.changeNotifier.removeListener(_onAuthChanged);
+    super.dispose();
+  }
+
+  void _onAuthChanged() {
+    if (mounted) {
+      _loadDashboardData();
+    }
   }
 
   Future<void> _loadDashboardData() async {
@@ -358,16 +372,18 @@ class _BusinessDashboardHomeScreenState
                 onRefresh: _loadDashboardData,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
                   children: [
                     _buildHeader(isWide: isWide),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     if (lowStockCount > 0) ...[
                       _buildLowStockWarning(lowStockCount),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                     ],
-                    _buildUnifiedKpiRow(entState, isWide: isWide),
-                    const SizedBox(height: 18),
+                    if (entState.settings.showKpiStrip) ...[
+                      _buildUnifiedKpiRow(entState, isWide: isWide),
+                      const SizedBox(height: 14),
+                    ],
                     _buildFeatureSectionHeader(entState),
                     const SizedBox(height: 10),
                     _buildLargeFeatureCardsGrid(
@@ -379,7 +395,7 @@ class _BusinessDashboardHomeScreenState
                       screenW: screenW,
                     ),
                     if (entState.settings.showOperationalInsights) ...[
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 16),
                       _buildInsightsSection(
                         entState: entState,
                         brewCapacity: brewCapacity,
@@ -668,8 +684,8 @@ class _BusinessDashboardHomeScreenState
 
   Widget _buildSingleKpiCard(_KpiCardData d) {
     return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BusinessTheme.cardDecoration(borderRadius: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+      decoration: BusinessTheme.cardDecoration(borderRadius: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -677,12 +693,12 @@ class _BusinessDashboardHomeScreenState
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(5),
+                padding: const EdgeInsets.all(4.5),
                 decoration: BoxDecoration(
                   color: d.accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(7),
                 ),
-                child: Icon(d.icon, size: 14, color: d.accent),
+                child: Icon(d.icon, size: 13, color: d.accent),
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -692,14 +708,14 @@ class _BusinessDashboardHomeScreenState
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: BusinessTheme.textMuted,
-                    fontSize: 10.5,
+                    fontSize: 10,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -707,12 +723,12 @@ class _BusinessDashboardHomeScreenState
               d.value,
               style: const TextStyle(
                 color: BusinessTheme.textLight,
-                fontSize: 17,
+                fontSize: 16,
                 fontWeight: FontWeight.w900,
               ),
             ),
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: 2),
           Row(
             children: [
               Expanded(
@@ -722,7 +738,7 @@ class _BusinessDashboardHomeScreenState
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: BusinessTheme.textMuted,
-                    fontSize: 10,
+                    fontSize: 9.8,
                   ),
                 ),
               ),
@@ -732,7 +748,7 @@ class _BusinessDashboardHomeScreenState
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                     decoration: BoxDecoration(
                       color: d.accent.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
@@ -742,7 +758,7 @@ class _BusinessDashboardHomeScreenState
                       maxLines: 1,
                       style: TextStyle(
                         color: d.accent,
-                        fontSize: 9,
+                        fontSize: 8.8,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -757,25 +773,49 @@ class _BusinessDashboardHomeScreenState
   }
 
   Widget _buildFeatureSectionHeader(BusinessEnterpriseState ent) {
+    final visibleCount = ent.orderedVisibleCards.length;
+    final presetLabel = switch (ent.settings.gridPreset) {
+      BusinessGridPreset.compact5x2 => 'Grid 5×2',
+      BusinessGridPreset.balanced4x3 => 'Grid 4×3',
+      BusinessGridPreset.spacious3x4 => 'Grid 3×4',
+    };
+
     final actionButtons = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: BusinessTheme.bgSurface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: BusinessTheme.borderSubtle),
+          ),
+          child: Text(
+            '$presetLabel · $visibleCount Modul',
+            style: const TextStyle(
+              color: BusinessTheme.textSecondary,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
         TextButton.icon(
           key: const Key('biz_home_rekap_shift_btn'),
           style: TextButton.styleFrom(
             foregroundColor: BusinessTheme.espressoPrimary,
             backgroundColor: BusinessTheme.cardBg,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(11),
               side: const BorderSide(color: BusinessTheme.borderSubtle),
             ),
           ),
           onPressed: () => _openShiftSummaryModal(ent),
-          icon: const Icon(CupertinoIcons.doc_text, size: 14),
+          icon: const Icon(CupertinoIcons.doc_text, size: 13.5),
           label: const Text(
             'Rekap Shift',
-            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
           ),
         ),
         const SizedBox(width: 6),
@@ -784,16 +824,16 @@ class _BusinessDashboardHomeScreenState
           style: TextButton.styleFrom(
             foregroundColor: Colors.white,
             backgroundColor: BusinessTheme.espressoPrimary,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(11),
             ),
           ),
           onPressed: () => showBusinessHomeCardSettingsSheet(context),
-          icon: const Icon(Icons.tune_rounded, size: 14),
+          icon: const Icon(Icons.tune_rounded, size: 13.5),
           label: const Text(
-            'Atur Kartu',
-            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+            'Atur Home',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
           ),
         ),
       ],
@@ -801,24 +841,24 @@ class _BusinessDashboardHomeScreenState
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final narrow = constraints.maxWidth < 540;
+        final narrow = constraints.maxWidth < 600;
         const titleBlock = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Pusat Modul & Kendali Bisnis',
+              'Menu Operasional & Kendali Bisnis',
               style: TextStyle(
                 color: BusinessTheme.textLight,
-                fontSize: 16.5,
+                fontSize: 15,
                 fontWeight: FontWeight.w900,
                 letterSpacing: -0.2,
               ),
             ),
             Text(
-              'Buka fitur operasional kedai atau tap ikon atur untuk kustomisasi kartu',
+              'Pilih modul kerja atau ketuk ikon pengatur untuk kustomisasi tampilan Home',
               style: TextStyle(
                 color: BusinessTheme.textMuted,
-                fontSize: 11.5,
+                fontSize: 11,
               ),
             ),
           ],
@@ -829,7 +869,10 @@ class _BusinessDashboardHomeScreenState
             children: [
               titleBlock,
               const SizedBox(height: 8),
-              actionButtons,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: actionButtons,
+              ),
             ],
           );
         }
@@ -853,38 +896,69 @@ class _BusinessDashboardHomeScreenState
     required double screenW,
   }) {
     final visibleCards = entState.orderedVisibleCards;
+    final preset = entState.settings.gridPreset;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.maxWidth;
         final int cols;
-        if (w >= 1100) {
-          cols = 3;
-        } else if (w >= 620) {
-          cols = 2;
-        } else {
-          cols = entState.settings.compactCardGrid ? 2 : 1;
+        final double extent;
+        switch (preset) {
+          case BusinessGridPreset.compact5x2:
+            if (w >= 860) {
+              cols = 5;
+              extent = 152;
+            } else if (w >= 600) {
+              cols = 3;
+              extent = 156;
+            } else {
+              cols = 2;
+              extent = 160;
+            }
+          case BusinessGridPreset.balanced4x3:
+            if (w >= 860) {
+              cols = 4;
+              extent = 166;
+            } else if (w >= 580) {
+              cols = 3;
+              extent = 168;
+            } else {
+              cols = 2;
+              extent = 168;
+            }
+          case BusinessGridPreset.spacious3x4:
+            if (w >= 860) {
+              cols = 3;
+              extent = 176;
+            } else if (w >= 560) {
+              cols = 2;
+              extent = 178;
+            } else {
+              cols = 1;
+              extent = 164;
+            }
         }
 
-        final spacing = 14.0;
-        final cardWidth = (w - (spacing * (cols - 1))) / cols;
-
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: visibleCards.map((pref) {
-            return SizedBox(
-              width: cardWidth,
-              child: _buildFeatureCardForPref(
-                pref: pref,
-                ent: entState,
-                lowStockCount: lowStockCount,
-                brewCapacity: brewCapacity,
-                waiterCalls: waiterCalls,
-                waiterShiftOnline: waiterShiftOnline,
-              ),
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            mainAxisExtent: extent,
+            crossAxisSpacing: 11,
+            mainAxisSpacing: 11,
+          ),
+          itemCount: visibleCards.length,
+          itemBuilder: (_, idx) {
+            return _buildFeatureCardForPref(
+              pref: visibleCards[idx],
+              ent: entState,
+              lowStockCount: lowStockCount,
+              brewCapacity: brewCapacity,
+              waiterCalls: waiterCalls,
+              waiterShiftOnline: waiterShiftOnline,
             );
-          }).toList(),
+          },
         );
       },
     );
@@ -905,7 +979,7 @@ class _BusinessDashboardHomeScreenState
         ? pref.customSubtitle.trim()
         : meta.defaultSubtitle;
 
-    String statusBadge = 'AKTIF';
+    String statusBadge = 'Siap';
     Color statusColor = BusinessTheme.statusSuccess;
     String m1Label = 'Status';
     String m1Val = 'Siap';
@@ -916,100 +990,106 @@ class _BusinessDashboardHomeScreenState
     switch (pref.id) {
       case 'pos_kasir':
         statusBadge = ent.parkedOrders.isNotEmpty
-            ? '${ent.parkedOrders.length} Hold Order'
-            : 'POS SIAP';
+            ? '${ent.parkedOrders.length} Hold'
+            : 'Siap';
         statusColor = BusinessTheme.statusSuccess;
-        m1Label = 'Menu Aktif';
-        m1Val = '${_menuCount > 0 ? _menuCount : 12} Item';
-        m2Label = 'Pajak / Svc';
-        m2Val =
-            '${ent.settings.taxPercent.toStringAsFixed(0)}% / ${ent.settings.serviceChargePercent.toStringAsFixed(0)}%';
-        actionLabel = 'Buka Kasir & Catat Order';
+        m1Label = 'Menu';
+        m1Val = '$_menuCount Item';
+        m2Label = 'Pajak';
+        m2Val = '${ent.settings.taxPercent.toStringAsFixed(0)}%';
+        actionLabel = 'Buka Kasir';
         break;
       case 'live_brew':
-        statusBadge = 'MIRRORING 1:1';
+        statusBadge = ent.totalCupsSold > 0 ? 'Live' : 'Standby';
         statusColor = const Color(0xFF0F766E);
-        m1Label = 'Cup Hari Ini';
-        m1Val = '${ent.totalCupsSold} Gelas';
+        m1Label = 'Seduhan';
+        m1Val = '${ent.totalCupsSold} Cup';
         m2Label = 'Barista';
         m2Val = ent.settings.activeBaristaName.split(' ').first;
-        actionLabel = 'Kelola Live Brew & KDS';
+        actionLabel = 'Kelola Live Brew';
         break;
       case 'waiter_call':
         statusBadge = waiterCalls > 0
-            ? '$waiterCalls Panggilan'
-            : (waiterShiftOnline ? 'Shift ON' : 'Standby');
+            ? '$waiterCalls Call'
+            : (waiterShiftOnline ? 'Online' : 'Standby');
         statusColor =
             waiterCalls > 0 ? BusinessTheme.statusDanger : BusinessTheme.statusWarning;
-        m1Label = 'Antrian Meja';
+        m1Label = 'Antrian';
         m1Val = '$waiterCalls Aktif';
-        m2Label = 'Target SLA';
+        m2Label = 'SLA';
         m2Val = '< ${ent.settings.waiterSlaSeconds} dtk';
-        actionLabel = 'Buka Panel Panggil Waiters';
+        actionLabel = 'Panel Panggil Waiters';
         break;
       case 'radar_system':
-        statusBadge = 'BOOST 5–10 KM';
+        statusBadge = 'Radar';
         statusColor = BusinessTheme.statusInfo;
-        m1Label = 'Penempatan';
+        m1Label = 'Kanal';
         m1Val = 'Cafe & Beans';
-        m2Label = 'Visibilitas';
-        m2Val = 'Prioritas #1';
-        actionLabel = 'Atur Radar & Boost Kedai';
+        m2Label = 'Jarak';
+        m2Val = '1–10 km';
+        actionLabel = 'Atur Radar Kedai';
         break;
       case 'finance_report':
-        statusBadge = 'Margin ${ent.netMarginPercent.toStringAsFixed(1)}%';
+        statusBadge = ent.totalSalesRp > 0
+            ? '${ent.netMarginPercent.toStringAsFixed(0)}% Margin'
+            : 'P&L + Jam';
         statusColor = BusinessTheme.statusSuccess;
-        m1Label = 'Laba Bersih';
+        m1Label = 'Laba';
         m1Val = _formatCompactK(ent.netProfitRp);
-        m2Label = 'Biaya OpEx';
+        m2Label = 'OpEx';
         m2Val = _formatCompactK(ent.totalExpensesRp);
-        actionLabel = 'Lihat P&L & Catat Biaya';
+        actionLabel = 'Laporan & Jam Sibuk';
         break;
       case 'stock_opname':
-        statusBadge = lowStockCount > 0 ? '$lowStockCount Menipis' : 'STOK AMAN';
-        statusColor =
-            lowStockCount > 0 ? BusinessTheme.statusWarning : BusinessTheme.statusSuccess;
-        m1Label = 'Kapasitas Seduh';
+        statusBadge = _stockItems.isEmpty
+            ? 'Kosong'
+            : (lowStockCount > 0 ? '$lowStockCount Low' : 'Aman');
+        statusColor = _stockItems.isEmpty
+            ? BusinessTheme.textMuted
+            : (lowStockCount > 0
+                ? BusinessTheme.statusWarning
+                : BusinessTheme.statusSuccess);
+        m1Label = 'Kapasitas';
         m1Val = '~$brewCapacity Cup';
-        m2Label = 'Auto-Deduct';
-        m2Val = ent.settings.autoDeductStock ? 'Aktif' : 'Manual';
+        m2Label = 'Bahan';
+        m2Val = '${_stockItems.length} Item';
         actionLabel = 'Cek Stock Opname';
         break;
       case 'display_kiosk':
-        statusBadge = 'AMOLED 60 FPS';
+        statusBadge = 'OLED';
         statusColor = accent;
-        m1Label = 'Layout Grid';
-        m1Val = '${_config.aodGridColumns}x${_config.aodGridRows}';
-        m2Label = 'Pixel Shift';
+        m1Label = 'Grid';
+        m1Val = '${_config.aodGridColumns}×${_config.aodGridRows}';
+        m2Label = 'Shift';
         m2Val = _config.pixelShiftEnabled ? 'Aktif' : 'Mati';
-        actionLabel = 'Atur & Luncurkan Kiosk';
+        actionLabel = 'Luncurkan Kiosk';
         break;
       case 'table_qr_suite':
-        statusBadge = 'CETAK 3-IN-1';
+        statusBadge = '3-in-1';
         statusColor = const Color(0xFF0F766E);
-        m1Label = 'QR Bundle';
+        m1Label = 'QR';
         m1Val = 'Brew·Waiter·Review';
         m2Label = 'Export';
-        m2Val = 'PDF Siap Cetak';
-        actionLabel = 'Desain & Cetak QR Meja';
+        m2Val = 'PDF Siap';
+        actionLabel = 'Cetak QR Meja';
         break;
       case 'seller_hub':
-        statusBadge = 'OMNICHANNEL';
+        statusBadge = 'Toko';
         statusColor = accent;
-        m1Label = 'Kanal Jual';
-        m1Val = 'Roastery Store';
-        m2Label = 'Kurir';
-        m2Val = 'Multi-Ekspedisi';
-        actionLabel = 'Kelola Produk & Order Online';
+        m1Label = 'Katalog';
+        m1Val = 'Biji & Produk';
+        m2Label = 'Order';
+        m2Val = 'Online';
+        actionLabel = 'Kelola Seller Hub';
         break;
       case 'settings_staff':
-        statusBadge = '${ent.settings.baristaRoster.length} Barista';
+        statusBadge = '${ent.settings.baristaRoster.length} Staff';
         statusColor = BusinessTheme.textSecondary;
         m1Label = 'Modal Laci';
         m1Val = _formatCompactK(ent.settings.openingCashRp);
         m2Label = 'Printer';
-        m2Val = 'Thermal 58mm';
-        actionLabel = 'Atur Staff, Pajak & Printer';
+        m2Val = '58mm';
+        actionLabel = 'Pengaturan';
         break;
     }
 
@@ -1027,6 +1107,10 @@ class _BusinessDashboardHomeScreenState
       metric2Value: m2Val,
       actionLabel: actionLabel,
       isPinned: pref.isPinned,
+      cardStyle: ent.settings.cardStyle,
+      iconStyle: ent.settings.iconStyle,
+      showMetric: ent.settings.showCardMetric,
+      isCompact: ent.settings.gridPreset == BusinessGridPreset.compact5x2,
       onTap: () => widget.onNavigateToTab?.call(meta.targetTabIndex),
       onConfigure: () =>
           showBusinessHomeCardSettingsSheet(context, focusCardId: pref.id),
@@ -1038,8 +1122,8 @@ class _BusinessDashboardHomeScreenState
     required int brewCapacity,
     required bool isWide,
   }) {
-    final peakCard = _buildPeakHoursCard();
-    final topMenuCard = _buildTopMenuCard();
+    final peakCard = _buildPeakHoursCard(entState);
+    final topMenuCard = _buildTopMenuCard(entState);
     final statusCard = _buildOperationalStatusCard(entState, brewCapacity);
 
     if (isWide) {
@@ -1068,17 +1152,9 @@ class _BusinessDashboardHomeScreenState
     );
   }
 
-  Widget _buildPeakHoursCard() {
-    final hoursData = [
-      {'time': '07:00', 'val': 12, 'pct': 0.25},
-      {'time': '08:00', 'val': 42, 'pct': 0.90, 'tag': 'PEAK'},
-      {'time': '10:00', 'val': 21, 'pct': 0.45},
-      {'time': '12:00', 'val': 32, 'pct': 0.68, 'tag': 'LUNCH'},
-      {'time': '14:00', 'val': 24, 'pct': 0.52},
-      {'time': '17:00', 'val': 31, 'pct': 0.65},
-      {'time': '19:00', 'val': 46, 'pct': 0.96, 'tag': 'PEAK'},
-      {'time': '21:00', 'val': 19, 'pct': 0.40},
-    ];
+  Widget _buildPeakHoursCard(BusinessEnterpriseState ent) {
+    final slots = ent.peakHoursData;
+    final maxOrders = slots.fold<int>(1, (a, b) => a > b.orders ? a : b.orders);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1104,9 +1180,9 @@ class _BusinessDashboardHomeScreenState
                 decoration: BusinessTheme.badgeDecoration(
                   color: BusinessTheme.goldAccent,
                 ),
-                child: const Text(
-                  'Pagi & Malam',
-                  style: TextStyle(
+                child: Text(
+                  ent.totalOrdersCount == 0 ? 'Belum Ada Data' : 'Pagi & Malam',
+                  style: const TextStyle(
                     color: BusinessTheme.goldAccent,
                     fontSize: 9.5,
                     fontWeight: FontWeight.bold,
@@ -1120,15 +1196,13 @@ class _BusinessDashboardHomeScreenState
             height: 132,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
-              children: hoursData.map((h) {
-                final pct = h['pct'] as double;
-                final tag = h['tag'] as String?;
-                final val = h['val'] as int;
+              children: slots.map((h) {
+                final pct = h.orders <= 0 ? 0.08 : (h.orders / maxOrders).clamp(0.12, 1.0);
                 return Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      if (tag != null)
+                      if (h.isPeak && h.orders > 0)
                         Container(
                           margin: const EdgeInsets.only(bottom: 3),
                           padding: const EdgeInsets.symmetric(
@@ -1139,9 +1213,9 @@ class _BusinessDashboardHomeScreenState
                             color: BusinessTheme.espressoPrimary,
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: Text(
-                            tag,
-                            style: const TextStyle(
+                          child: const Text(
+                            'PEAK',
+                            style: TextStyle(
                               color: Colors.white,
                               fontSize: 7,
                               fontWeight: FontWeight.w900,
@@ -1150,7 +1224,7 @@ class _BusinessDashboardHomeScreenState
                         )
                       else
                         Text(
-                          '$val',
+                          '${h.orders}',
                           style: const TextStyle(
                             color: BusinessTheme.textMuted,
                             fontSize: 9,
@@ -1165,7 +1239,7 @@ class _BusinessDashboardHomeScreenState
                           gradient: LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: tag != null
+                            colors: (h.isPeak && h.orders > 0)
                                 ? [BusinessTheme.goldLight, BusinessTheme.goldAccent]
                                 : [
                                     BusinessTheme.goldAccent.withValues(alpha: 0.45),
@@ -1176,14 +1250,14 @@ class _BusinessDashboardHomeScreenState
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        h['time'] as String,
+                        h.hour,
                         style: TextStyle(
-                          color: tag != null
+                          color: (h.isPeak && h.orders > 0)
                               ? BusinessTheme.textLight
                               : BusinessTheme.textMuted,
                           fontSize: 8.5,
                           fontWeight:
-                              tag != null ? FontWeight.w800 : FontWeight.w500,
+                              h.isPeak ? FontWeight.w800 : FontWeight.w500,
                         ),
                       ),
                     ],
@@ -1197,13 +1271,8 @@ class _BusinessDashboardHomeScreenState
     );
   }
 
-  Widget _buildTopMenuCard() {
-    final items = [
-      {'name': 'Geisha Panama Pour Over', 'sold': '18 cup', 'rev': 'Rp 630k'},
-      {'name': 'Iced Oat Flat White', 'sold': '15 cup', 'rev': 'Rp 720k'},
-      {'name': 'V60 Ethiopia Guji', 'sold': '11 cup', 'rev': 'Rp 462k'},
-      {'name': 'Cappuccino Double Ristretto', 'sold': '9 cup', 'rev': 'Rp 225k'},
-    ];
+  Widget _buildTopMenuCard(BusinessEnterpriseState ent) {
+    final items = ent.topMenuData;
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1221,60 +1290,73 @@ class _BusinessDashboardHomeScreenState
             ),
           ),
           const SizedBox(height: 10),
-          ...items.asMap().entries.map((e) {
-            final idx = e.key + 1;
-            final it = e.value;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  Container(
-                    width: 20,
-                    height: 20,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: idx == 1
-                          ? BusinessTheme.goldAccent.withValues(alpha: 0.16)
-                          : BusinessTheme.bgSurface,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '$idx',
-                      style: TextStyle(
+          if (items.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                'Belum ada transaksi penjualan hari ini. Catat order di POS Kasir untuk melihat peringkat menu.',
+                style: TextStyle(
+                  color: BusinessTheme.textMuted,
+                  fontSize: 11.5,
+                  height: 1.4,
+                ),
+              ),
+            )
+          else
+            ...items.asMap().entries.map((e) {
+              final idx = e.key + 1;
+              final it = e.value;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 20,
+                      height: 20,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
                         color: idx == 1
-                            ? BusinessTheme.goldAccent
-                            : BusinessTheme.textSecondary,
-                        fontSize: 10,
+                            ? BusinessTheme.goldAccent.withValues(alpha: 0.16)
+                            : BusinessTheme.bgSurface,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '$idx',
+                        style: TextStyle(
+                          color: idx == 1
+                              ? BusinessTheme.goldAccent
+                              : BusinessTheme.textSecondary,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        it.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: BusinessTheme.textLight,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${it.cups} cup · ${_formatCompactK(it.revenueRp)}',
+                      style: const TextStyle(
+                        color: BusinessTheme.goldAccent,
+                        fontSize: 11,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      it['name']!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: BusinessTheme.textLight,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${it['sold']} · ${it['rev']}',
-                    style: const TextStyle(
-                      color: BusinessTheme.goldAccent,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }),
+                  ],
+                ),
+              );
+            }),
         ],
       ),
     );
@@ -1294,11 +1376,6 @@ class _BusinessDashboardHomeScreenState
         icon: CupertinoIcons.printer,
         label: 'Printer Thermal',
         status: 'Bluetooth 58mm Siap',
-      ),
-      (
-        icon: CupertinoIcons.gauge,
-        label: 'Mesin Espresso',
-        status: '9.2 Bar • 93.5°C',
       ),
       (
         icon: CupertinoIcons.cube_box,

@@ -14,7 +14,9 @@ import 'trial_service.dart';
 class PresetAdminService {
   PresetAdminService._();
 
-  /// Cek dan proses login instan jika username & password adalah admin1..admin10 atau bisnis123
+  /// Cek dan proses login instan hanya untuk preset admin1..admin10.
+  /// Akun `bisnis123` login ke server PostgreSQL resmi terlebih dahulu agar
+  /// memperoleh JWT asli; lihat [tryLoginBusinessOfflineFallback] untuk cadangan offline.
   static Future<AuthResult?> tryLogin(
     String username,
     String password, {
@@ -22,54 +24,6 @@ class PresetAdminService {
   }) async {
     final cleanUsername = username.trim().toLowerCase();
     final cleanPassword = password.trim();
-
-    // Dukungan akun bisnis123 untuk mencoba Mode Kasir & Display
-    if (cleanUsername == 'bisnis123') {
-      if (cleanPassword != 'bisnis123') {
-        return const AuthResult(
-          success: false,
-          message: 'Password untuk akun demo bisnis123 adalah bisnis123.',
-          status: 'error',
-        );
-      }
-
-      final user = AuthUser(
-        id: 'business_demo_user',
-        username: 'bisnis123',
-        fullName: 'Coffee Labs Business Demo',
-        role: 'user',
-        status: 'approved',
-        tier: 'business',
-        subscriptionPlanId: 'plan_business',
-        avatarUrl: 'assets/images/characters/avatar_2.png',
-        createdAt: DateTime.now().toIso8601String(),
-      );
-
-      final token = 'demo_business_jwt_token_2026';
-      final prefs = await SharedPreferences.getInstance();
-
-      await AuthService.persistSessionMirrors(prefs, user: user, token: token);
-      UserScopedStorage.setActiveUserId(user.id);
-      ApiService.clearMemoryCache();
-      await Future.wait([
-        ProfileService.setUserName(user.fullName, userId: user.id),
-        ProfileService.setUserImagePath('assets/images/characters/avatar_2.png', userId: user.id),
-        TrialService.setTrialMode(false),
-        SubscriptionService.activatePlan(SubscriptionPlan.business, paymentMethod: 'Business Demo License'),
-      ]);
-      GamificationService.instance.notifySessionSwitched();
-
-      AuthService.updateCachedSessionState(isLoggedIn: true, isAdmin: false);
-      if (notify) {
-        AuthService.changeNotifier.value++;
-      }
-
-      return AuthResult.success(
-        token,
-        user,
-        'Selamat datang! Akun Business aktif. Mode Kasir (POS) & AMOLED AOD siap digunakan.',
-      );
-    }
 
     final match = RegExp(r'^admin([1-9]|10)$').firstMatch(cleanUsername);
     if (match == null) return null;
@@ -134,6 +88,60 @@ class PresetAdminService {
       token,
       user,
       'Login preset berhasil! Anda masuk sebagai Admin Level $levelNum (${targetLevel.title}).',
+    );
+  }
+
+  /// Cadangan offline khusus saat server backend tidak dapat dijangkau untuk akun `bisnis123`.
+  static Future<AuthResult?> tryLoginBusinessOfflineFallback(
+    String username,
+    String password, {
+    bool notify = true,
+  }) async {
+    final cleanUsername = username.trim().toLowerCase();
+    final cleanPassword = password.trim();
+    if (cleanUsername != 'bisnis123' || cleanPassword != 'bisnis123') {
+      return null;
+    }
+
+    final user = AuthUser(
+      id: 'business_demo_user',
+      username: 'bisnis123',
+      fullName: 'Coffee Labs Business Demo',
+      role: 'user',
+      status: 'approved',
+      tier: 'business',
+      subscriptionPlanId: 'plan_business',
+      avatarUrl: 'assets/images/characters/avatar_2.png',
+      createdAt: DateTime.now().toIso8601String(),
+    );
+
+    const token = 'demo_business_jwt_token_2026';
+    final prefs = await SharedPreferences.getInstance();
+    await AuthService.persistSessionMirrors(prefs, user: user, token: token);
+    UserScopedStorage.setActiveUserId(user.id);
+    ApiService.clearMemoryCache();
+    await Future.wait([
+      ProfileService.setUserName(user.fullName, userId: user.id),
+      ProfileService.setUserImagePath(
+        'assets/images/characters/avatar_2.png',
+        userId: user.id,
+      ),
+      TrialService.setTrialMode(false),
+      SubscriptionService.activatePlan(
+        SubscriptionPlan.business,
+        paymentMethod: 'Business Offline Preview',
+      ),
+    ]);
+    GamificationService.instance.notifySessionSwitched();
+    AuthService.updateCachedSessionState(isLoggedIn: true, isAdmin: false);
+    if (notify) {
+      AuthService.changeNotifier.value++;
+    }
+
+    return AuthResult.success(
+      token,
+      user,
+      'Server sedang tidak terjangkau — masuk ke mode offline pratinjau Bisnis.',
     );
   }
 

@@ -6,6 +6,9 @@ import '../../../repositories/auth_repository.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/user_cloud_sync_service.dart';
 import '../../brew/controllers/brew_history_controller.dart';
+import '../../business_pos/providers/business_enterprise_provider.dart';
+import '../../business_pos/services/business_stock_service.dart';
+import '../../live_brew/presentation/controllers/live_brew_mirror_controller.dart';
 import '../../notifications/data/services/device_token_lifecycle_service.dart';
 import '../../notifications/presentation/controllers/notification_center_controller.dart';
 import '../../recipes/controllers/recipe_list_controller.dart';
@@ -54,10 +57,13 @@ class AuthController extends _$AuthController {
     }
     if (result.success && result.user != null) {
       state = AsyncValue.data(result.user);
+      BusinessStockService.clearCache();
       ref.invalidate(brewHistoryControllerProvider);
       ref.invalidate(recipeListControllerProvider);
       ref.invalidate(favoriteIdsProvider);
       ref.invalidate(chatRoomListControllerProvider);
+      ref.invalidate(businessEnterpriseProvider);
+      ref.invalidate(liveBrewMirrorProvider);
       unawaited(
         ref
             .read(deviceTokenLifecycleServiceProvider)
@@ -95,10 +101,13 @@ class AuthController extends _$AuthController {
     }
     if (result.success && result.user != null) {
       state = AsyncValue.data(result.user);
+      BusinessStockService.clearCache();
       ref.invalidate(brewHistoryControllerProvider);
       ref.invalidate(recipeListControllerProvider);
       ref.invalidate(favoriteIdsProvider);
       ref.invalidate(chatRoomListControllerProvider);
+      ref.invalidate(businessEnterpriseProvider);
+      ref.invalidate(liveBrewMirrorProvider);
       unawaited(
         ref
             .read(deviceTokenLifecycleServiceProvider)
@@ -133,10 +142,13 @@ class AuthController extends _$AuthController {
     } finally {
       _suppressNotifier = false;
     }
+    BusinessStockService.clearCache();
     ref.invalidate(brewHistoryControllerProvider);
     ref.invalidate(recipeListControllerProvider);
     ref.invalidate(favoriteIdsProvider);
     ref.invalidate(chatRoomListControllerProvider);
+    ref.invalidate(businessEnterpriseProvider);
+    ref.invalidate(liveBrewMirrorProvider);
     ref.read(unreadNotificationsCountProvider.notifier).setCount(0);
     state = const AsyncValue.data(null);
   }
