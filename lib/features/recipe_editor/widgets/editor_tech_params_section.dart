@@ -29,7 +29,7 @@ class EditorTechParamsSection extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(bottom: 10.0),
           child: Text(
-            '4. Parameter Teknis Seduh (+ / -)',
+            '3. Parameter Teknis Seduh (+ / -)',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
           ),
         ),

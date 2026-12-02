@@ -104,6 +104,11 @@ class GrinderModel {
         return medCoarseClick;
       case 'coarse':
         return coarseClick;
+      case 'coarse+':
+      case 'extra-coarse':
+      case 'extra coarse':
+        return (coarseClick + ((maxClicks - coarseClick) * 0.5).round())
+            .clamp(coarseClick, maxClicks);
       default:
         return mediumClick;
     }

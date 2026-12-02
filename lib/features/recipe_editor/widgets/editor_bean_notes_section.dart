@@ -1,8 +1,12 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
 import '../../../../data/brew_visual_catalog.dart';
+import '../../../../data/world_indonesia_beans_service.dart';
 import '../../../../theme/app_theme.dart';
 
+/// Section 2: Recipe metadata, visually highlighted Selected Bean card,
+/// and high-contrast icon-only Tasting Notes (showing ONLY selected notes).
 class EditorBeanNotesSection extends StatelessWidget {
   final TextEditingController titleController;
   final TextEditingController authorController;
@@ -10,12 +14,12 @@ class EditorBeanNotesSection extends StatelessWidget {
   final TextEditingController tastingController;
   final bool customBeanManual;
   final String selectedBeanName;
+  final String selectedVariety;
+  final String selectedProcess;
+  final String selectedRoast;
   final Set<String> selectedNoteLabels;
-  final List<String> popularNotes;
-  final List<BeanVisualItem> popularBeans;
   final VoidCallback onShowBeanModal;
   final VoidCallback onShowNotesModal;
-  final ValueChanged<BeanVisualItem> onSelectPopularBean;
   final VoidCallback onToggleCustomBeanManual;
   final ValueChanged<String> onToggleNote;
 
@@ -27,26 +31,53 @@ class EditorBeanNotesSection extends StatelessWidget {
     required this.tastingController,
     required this.customBeanManual,
     required this.selectedBeanName,
+    this.selectedVariety = 'Single Origin',
+    this.selectedProcess = 'Washed',
+    this.selectedRoast = 'Light-Medium',
     required this.selectedNoteLabels,
-    required this.popularNotes,
-    required this.popularBeans,
     required this.onShowBeanModal,
     required this.onShowNotesModal,
-    required this.onSelectPopularBean,
     required this.onToggleCustomBeanManual,
     required this.onToggleNote,
   });
 
+  BeanVisualItem? _resolveSelectedBeanVisual() {
+    final target = selectedBeanName.trim().toLowerCase();
+    if (target.isEmpty) return null;
+    final all = WorldIndonesiaBeansService.instance.allMergedVisualBeans;
+    for (final b in all) {
+      if (b.name.trim().toLowerCase() == target) return b;
+    }
+    for (final b in BrewVisualCatalog.beans) {
+      if (b.name.trim().toLowerCase() == target) return b;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final matchedBean = _resolveSelectedBeanVisual();
+    final beanColor = matchedBean?.color ?? AppTheme.primaryBrown;
+    final beanEmoji = matchedBean?.emoji ?? '☕';
+    final displayBeanName = customBeanManual && beanController.text.trim().isNotEmpty
+        ? beanController.text.trim()
+        : (selectedBeanName.trim().isNotEmpty
+            ? selectedBeanName.trim()
+            : 'Pilih Biji Kopi');
+    final regionText = matchedBean?.region ?? 'Single Origin / Custom';
+    final metaLine = '$selectedVariety • $selectedProcess • $selectedRoast';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 10.0),
           child: Text(
-            '3. Biji Kopi, Varietas & Tasting Notes',
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+            '2. Biji Kopi, Varietas & Tasting Notes',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
           ),
         ),
         Container(
@@ -58,227 +89,372 @@ class EditorBeanNotesSection extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _field(titleController, 'Judul Resep (contoh: Sweet Floral V60 Ryan)', CupertinoIcons.tag_fill),
-              _field(authorController, 'Nama Pembuat Resep (Barista)', CupertinoIcons.person_fill),
+              _field(
+                titleController,
+                'Judul Resep (contoh: Sweet Floral V60 Ryan)',
+                CupertinoIcons.tag_fill,
+              ),
+              _field(
+                authorController,
+                'Nama Pembuat Resep (Barista)',
+                CupertinoIcons.person_fill,
+              ),
               const Divider(height: 20),
 
-              // BEAN SELECTION HEADER
+              // SELECTED BEAN VISUAL CARD
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Pilih Biji Kopi / Origin:',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.textDark),
+                  const Expanded(
+                    child: Text(
+                      'Biji Kopi Digunakan:',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
                   ),
                   TextButton.icon(
                     onPressed: onShowBeanModal,
-                    icon: const Icon(CupertinoIcons.square_grid_2x2_fill, size: 14, color: AppTheme.primaryBrown),
+                    icon: const Icon(
+                      CupertinoIcons.square_grid_2x2_fill,
+                      size: 14,
+                      color: AppTheme.primaryBrown,
+                    ),
                     label: const Text(
-                      'Lihat Semua',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppTheme.primaryBrown),
+                      'Pilih Biji',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primaryBrown,
+                      ),
                     ),
                   ),
                 ],
               ),
-
-              // TOP 5 BEANS HORIZONTAL
-              SizedBox(
-                height: 98,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    ...popularBeans.map((bean) {
-                      final selected = !customBeanManual && selectedBeanName == bean.name;
-                      return GestureDetector(
-                        onTap: () => onSelectPopularBean(bean),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          width: 154,
-                          margin: const EdgeInsets.only(right: 10),
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: selected ? bean.color.withValues(alpha: 0.12) : AppTheme.bgCream,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: selected ? bean.color : Colors.grey.shade300,
-                              width: selected ? 2.0 : 1.0,
+              const SizedBox(height: 4),
+              InkWell(
+                key: const Key('editor_selected_bean_card'),
+                borderRadius: BorderRadius.circular(16),
+                onTap: onShowBeanModal,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: beanColor.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: beanColor.withValues(alpha: 0.45),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      // Distinct visual bean icon badge with high-contrast white inner core
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Container(
+                            width: 54,
+                            height: 54,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(15),
+                              border: Border.all(
+                                color: beanColor,
+                                width: 2.0,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: beanColor.withValues(alpha: 0.2),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              beanEmoji,
+                              style: const TextStyle(fontSize: 26),
                             ),
                           ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: bean.color.withValues(alpha: 0.16),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(bean.emoji, style: const TextStyle(fontSize: 20)),
+                          Positioned(
+                            right: -4,
+                            bottom: -4,
+                            child: Container(
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: beanColor,
+                                shape: BoxShape.circle,
+                                border:
+                                    Border.all(color: Colors.white, width: 1.5),
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      bean.name,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: selected ? bean.color : AppTheme.textDark,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${bean.process} • ${bean.roast}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 9.5, color: AppTheme.textMuted),
-                                    ),
-                                  ],
-                                ),
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                Icons.check,
+                                size: 11,
+                                color: Colors.white,
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                      );
-                    }),
-                    GestureDetector(
-                      onTap: onShowBeanModal,
-                      child: Container(
-                        width: 130,
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppTheme.bgCream,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppTheme.primaryBrown, width: 1.5),
-                        ),
-                        child: const Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        ],
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(CupertinoIcons.sparkles, color: AppTheme.primaryBrown, size: 24),
-                            SizedBox(height: 4),
                             Text(
-                              'Semua Biji',
-                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppTheme.primaryBrown),
+                              regionText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: beanColor,
+                              ),
                             ),
+                            const SizedBox(height: 2),
                             Text(
-                              'Kustom Varietas',
-                              style: TextStyle(fontSize: 9, color: AppTheme.textMuted),
+                              displayBeanName,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.textDark,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              metaLine,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppTheme.textMuted,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // ACTIVE BEAN INFO BANNER
-              Padding(
-                padding: const EdgeInsets.only(top: 10, bottom: 6),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.primaryBrown.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(CupertinoIcons.info_circle_fill, size: 16, color: AppTheme.primaryBrown),
                       const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          beanController.text.isEmpty ? 'Pilih biji di atas' : beanController.text,
-                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppTheme.primaryBrown),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: onToggleCustomBeanManual,
-                        child: Padding(
-                          padding: const EdgeInsets.all(4.0),
-                          child: Text(
-                            customBeanManual ? 'Tutup Edit' : 'Edit Teks',
-                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: AppTheme.accentAmber),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FilledButton(
+                            key: const Key('editor_change_bean_btn'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppTheme.primaryBrown,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            onPressed: onShowBeanModal,
+                            child: const Text(
+                              'Ganti',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 4),
+                          InkWell(
+                            onTap: onToggleCustomBeanManual,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 2,
+                              ),
+                              child: Text(
+                                customBeanManual ? 'Tutup' : 'Edit Teks',
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.accentAmber,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
               ),
               if (customBeanManual) ...[
-                const SizedBox(height: 6),
-                _field(beanController, 'Ketik Kustom Teks Biji Kopi / Origin', CupertinoIcons.pencil, isRequired: false),
+                const SizedBox(height: 10),
+                _field(
+                  beanController,
+                  'Ketik Kustom Teks Biji Kopi / Origin',
+                  CupertinoIcons.pencil,
+                  isRequired: false,
+                ),
               ],
 
-              const Divider(height: 22),
+              const Divider(height: 24),
 
-              // TASTING NOTES HEADER
+              // TASTING NOTES HEADER (Selected Only, Icon-Only, High Contrast)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
-                    'Pilih Tasting Notes:',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppTheme.textDark),
+                  const Expanded(
+                    child: Text(
+                      'Tasting Notes Terpilih:',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.textDark,
+                      ),
+                    ),
                   ),
                   TextButton.icon(
                     onPressed: onShowNotesModal,
-                    icon: const Icon(CupertinoIcons.sparkles, size: 14, color: AppTheme.primaryBrown),
+                    icon: const Icon(
+                      CupertinoIcons.sparkles,
+                      size: 14,
+                      color: AppTheme.primaryBrown,
+                    ),
                     label: const Text(
-                      'Lihat Semua',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppTheme.primaryBrown),
+                      'Pilih Notes',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primaryBrown,
+                      ),
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: 6),
 
-              // 5 POPULAR NOTES + CURRENTLY SELECTED NOTES
+              // ONLY SELECTED TASTING NOTES — PURE HIGH-CONTRAST ICONS (NO TEXT INSIDE BADGE)
               Wrap(
-                spacing: 8,
-                runSpacing: 8,
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  ...popularNotes.map((label) {
-                    final isSelected = selectedNoteLabels.contains(label);
-                    return FlavorNoteVisualBadge(
-                      noteText: label,
-                      selected: isSelected,
-                      onTap: () => onToggleNote(label),
+                  ...selectedNoteLabels.map((label) {
+                    final item = BrewVisualCatalog.matchNote(label);
+                    return Tooltip(
+                      message: '$label (ketuk untuk hapus)',
+                      child: InkWell(
+                        key: Key('editor_selected_note_icon_$label'),
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => onToggleNote(label),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: item.color,
+                                  width: 2.2,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: item.color.withValues(alpha: 0.22),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                item.emoji,
+                                style: const TextStyle(fontSize: 22),
+                              ),
+                            ),
+                            Positioned(
+                              top: -4,
+                              right: -4,
+                              child: Container(
+                                width: 16,
+                                height: 16,
+                                decoration: BoxDecoration(
+                                  color: item.color,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 1.4,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: const Icon(
+                                  Icons.close,
+                                  size: 10,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     );
                   }),
-                  ...selectedNoteLabels
-                      .where((l) => !popularNotes.contains(l))
-                      .map((label) {
-                    return FlavorNoteVisualBadge(
-                      noteText: label,
-                      selected: true,
-                      onTap: () => onToggleNote(label),
-                    );
-                  }),
-                  GestureDetector(
+                  InkWell(
+                    key: const Key('editor_add_notes_btn'),
+                    borderRadius: BorderRadius.circular(14),
                     onTap: onShowNotesModal,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      width: selectedNoteLabels.isEmpty ? null : 44,
+                      height: 44,
+                      padding: selectedNoteLabels.isEmpty
+                          ? const EdgeInsets.symmetric(horizontal: 14)
+                          : EdgeInsets.zero,
                       decoration: BoxDecoration(
-                        color: AppTheme.primaryBrown.withValues(alpha: 0.1),
+                        color: AppTheme.primaryBrown.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppTheme.primaryBrown, width: 1.2),
+                        border: Border.all(
+                          color: AppTheme.primaryBrown,
+                          width: 1.5,
+                        ),
                       ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(CupertinoIcons.plus_circle_fill, size: 14, color: AppTheme.primaryBrown),
-                          SizedBox(width: 4),
-                          Text(
-                            'More Notes...',
-                            style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: AppTheme.primaryBrown),
-                          ),
-                        ],
-                      ),
+                      alignment: Alignment.center,
+                      child: selectedNoteLabels.isEmpty
+                          ? const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.add_rounded,
+                                  size: 18,
+                                  color: AppTheme.primaryBrown,
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Tambah Tasting Notes',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.primaryBrown,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : const Icon(
+                              Icons.add_rounded,
+                              size: 22,
+                              color: AppTheme.primaryBrown,
+                            ),
                     ),
                   ),
                 ],
@@ -289,7 +465,12 @@ class EditorBeanNotesSection extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 10),
                   child: Text(
                     'Ringkasan Notes: ${tastingController.text}',
-                    style: const TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: AppTheme.textMuted),
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                      fontStyle: FontStyle.italic,
+                      color: AppTheme.textMuted,
+                    ),
                   ),
                 ),
             ],
@@ -299,7 +480,12 @@ class EditorBeanNotesSection extends StatelessWidget {
     );
   }
 
-  Widget _field(TextEditingController controller, String label, IconData icon, {bool isRequired = true}) {
+  Widget _field(
+    TextEditingController controller,
+    String label,
+    IconData icon, {
+    bool isRequired = true,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12.0),
       child: TextFormField(
@@ -316,14 +502,17 @@ class EditorBeanNotesSection extends StatelessWidget {
           prefixIcon: Icon(icon, size: 18, color: AppTheme.primaryBrown),
           filled: true,
           fillColor: AppTheme.bgCream.withValues(alpha: 0.5),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: AppTheme.primaryBrown.withValues(alpha: 0.15)),
+            borderSide:
+                BorderSide(color: AppTheme.primaryBrown.withValues(alpha: 0.15)),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: AppTheme.primaryBrown.withValues(alpha: 0.15)),
+            borderSide:
+                BorderSide(color: AppTheme.primaryBrown.withValues(alpha: 0.15)),
           ),
         ),
       ),

@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
 import '../data/brew_visual_catalog.dart';
+import '../features/brew_methods/models/brew_method_item.dart';
 import '../features/recipe_editor/data/recipe_editor_templates.dart';
 import '../features/recipe_editor/models/recipe_editor_controllers.dart';
 import '../features/recipe_editor/models/recipe_step_draft.dart';
@@ -11,7 +13,6 @@ import '../features/recipe_editor/widgets/editor_dripper_section.dart';
 import '../features/recipe_editor/widgets/editor_grinder_picker_modal.dart';
 import '../features/recipe_editor/widgets/editor_grinder_section.dart';
 import '../features/recipe_editor/widgets/editor_live_summary_banner.dart';
-import '../features/recipe_editor/widgets/editor_quick_templates_bar.dart';
 import '../features/recipe_editor/widgets/editor_steps_section.dart';
 import '../features/recipe_editor/widgets/editor_tasting_notes_modal.dart';
 import '../features/recipe_editor/widgets/editor_tech_params_section.dart';
@@ -32,12 +33,14 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
   final _c = RecipeEditorControllers();
 
   String _selectedCategory = 'V60';
+  String _selectedMethodId = 'hario_v60';
+  String _selectedMethodTitle = 'Hario V60';
+  bool _customDripperManual = false;
+
   String _selectedGrindPreset = 'Medium';
   GrinderModel _selectedGrinder = BrewVisualCatalog.grinderModels.first;
   int _currentClicks = 23;
-
-  String _selectedDripperName = 'Hario V60 02';
-  bool _customDripperManual = false;
+  bool _useSpecificGrinder = false;
 
   String _selectedBeanName = 'Aceh Gayo Wine';
   String _selectedVariety = 'Bourbon / Ateng';
@@ -45,15 +48,22 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
   String _selectedProcess = 'Natural Anaerobic';
   bool _customBeanManual = false;
 
-  final Set<String> _selectedNoteLabels = {'Jasmine', 'Sweet Orange', 'Dark Chocolate'};
+  final Set<String> _selectedNoteLabels = {
+    'Jasmine',
+    'Sweet Orange',
+    'Dark Chocolate',
+  };
 
   final List<RecipeStepDraft> _steps = [];
   bool _isSubmitting = false;
   bool _autoSyncWater = true;
+  bool _isSyncingSteps = false;
 
   bool get _isIcedMethod =>
+      _selectedMethodId == 'japanese_drip' ||
       _selectedCategory == 'Japanese' ||
       _selectedCategory == 'Japanese Iced' ||
+      _selectedCategory == 'Iced Pour Over' ||
       _c.method.text.toLowerCase().contains('es') ||
       _c.method.text.toLowerCase().contains('iced');
 
@@ -66,10 +76,15 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
       _populateFromInitial(widget.initialRecipe!);
     } else {
       _loadAuthorName();
+      _c.coffee.text = '15';
+      _c.water.text = '225';
+      _c.ice.text = '0';
+      _c.temp.text = '92';
+      _c.method.text = _selectedMethodTitle;
       _syncBeanText();
       _syncGrindText();
       _syncTastingFromSelectedIds();
-      _applyTemplate('v60_3pour', updateMeta: false);
+      _applyDefaultV60Steps();
     }
 
     _c.coffee.addListener(_onParamChanged);
@@ -87,10 +102,22 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
   }
 
   void _syncBeanText() {
-    _c.bean.text = '$_selectedBeanName ($_selectedVariety • $_selectedProcess • $_selectedRoast)';
+    _c.bean.text =
+        '$_selectedBeanName ($_selectedVariety • $_selectedProcess • $_selectedRoast)';
   }
 
   void _syncGrindText() {
+    final presetInfo = RecipeEditorTemplates.grindPresets.cast<Map<String, String>?>().firstWhere(
+          (g) => g?['label'] == _selectedGrindPreset,
+          orElse: () => null,
+        );
+    final micronsHint = presetInfo?['microns'] ?? '';
+    if (!_useSpecificGrinder) {
+      _c.grind.text = micronsHint.isNotEmpty
+          ? '$_selectedGrindPreset ($micronsHint)'
+          : _selectedGrindPreset;
+      return;
+    }
     final unit = _selectedGrinder.isElectric ? 'Setting' : 'Klik';
     _c.grind.text =
         '$_selectedGrindPreset ($_currentClicks $unit ${_selectedGrinder.name} • ${_selectedGrinder.estimateMicrons(_currentClicks)})';
@@ -100,29 +127,73 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
     _c.tasting.text = _selectedNoteLabels.join(', ');
   }
 
+  BrewMethodItem? _matchBrewMethodFromRaw(String rawMethod, String rawCategory) {
+    final needle = '${rawMethod.toLowerCase()} ${rawCategory.toLowerCase()}';
+    for (final m in BrewMethodItem.allMethods) {
+      if (needle.contains(m.title.toLowerCase()) ||
+          needle.contains(m.titleId.toLowerCase()) ||
+          needle.contains(m.filterKey.toLowerCase())) {
+        return m;
+      }
+    }
+    return null;
+  }
+
   void _populateFromInitial(Map<String, dynamic> r) {
-    _c.title.text = (r['title'] ?? '') + ' (Kloning)';
+    _c.title.text = '${r['title'] ?? ''} (Kloning)';
     _c.author.text = r['author'] ?? 'Barista';
     _c.coffee.text = (r['coffeeWeightGrams'] ?? 15).toString();
     _c.water.text = (r['totalWaterWeightGrams'] ?? 225).toString();
     _c.ice.text = (r['iceWeightGrams'] ?? 0).toString();
     _c.temp.text = (r['waterTempCelsius'] ?? 92).toString();
     _c.grind.text = r['grindSize'] ?? 'Medium';
-    _c.method.text = r['method'] ?? 'V60';
+    _c.method.text = r['method'] ?? 'Hario V60';
     _selectedCategory = r['category'] ?? 'V60';
-    _c.bean.text = r['beanName'] ?? 'Arabika Single Origin';
-    _c.tasting.text = r['tastingNotes'] ?? '';
+
+    final matchedMethod = _matchBrewMethodFromRaw(
+      _c.method.text,
+      _selectedCategory,
+    );
+    if (matchedMethod != null) {
+      _selectedMethodId = matchedMethod.id;
+      _selectedMethodTitle = matchedMethod.titleId;
+    } else if (_c.method.text.trim().isNotEmpty) {
+      _customDripperManual = true;
+      _selectedMethodTitle = _c.method.text.trim();
+    }
+
+    final rawBean = (r['beanName'] ?? 'Arabika Single Origin').toString();
+    _c.bean.text = rawBean;
+    _selectedBeanName = rawBean.split('(').first.trim();
+
+    final rawNotes = (r['tastingNotes'] ?? '').toString();
+    _c.tasting.text = rawNotes;
+    if (rawNotes.trim().isNotEmpty) {
+      _selectedNoteLabels
+        ..clear()
+        ..addAll(
+          rawNotes
+              .split(',')
+              .map((e) => e.trim())
+              .where((e) => e.isNotEmpty),
+        );
+    }
+
     _c.desc.text = r['description'] ?? '';
 
     final rawSteps = r['steps'];
     if (rawSteps is List && rawSteps.isNotEmpty) {
       for (final st in rawSteps) {
         if (st is Map) {
+          final instr = st['instruction']?.toString() ?? '';
           final d = RecipeStepDraft(
             title: st['title']?.toString() ?? '',
-            duration: (st['timeSeconds'] ?? st['durationSeconds'] ?? 30).toString(),
-            water: (st['waterGrams'] ?? st['waterAddedGrams'] ?? 50).toString(),
-            instruction: st['instruction']?.toString() ?? '',
+            duration:
+                (st['timeSeconds'] ?? st['durationSeconds'] ?? 30).toString(),
+            water:
+                (st['waterGrams'] ?? st['waterAddedGrams'] ?? 50).toString(),
+            instruction: instr,
+            isInstructionCustomized: instr.trim().isNotEmpty,
           );
           _attachStepListeners(d);
           _steps.add(d);
@@ -130,7 +201,7 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
       }
     }
     if (_steps.isEmpty) {
-      _applyTemplate('v60_3pour', updateMeta: false);
+      _applyDefaultV60Steps();
     }
   }
 
@@ -145,47 +216,77 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
     if (mounted) setState(() {});
   }
 
-  int _sumStepWater() =>
-      _steps.fold<int>(0, (sum, s) => sum + (int.tryParse(s.waterCtrl.text.trim()) ?? 0));
+  int _sumStepWater() => _steps.fold<int>(
+        0,
+        (sum, s) => sum + (int.tryParse(s.waterCtrl.text.trim()) ?? 0),
+      );
 
-  int _sumStepDuration() =>
-      _steps.fold<int>(0, (sum, s) => sum + (int.tryParse(s.durationCtrl.text.trim()) ?? 0));
+  int _sumStepDuration() => _steps.fold<int>(
+        0,
+        (sum, s) => sum + (int.tryParse(s.durationCtrl.text.trim()) ?? 0),
+      );
 
-  void _attachStepListeners(RecipeStepDraft draft) {
-    draft.waterCtrl.addListener(() {
-      if (_autoSyncWater) {
-        final sum = _sumStepWater();
-        if (sum > 0) {
-          _c.water.text = sum.toString();
+  void _resyncAllSmartStepInstructions({bool syncTotalWater = true}) {
+    if (_isSyncingSteps) return;
+    _isSyncingSteps = true;
+    try {
+      var runningWater = 0;
+      for (var i = 0; i < _steps.length; i++) {
+        final step = _steps[i];
+        final stepWater =
+            (int.tryParse(step.waterCtrl.text.trim()) ?? 0).clamp(0, 5000);
+        runningWater += stepWater;
+        step.syncSmartInstruction(
+          cumulativeWaterMl: runningWater,
+          stepIndex: i,
+          isLastStep: i == _steps.length - 1,
+        );
+      }
+      if (syncTotalWater && _autoSyncWater && runningWater > 0) {
+        final totalStr = runningWater.toString();
+        if (_c.water.text != totalStr) {
+          _c.water.text = totalStr;
         }
       }
-      _onParamChanged();
-    });
-    draft.durationCtrl.addListener(_onParamChanged);
-    draft.titleCtrl.addListener(_onParamChanged);
+    } finally {
+      _isSyncingSteps = false;
+    }
+    if (mounted) setState(() {});
   }
 
-  void _clearSteps() {
+  void _attachStepListeners(RecipeStepDraft draft) {
+    void onWaterOrDurationUpdate() {
+      if (_isSyncingSteps) return;
+      _resyncAllSmartStepInstructions();
+    }
+
+    draft.waterCtrl.addListener(onWaterOrDurationUpdate);
+    draft.durationCtrl.addListener(onWaterOrDurationUpdate);
+    draft.titleCtrl.addListener(onWaterOrDurationUpdate);
+  }
+
+  void _applyDefaultV60Steps() {
     for (final s in _steps) {
       s.dispose();
     }
     _steps.clear();
+    for (final st in RecipeEditorTemplates.getTemplateSteps('v60_3pour')) {
+      _attachStepListeners(st);
+      _steps.add(st);
+    }
+    _resyncAllSmartStepInstructions(syncTotalWater: false);
   }
 
   void _addStep() {
+    final idx = _steps.length;
     final newStep = RecipeStepDraft(
-      title: 'Tuangan ${_steps.length + 1}',
+      title: 'Tuangan ${idx + 1}',
       duration: '35',
       water: '50',
-      instruction: 'Tuang air melingkar secara perlahan dan merata.',
     );
     _attachStepListeners(newStep);
-    setState(() {
-      _steps.add(newStep);
-      if (_autoSyncWater) {
-        _c.water.text = _sumStepWater().toString();
-      }
-    });
+    _steps.add(newStep);
+    _resyncAllSmartStepInstructions();
   }
 
   void _removeStep(int index) {
@@ -195,31 +296,22 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
       );
       return;
     }
+    _steps[index].dispose();
+    _steps.removeAt(index);
+    _resyncAllSmartStepInstructions();
+  }
+
+  void _markStepInstructionManual(int index) {
+    if (index < 0 || index >= _steps.length) return;
     setState(() {
-      _steps[index].dispose();
-      _steps.removeAt(index);
-      if (_autoSyncWater) {
-        _c.water.text = _sumStepWater().toString();
-      }
+      _steps[index].isInstructionCustomized = true;
     });
   }
 
-  void _applyTemplate(String key, {bool updateMeta = true}) {
-    _clearSteps();
-    if (updateMeta) {
-      final meta = RecipeEditorTemplates.getTemplateMeta(key);
-      _selectedCategory = meta['category']!;
-      _c.method.text = meta['method']!;
-      _c.coffee.text = meta['coffee']!;
-      _c.water.text = meta['water']!;
-      _c.ice.text = meta['ice']!;
-      _c.temp.text = meta['temp']!;
-    }
-    for (final st in RecipeEditorTemplates.getTemplateSteps(key)) {
-      _attachStepListeners(st);
-      _steps.add(st);
-    }
-    if (mounted) setState(() {});
+  void _resetStepInstructionToSmart(int index) {
+    if (index < 0 || index >= _steps.length) return;
+    _steps[index].isInstructionCustomized = false;
+    _resyncAllSmartStepInstructions(syncTotalWater: false);
   }
 
   void _showBeanSelectionModal() {
@@ -297,18 +389,9 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
     final water = int.tryParse(_c.water.text.trim()) ?? _sumStepWater();
     final ice = _isIcedMethod ? (int.tryParse(_c.ice.text.trim()) ?? 90) : 0;
     final totalLiquid = water + ice;
-    final ratio = coffee > 0 ? (totalLiquid / coffee).toStringAsFixed(1) : '15.0';
+    final ratio =
+        coffee > 0 ? (totalLiquid / coffee).toStringAsFixed(1) : '15.0';
     final totalTime = _sumStepDuration();
-
-    const popularNotes = [
-      'Jasmine',
-      'Sweet Orange',
-      'White Peach',
-      'Caramel & Brown Sugar',
-      'Dark Chocolate',
-    ];
-
-    final popularBeans = BrewVisualCatalog.beans.take(5).toList();
 
     return Scaffold(
       backgroundColor: AppTheme.bgCream,
@@ -333,26 +416,21 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
             ),
             const SizedBox(height: 20),
 
-            // QUICK TEMPLATES
-            EditorQuickTemplatesBar(
-              onSelectTemplate: _applyTemplate,
-            ),
-            const SizedBox(height: 22),
-
-            // CATEGORY & VISUAL DRIPPER PICKER
+            // SECTION 1: COMPACT 3D METHOD & DRIPPER PICKER (NO QUICK TEMPLATES, NO TEXT CHIPS)
             EditorDripperSection(
               customDripperManual: _customDripperManual,
-              selectedDripperName: _selectedDripperName,
-              selectedCategory: _selectedCategory,
+              selectedMethodId: _selectedMethodId,
+              selectedMethodTitle: _selectedMethodTitle,
               methodController: _c.method,
-              categories: RecipeEditorTemplates.categories,
-              onSelectDripper: (d) {
+              onSelectMethod: (item) {
                 setState(() {
                   _customDripperManual = false;
-                  _selectedDripperName = d.name;
-                  _selectedCategory = d.defaultCategory;
-                  _c.method.text = d.name;
-                  if (d.defaultCategory == 'Japanese' || d.defaultCategory == 'Japanese Iced') {
+                  _selectedMethodId = item.id;
+                  _selectedMethodTitle = item.titleId;
+                  _selectedCategory = item.category;
+                  _c.method.text = item.titleId;
+                  if (item.id == 'japanese_drip' ||
+                      item.category.toLowerCase().contains('iced')) {
                     _c.ice.text = '90';
                   } else {
                     _c.ice.text = '0';
@@ -360,20 +438,10 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
                 });
               },
               onSelectManual: () => setState(() => _customDripperManual = true),
-              onCategorySelected: (label) {
-                setState(() {
-                  _selectedCategory = label;
-                  if (label == 'Japanese' || label == 'Japanese Iced') {
-                    _c.ice.text = '90';
-                  } else {
-                    _c.ice.text = '0';
-                  }
-                });
-              },
             ),
             const SizedBox(height: 22),
 
-            // SECTION 3: BEAN & TASTING NOTES
+            // SECTION 2: BEAN VISUAL CARD & ICON-ONLY TASTING NOTES
             EditorBeanNotesSection(
               titleController: _c.title,
               authorController: _c.author,
@@ -381,22 +449,14 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
               tastingController: _c.tasting,
               customBeanManual: _customBeanManual,
               selectedBeanName: _selectedBeanName,
+              selectedVariety: _selectedVariety,
+              selectedProcess: _selectedProcess,
+              selectedRoast: _selectedRoast,
               selectedNoteLabels: _selectedNoteLabels,
-              popularNotes: popularNotes,
-              popularBeans: popularBeans,
               onShowBeanModal: _showBeanSelectionModal,
               onShowNotesModal: _showTastingNotesModal,
-              onSelectPopularBean: (bean) {
-                setState(() {
-                  _customBeanManual = false;
-                  _selectedBeanName = bean.name;
-                  _selectedVariety = bean.defaultVariety;
-                  _selectedProcess = bean.process;
-                  _selectedRoast = bean.roast;
-                  _syncBeanText();
-                });
-              },
-              onToggleCustomBeanManual: () => setState(() => _customBeanManual = !_customBeanManual),
+              onToggleCustomBeanManual: () =>
+                  setState(() => _customBeanManual = !_customBeanManual),
               onToggleNote: (label) {
                 setState(() {
                   if (_selectedNoteLabels.contains(label)) {
@@ -410,7 +470,7 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
             ),
             const SizedBox(height: 22),
 
-            // SECTION 4: TECHNICAL PARAMETERS
+            // SECTION 3: TECHNICAL PARAMETERS
             EditorTechParamsSection(
               coffeeController: _c.coffee,
               tempController: _c.temp,
@@ -421,13 +481,20 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
             ),
             const SizedBox(height: 22),
 
-            // SECTION 5: GRINDER SELECTOR & CLICKS
+            // SECTION 4: GRIND SIZE COFFEE CARDS + OPTIONAL COLLAPSIBLE GRINDER
             EditorGrinderSection(
               selectedGrinder: _selectedGrinder,
               selectedGrindPreset: _selectedGrindPreset,
               currentClicks: _currentClicks,
               grindPresets: RecipeEditorTemplates.grindPresets,
               descController: _c.desc,
+              initiallyExpanded: _useSpecificGrinder,
+              onGrinderExpandedChanged: (expanded) {
+                setState(() {
+                  _useSpecificGrinder = expanded;
+                  _syncGrindText();
+                });
+              },
               onOpenGrinderPicker: _showGrinderPickerModal,
               onPresetSelected: (label) {
                 setState(() {
@@ -445,7 +512,7 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
             ),
             const SizedBox(height: 22),
 
-            // SECTION 6: BREWING STEPS
+            // SECTION 5: SMART BREWING STEPS (+5 / -5 ml & sec, 2-LINE DESC)
             EditorStepsSection(
               steps: _steps,
               autoSyncWater: _autoSyncWater,
@@ -460,6 +527,9 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
                   }
                 });
               },
+              onStepsDataChanged: () => _resyncAllSmartStepInstructions(),
+              onStepInstructionManualEdit: _markStepInstructionManual,
+              onStepResetSmartInstruction: _resetStepInstructionToSmart,
             ),
 
             const SizedBox(height: 20),
@@ -468,17 +538,26 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.primaryBrown,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                 ),
                 onPressed: _isSubmitting ? null : _submit,
                 icon: _isSubmitting
                     ? const SizedBox.shrink()
-                    : const Icon(CupertinoIcons.checkmark_seal_fill, color: Colors.white),
+                    : const Icon(
+                        CupertinoIcons.checkmark_seal_fill,
+                        color: Colors.white,
+                      ),
                 label: _isSubmitting
                     ? const CircularProgressIndicator(color: Colors.white)
                     : const Text(
                         'Simpan Resep Saya',
-                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
               ),
             ),

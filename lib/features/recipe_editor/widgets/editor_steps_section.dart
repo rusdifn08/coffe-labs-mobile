@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+
 import '../../../../theme/app_theme.dart';
 import '../models/recipe_step_draft.dart';
 import 'editor_step_card.dart';
@@ -10,6 +11,9 @@ class EditorStepsSection extends StatelessWidget {
   final VoidCallback onAddStep;
   final ValueChanged<int> onRemoveStep;
   final ValueChanged<bool?> onAutoSyncChanged;
+  final VoidCallback? onStepsDataChanged;
+  final ValueChanged<int>? onStepInstructionManualEdit;
+  final ValueChanged<int>? onStepResetSmartInstruction;
 
   const EditorStepsSection({
     super.key,
@@ -18,11 +22,14 @@ class EditorStepsSection extends StatelessWidget {
     required this.onAddStep,
     required this.onRemoveStep,
     required this.onAutoSyncChanged,
+    this.onStepsDataChanged,
+    this.onStepInstructionManualEdit,
+    this.onStepResetSmartInstruction,
   });
 
   @override
   Widget build(BuildContext context) {
-    int runningWater = 0;
+    var runningWater = 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -30,25 +37,39 @@ class EditorStepsSection extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10.0),
-              child: Text(
-                '6. Tahapan Tuangan (Steps)',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.bold),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 6.0),
+                child: Text(
+                  '5. Tahapan Tuangan (Steps)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
               ),
             ),
             TextButton.icon(
+              key: const Key('editor_add_step_btn'),
               onPressed: onAddStep,
-              icon: const Icon(CupertinoIcons.add_circled_solid, color: AppTheme.primaryBrown),
+              icon: const Icon(
+                CupertinoIcons.add_circled_solid,
+                color: AppTheme.primaryBrown,
+              ),
               label: const Text(
                 'Tambah Step',
-                style: TextStyle(color: AppTheme.primaryBrown, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  color: AppTheme.primaryBrown,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
         ),
         Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.only(bottom: 10),
           child: Row(
             children: [
               Checkbox(
@@ -58,7 +79,7 @@ class EditorStepsSection extends StatelessWidget {
               ),
               const Expanded(
                 child: Text(
-                  'Otomatis jumlahkan air step ke total air',
+                  'Otomatis jumlahkan air step ke total air & deskripsi pintar',
                   style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
                 ),
               ),
@@ -77,6 +98,13 @@ class EditorStepsSection extends StatelessWidget {
             stepWater: stepWater,
             currentTarget: currentTarget,
             onRemove: () => onRemoveStep(index),
+            onWaterOrDurationChanged: onStepsDataChanged,
+            onInstructionManualEdit: onStepInstructionManualEdit != null
+                ? () => onStepInstructionManualEdit!(index)
+                : null,
+            onResetSmartInstruction: onStepResetSmartInstruction != null
+                ? () => onStepResetSmartInstruction!(index)
+                : null,
           );
         }),
       ],

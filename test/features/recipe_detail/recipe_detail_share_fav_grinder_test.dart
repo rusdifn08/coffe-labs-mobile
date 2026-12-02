@@ -302,6 +302,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
+      // Optional grinder section is hidden by default until arrow toggle is tapped
+      expect(find.byKey(const Key('editor_grinder_expand_toggle')), findsOneWidget);
+      expect(find.byType(GrinderThumbnailImage), findsNothing);
+
+      await tester.tap(find.byKey(const Key('editor_grinder_expand_toggle')));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
       expect(find.byType(GrinderThumbnailImage), findsOneWidget);
 
       // Verify Picker modal opens & renders all 28 grinders without overflow

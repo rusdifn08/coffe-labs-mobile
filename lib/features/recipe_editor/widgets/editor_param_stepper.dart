@@ -42,19 +42,16 @@ class EditorParamStepper extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 16, color: AppTheme.primaryBrown),
-              const SizedBox(width: 6),
-              Text(
-                title,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textDark),
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(width: 4),
-                Text(
-                  '($subtitle)',
-                  style: const TextStyle(fontSize: 10, color: AppTheme.textMuted),
+              Icon(icon, size: 15, color: AppTheme.primaryBrown),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  subtitle != null ? '$title ($subtitle)' : title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textDark),
                 ),
-              ],
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -74,24 +71,29 @@ class EditorParamStepper extends StatelessWidget {
                         }
                       : null,
                   child: const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Icon(CupertinoIcons.minus, color: Colors.white, size: 16),
+                    padding: EdgeInsets.all(6),
+                    child: Icon(CupertinoIcons.minus, color: Colors.white, size: 15),
                   ),
                 ),
               ),
 
               // Value display
-              Column(
-                children: [
-                  Text(
-                    '$displayValue $unit',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryBrown,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '$displayValue $unit',
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: AppTheme.primaryBrown,
+                      ),
                     ),
                   ),
-                ],
+                ),
               ),
 
               // Plus button
@@ -107,8 +109,8 @@ class EditorParamStepper extends StatelessWidget {
                         }
                       : null,
                   child: const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: Icon(CupertinoIcons.plus, color: Colors.white, size: 16),
+                    padding: EdgeInsets.all(6),
+                    child: Icon(CupertinoIcons.plus, color: Colors.white, size: 15),
                   ),
                 ),
               ),

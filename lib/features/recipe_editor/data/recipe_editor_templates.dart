@@ -15,11 +15,42 @@ class RecipeEditorTemplates {
   ];
 
   static const List<Map<String, String>> grindPresets = [
-    {'label': 'Fine'},
-    {'label': 'Medium-Fine'},
-    {'label': 'Medium'},
-    {'label': 'Medium-Coarse'},
-    {'label': 'Coarse'},
+    {
+      'label': 'Fine',
+      'microns': '250–450 µm',
+      'desc': 'Espresso / Moka',
+      'level': '1',
+    },
+    {
+      'label': 'Medium-Fine',
+      'microns': '450–650 µm',
+      'desc': 'V60 / AeroPress',
+      'level': '2',
+    },
+    {
+      'label': 'Medium',
+      'microns': '650–850 µm',
+      'desc': 'Pour Over / Kalita',
+      'level': '3',
+    },
+    {
+      'label': 'Medium-Coarse',
+      'microns': '850–1050 µm',
+      'desc': 'Chemex / Clever',
+      'level': '4',
+    },
+    {
+      'label': 'Coarse',
+      'microns': '1050–1250 µm',
+      'desc': 'French Press',
+      'level': '5',
+    },
+    {
+      'label': 'Coarse+',
+      'microns': '1250+ µm',
+      'desc': 'Cold Brew / Steep',
+      'level': '6',
+    },
   ];
 
   static List<RecipeStepDraft> getTemplateSteps(String key) {
@@ -103,19 +134,22 @@ class RecipeEditorTemplates {
             title: 'Bloom',
             duration: '40',
             water: '50',
-            instruction: 'Tuang 50g melingkar basahi seluruh bubuk kopi, swirl 1x.',
+            instruction:
+                'Tuang 50 ml air melingkar untuk membasahi bubuk kopi selama 40 detik hingga target 50 ml.',
           ),
           RecipeStepDraft(
             title: 'Second Pour',
             duration: '40',
             water: '85',
-            instruction: 'Tuang spiral perlahan dari tengah keluar hingga 135g.',
+            instruction:
+                'Tuang 85 ml air secara spiral perlahan selama 40 detik hingga mencapai total 135 ml.',
           ),
           RecipeStepDraft(
             title: 'Final Pour & Drawdown',
             duration: '40',
             water: '90',
-            instruction: 'Tuang sisa 90g di tengah dengan debit lembut hingga total 225g.',
+            instruction:
+                'Tuang sisa 90 ml air perlahan di tengah selama 40 detik hingga total 225 ml lalu biarkan drawdown.',
           ),
         ];
     }

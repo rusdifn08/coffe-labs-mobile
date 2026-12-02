@@ -40,21 +40,29 @@ class EditorLiveSummaryBanner extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Ringkasan Kalkulasi Resep',
-                style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppTheme.accentAmber,
-                  borderRadius: BorderRadius.circular(12),
-                ),
+              const Expanded(
                 child: Text(
-                  selectedCategory,
-                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                  'Ringkasan Kalkulasi Resep',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentAmber,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    selectedCategory,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
             ],
@@ -63,11 +71,11 @@ class EditorLiveSummaryBanner extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _summaryStat('Kopi', '${coffee}g'),
-              _summaryStat('Air Panas', '${water}g'),
-              if (isIcedMethod) _summaryStat('Es Batu', '${ice}g'),
-              _summaryStat('Rasio', '1:$ratio'),
-              _summaryStat('Durasi', totalTimeFormatted),
+              Expanded(child: _summaryStat('Kopi', '${coffee}g')),
+              Expanded(child: _summaryStat('Air Panas', '${water}g')),
+              if (isIcedMethod) Expanded(child: _summaryStat('Es Batu', '${ice}g')),
+              Expanded(child: _summaryStat('Rasio', '1:$ratio')),
+              Expanded(child: _summaryStat('Durasi', totalTimeFormatted)),
             ],
           ),
         ],
@@ -76,13 +84,20 @@ class EditorLiveSummaryBanner extends StatelessWidget {
   }
 
   Widget _summaryStat(String label, String value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10)),
-        const SizedBox(height: 2),
-        Text(value, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(right: 4),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, maxLines: 1, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+            const SizedBox(height: 2),
+            Text(value, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
+          ],
+        ),
+      ),
     );
   }
 }
