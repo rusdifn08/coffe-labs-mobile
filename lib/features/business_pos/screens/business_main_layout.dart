@@ -9,10 +9,19 @@ import '../../../services/audio_service.dart';
 import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
 import '../../../widgets/notched_nav_bar_painter.dart';
+import '../../business_radar/presentation/screens/business_radar_manager_screen.dart';
+import '../../live_brew/presentation/screens/customer_live_brew_tracker_screen.dart';
+import '../../seller_store/presentation/screens/seller_store_hub_screen.dart';
+import '../../table_qr_suite/presentation/screens/all_in_one_table_qr_studio_screen.dart';
+import '../../waiter_call/presentation/controllers/waiter_call_controller.dart';
+import '../../waiter_call/presentation/screens/waiter_call_studio_screen.dart';
+import '../providers/business_enterprise_provider.dart';
+import '../services/business_stock_service.dart';
 import '../widgets/business_svg_icons.dart';
 import 'business_cashier_screen.dart';
 import 'business_dashboard_home_screen.dart';
 import 'business_display_hub_screen.dart';
+import 'business_finance_screen.dart';
 import 'business_settings_screen.dart';
 import 'business_stock_opname_screen.dart';
 
@@ -30,22 +39,64 @@ class BusinessMainLayout extends ConsumerStatefulWidget {
 
 class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
   late int _currentIndex;
+  late final Set<int> _visitedTabs;
+  bool _sidebarExpanded = true;
+  int _lowStockCount = 0;
   BusinessStoreConfig _config = BusinessStoreConfig.defaultBarConfig();
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialTabIndex.clamp(0, 4);
-    _loadConfig();
+    _currentIndex = widget.initialTabIndex.clamp(0, 10);
+    _visitedTabs = {0, _currentIndex};
+    _loadConfigAndStock();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       AppUpdateService.checkForUpdate(context: context, isManual: false);
     });
   }
 
-  Future<void> _loadConfig() async {
+  Future<void> _loadConfigAndStock() async {
     final conf = await BusinessPosApiService.fetchStoreConfig();
-    if (mounted && conf != null) {
-      setState(() => _config = conf);
+    final stock = await BusinessStockService.loadStockItems();
+    if (!mounted) return;
+    setState(() {
+      if (conf != null) _config = conf;
+      _lowStockCount = BusinessStockService.getLowStockAlertCount(stock);
+    });
+  }
+
+  Widget _buildTabPage(int index) {
+    if (index > 4 && !_visitedTabs.contains(index)) {
+      return const SizedBox.shrink();
+    }
+    switch (index) {
+      case 0:
+        return BusinessDashboardHomeScreen(
+          onNavigateToTab: _navigateToModuleTab,
+          onSwitchToPersonal: _switchToPersonal,
+        );
+      case 1:
+        return const BusinessCashierScreen(isEmbeddedInTab: true);
+      case 2:
+        return const BusinessDisplayHubScreen();
+      case 3:
+        return const BusinessStockOpnameScreen();
+      case 4:
+        return BusinessSettingsScreen(onSwitchToPersonal: _switchToPersonal);
+      case 5:
+        return const CustomerLiveBrewTrackerScreen();
+      case 6:
+        return const WaiterCallStudioScreen();
+      case 7:
+        return const BusinessFinanceScreen();
+      case 8:
+        return const BusinessRadarManagerScreen();
+      case 9:
+        return const AllInOneTableQrStudioScreen();
+      case 10:
+        return const SellerStoreHubScreen();
+      default:
+        return const SizedBox.shrink();
     }
   }
 
@@ -56,7 +107,46 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
       HapticFeedback.selectionClick();
     }
     AudioService.playClick();
-    setState(() => _currentIndex = index);
+    setState(() {
+      _visitedTabs.add(index);
+      _currentIndex = index;
+    });
+  }
+
+  void _navigateToModuleTab(int index) {
+    final mq = MediaQuery.of(context);
+    final useSideNav = mq.orientation == Orientation.landscape || mq.size.width >= 750;
+    if (useSideNav || index <= 4) {
+      _onTabSelected(index);
+      return;
+    }
+
+    HapticFeedback.selectionClick();
+    AudioService.playClick();
+    final Widget page;
+    switch (index) {
+      case 5:
+        page = const CustomerLiveBrewTrackerScreen();
+        break;
+      case 6:
+        page = const WaiterCallStudioScreen();
+        break;
+      case 7:
+        page = const BusinessFinanceScreen();
+        break;
+      case 8:
+        page = const BusinessRadarManagerScreen();
+        break;
+      case 9:
+        page = const AllInOneTableQrStudioScreen();
+        break;
+      case 10:
+        page = const SellerStoreHubScreen();
+        break;
+      default:
+        return;
+    }
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
   void _switchToPersonal() {
@@ -73,26 +163,21 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
     final isWide = mediaQuery.size.width >= 750;
     final useSideNav = isLandscape || isWide;
 
-    final pages = [
-      BusinessDashboardHomeScreen(
-        onNavigateToTab: _onTabSelected,
-        onSwitchToPersonal: _switchToPersonal,
-      ),
-      const BusinessCashierScreen(isEmbeddedInTab: true),
-      const BusinessDisplayHubScreen(),
-      const BusinessStockOpnameScreen(),
-      BusinessSettingsScreen(
-        onSwitchToPersonal: _switchToPersonal,
-      ),
-    ];
+    final pages = List<Widget>.generate(11, _buildTabPage);
 
     if (useSideNav) {
+      final canExpand = mediaQuery.size.width >= 900;
+      final isExpanded = canExpand && _sidebarExpanded;
       return Scaffold(
         backgroundColor: BusinessTheme.bgDark,
         body: Row(
           children: [
-            _buildLandscapeSideNav(),
-            const VerticalDivider(width: 1, thickness: 1, color: BusinessTheme.borderSubtle),
+            _buildLandscapeSideNav(isExpanded: isExpanded, canToggle: canExpand),
+            const VerticalDivider(
+              width: 1,
+              thickness: 1,
+              color: BusinessTheme.borderSubtle,
+            ),
             Expanded(
               child: IndexedStack(
                 index: _currentIndex,
@@ -107,63 +192,277 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
     return Scaffold(
       backgroundColor: BusinessTheme.bgDark,
       body: IndexedStack(
-        index: _currentIndex,
-        children: pages,
+        index: _currentIndex.clamp(0, 4),
+        children: pages.take(5).toList(),
       ),
       bottomNavigationBar: _buildCustomElevatedNavBar(),
     );
   }
 
-  Widget _buildLandscapeSideNav() {
-    return Container(
-      width: 82,
-      color: BusinessTheme.navBarBg,
+  Widget _buildLandscapeSideNav({
+    required bool isExpanded,
+    required bool canToggle,
+  }) {
+    final entState = ref.watch(businessEnterpriseProvider);
+    final parkedCount = entState.parkedOrders.length;
+    final waiterCalls = ref.watch(
+      waiterCallControllerProvider.select((s) => s.activeCalls.length),
+    );
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      width: isExpanded ? 228 : 82,
+      decoration: BoxDecoration(
+        color: BusinessTheme.navBarBg,
+        boxShadow: [
+          BoxShadow(
+            color: BusinessTheme.espressoPrimary.withValues(alpha: 0.05),
+            blurRadius: 16,
+            offset: const Offset(3, 0),
+          ),
+        ],
+      ),
       child: SafeArea(
         right: false,
         child: Column(
           children: [
             const SizedBox(height: 12),
-            // Customizable Cafe Logo Emblem
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              child: BusinessSvgIcon.cafeEmblem(
-                logoType: _config.logoIconType,
-                size: 42,
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Side Nav Items: Home & Kasir
-            _buildLandscapeRailItem(0, CupertinoIcons.home, CupertinoIcons.house_fill, 'Home'),
-            const SizedBox(height: 8),
-            _buildLandscapeRailItem(1, CupertinoIcons.cart, CupertinoIcons.cart_fill, 'Kasir'),
-            const SizedBox(height: 12),
-
-            // Center Elevated Display Button
-            _buildElevatedDisplayButtonLandscape(),
-            const SizedBox(height: 12),
-
-            // Side Nav Items: Stock & Settings
-            _buildLandscapeRailItem(3, CupertinoIcons.archivebox, CupertinoIcons.archivebox_fill, 'Stock'),
-            const SizedBox(height: 8),
-            _buildLandscapeRailItem(4, CupertinoIcons.gear_alt, CupertinoIcons.gear_alt_fill, 'Setting'),
-
-            const Spacer(),
-            // Quick Button back to Personal Mode
-            Tooltip(
-              message: 'Beralih ke Mode Personal',
-              child: InkWell(
-                onTap: _switchToPersonal,
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: BusinessTheme.cardElevated,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: BusinessTheme.borderHighlighted),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: isExpanded ? 14 : 8),
+              child: Row(
+                mainAxisAlignment: isExpanded
+                    ? MainAxisAlignment.spaceBetween
+                    : MainAxisAlignment.center,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      BusinessSvgIcon.cafeEmblem(
+                        logoType: _config.logoIconType,
+                        size: 38,
+                      ),
+                      if (isExpanded) ...[
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          width: 112,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _config.storeName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: BusinessTheme.textLight,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                              const Text(
+                                'BUSINESS PRO',
+                                style: TextStyle(
+                                  color: BusinessTheme.goldAccent,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 9,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                  child: const Icon(CupertinoIcons.person_crop_circle, size: 18, color: BusinessTheme.goldAccent),
+                  if (canToggle && isExpanded)
+                    IconButton(
+                      key: const Key('biz_sidebar_collapse_btn'),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Ciutkan Sidebar',
+                      onPressed: () => setState(() => _sidebarExpanded = false),
+                      icon: const Icon(
+                        Icons.menu_open_rounded,
+                        size: 19,
+                        color: BusinessTheme.textMuted,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (canToggle && !isExpanded) ...[
+              const SizedBox(height: 4),
+              IconButton(
+                key: const Key('biz_sidebar_expand_btn'),
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Lebarkan Sidebar',
+                onPressed: () => setState(() => _sidebarExpanded = true),
+                icon: const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: BusinessTheme.goldAccent,
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isExpanded ? 10 : 6,
+                  vertical: 4,
+                ),
+                children: [
+                  if (isExpanded) _sectionLabel('OPERASIONAL UTAMA'),
+                  _buildSidebarItem(
+                    index: 0,
+                    icon: CupertinoIcons.home,
+                    activeIcon: CupertinoIcons.house_fill,
+                    label: 'Home',
+                    isExpanded: isExpanded,
+                  ),
+                  _buildSidebarItem(
+                    index: 1,
+                    icon: CupertinoIcons.cart,
+                    activeIcon: CupertinoIcons.cart_fill,
+                    label: 'Kasir',
+                    badgeCount: parkedCount,
+                    badgeColor: BusinessTheme.goldAccent,
+                    isExpanded: isExpanded,
+                  ),
+                  _buildSidebarItem(
+                    index: 2,
+                    icon: CupertinoIcons.tv,
+                    activeIcon: CupertinoIcons.tv_fill,
+                    label: 'Display',
+                    isExpanded: isExpanded,
+                  ),
+                  _buildSidebarItem(
+                    index: 3,
+                    icon: CupertinoIcons.archivebox,
+                    activeIcon: CupertinoIcons.archivebox_fill,
+                    label: 'Stock',
+                    badgeCount: _lowStockCount,
+                    badgeColor: BusinessTheme.statusWarning,
+                    isExpanded: isExpanded,
+                  ),
+                  const SizedBox(height: 8),
+                  if (isExpanded) _sectionLabel('LAYANAN MEJA & TAMU'),
+                  _buildSidebarItem(
+                    index: 5,
+                    icon: CupertinoIcons.flame,
+                    activeIcon: CupertinoIcons.flame_fill,
+                    label: 'Live Brew',
+                    isExpanded: isExpanded,
+                  ),
+                  _buildSidebarItem(
+                    index: 6,
+                    icon: CupertinoIcons.bell,
+                    activeIcon: CupertinoIcons.bell_fill,
+                    label: 'Customer Call',
+                    badgeCount: waiterCalls,
+                    badgeColor: BusinessTheme.statusDanger,
+                    isExpanded: isExpanded,
+                  ),
+                  _buildSidebarItem(
+                    index: 9,
+                    icon: Icons.qr_code_2_outlined,
+                    activeIcon: Icons.qr_code_2_rounded,
+                    label: 'QR 3-in-1',
+                    isExpanded: isExpanded,
+                  ),
+                  const SizedBox(height: 8),
+                  if (isExpanded) _sectionLabel('BISNIS & KEUANGAN'),
+                  _buildSidebarItem(
+                    index: 7,
+                    icon: CupertinoIcons.chart_bar,
+                    activeIcon: CupertinoIcons.chart_bar_alt_fill,
+                    label: 'Keuangan',
+                    isExpanded: isExpanded,
+                  ),
+                  _buildSidebarItem(
+                    index: 8,
+                    icon: Icons.radar_outlined,
+                    activeIcon: Icons.radar_rounded,
+                    label: 'Radar System',
+                    isExpanded: isExpanded,
+                  ),
+                  _buildSidebarItem(
+                    index: 10,
+                    icon: Icons.storefront_outlined,
+                    activeIcon: Icons.storefront_rounded,
+                    label: 'Seller Hub',
+                    isExpanded: isExpanded,
+                  ),
+                ],
+              ),
+            ),
+
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                isExpanded ? 10 : 6,
+                2,
+                isExpanded ? 10 : 6,
+                2,
+              ),
+              child: _buildSidebarItem(
+                index: 4,
+                icon: CupertinoIcons.gear_alt,
+                activeIcon: CupertinoIcons.gear_alt_fill,
+                label: 'Setting',
+                isExpanded: isExpanded,
+              ),
+            ),
+
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                isExpanded ? 10 : 8,
+                4,
+                isExpanded ? 10 : 8,
+                10,
+              ),
+              child: Tooltip(
+                message: 'Beralih ke Mode Personal',
+                child: InkWell(
+                  onTap: _switchToPersonal,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isExpanded ? 12 : 8,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: BusinessTheme.bgDark,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: BusinessTheme.borderHighlighted),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: isExpanded
+                          ? MainAxisAlignment.start
+                          : MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          CupertinoIcons.person_crop_circle,
+                          size: 18,
+                          color: BusinessTheme.espressoPrimary,
+                        ),
+                        if (isExpanded) ...[
+                          const SizedBox(width: 8),
+                          const Expanded(
+                            child: Text(
+                              'Mode Personal',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: BusinessTheme.espressoPrimary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -173,89 +472,147 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
     );
   }
 
-  Widget _buildElevatedDisplayButtonLandscape() {
-    final isSelected = _currentIndex == 2;
-    return GestureDetector(
-      onTap: () => _onTabSelected(2),
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeOutCubic,
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isSelected
-                    ? const [Color(0xFFE5A93C), Color(0xFFF3C654)]
-                    : const [Color(0xFF9E7728), Color(0xFFD4AF37)],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: BusinessTheme.goldAccent.withValues(alpha: isSelected ? 0.45 : 0.25),
-                  blurRadius: 12,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: const Center(
-              child: Icon(CupertinoIcons.tv_fill, size: 22, color: Colors.black),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Display',
-            style: TextStyle(
-              fontSize: 9.5,
-              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-              color: isSelected ? BusinessTheme.goldAccent : BusinessTheme.textMuted,
-            ),
-          ),
-        ],
+  Widget _sectionLabel(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 4, 10, 5),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: BusinessTheme.textMutedDark,
+          fontSize: 9.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0.7,
+        ),
       ),
     );
   }
 
-  Widget _buildLandscapeRailItem(int index, IconData icon, IconData activeIcon, String label) {
+  Widget _buildSidebarItem({
+    required int index,
+    required IconData icon,
+    required IconData activeIcon,
+    required String label,
+    required bool isExpanded,
+    int badgeCount = 0,
+    Color badgeColor = BusinessTheme.goldAccent,
+  }) {
     final isSelected = _currentIndex == index;
-    return InkWell(
-      onTap: () => _onTabSelected(index),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: 66,
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? BusinessTheme.goldAccent.withValues(alpha: 0.14)
-              : Colors.transparent,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 3),
+      child: Material(
+        color: isSelected
+            ? BusinessTheme.goldAccent.withValues(alpha: 0.13)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          key: Key('biz_sidebar_item_$index'),
+          onTap: () => _onTabSelected(index),
           borderRadius: BorderRadius.circular(12),
-          border: isSelected
-              ? Border.all(color: BusinessTheme.goldAccent.withValues(alpha: 0.4), width: 0.8)
-              : null,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isSelected ? activeIcon : icon,
-              size: 20,
-              color: isSelected ? BusinessTheme.goldAccent : BusinessTheme.textMuted,
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: isExpanded ? 11 : 4,
+              vertical: isExpanded ? 9 : 7,
             ),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? BusinessTheme.goldAccent : BusinessTheme.textMuted,
-              ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: isSelected
+                  ? Border.all(
+                      color: BusinessTheme.goldAccent.withValues(alpha: 0.38),
+                      width: 1,
+                    )
+                  : null,
             ),
-          ],
+            child: isExpanded
+                ? Row(
+                    children: [
+                      Icon(
+                        isSelected ? activeIcon : icon,
+                        size: 19,
+                        color: isSelected
+                            ? BusinessTheme.goldAccent
+                            : BusinessTheme.textMuted,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                            color: isSelected
+                                ? BusinessTheme.espressoPrimary
+                                : BusinessTheme.textSecondary,
+                          ),
+                        ),
+                      ),
+                      if (badgeCount > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: badgeColor,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '$badgeCount',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                    ],
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Icon(
+                            isSelected ? activeIcon : icon,
+                            size: 20,
+                            color: isSelected
+                                ? BusinessTheme.goldAccent
+                                : BusinessTheme.textMuted,
+                          ),
+                          if (badgeCount > 0)
+                            Positioned(
+                              right: -6,
+                              top: -4,
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: badgeColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 9,
+                          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                          color: isSelected
+                              ? BusinessTheme.goldAccent
+                              : BusinessTheme.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
@@ -270,7 +627,6 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
           clipBehavior: Clip.none,
           alignment: Alignment.center,
           children: [
-            // Custom Notched/Scoop NavBar Background (Mode Business Dark Espresso & Border)
             Positioned.fill(
               child: CustomPaint(
                 painter: const NotchedNavBarPainter(
@@ -284,8 +640,6 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
                 ),
               ),
             ),
-
-            // 4 Side Navigation Items (Home, Kasir | Stock, Setting)
             Positioned.fill(
               child: Row(
                 children: [
@@ -301,7 +655,6 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
                     activeIcon: CupertinoIcons.cart_fill,
                     label: 'Kasir',
                   ),
-                  // Spacer center untuk Scoop Notch dan Tombol Display
                   const SizedBox(width: 88),
                   _buildSideNavItem(
                     index: 3,
@@ -318,8 +671,6 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
                 ],
               ),
             ),
-
-            // Elevated Center "Display" Button dengan Notch Scoop
             Positioned(
               top: -24,
               child: _buildElevatedDisplayButton(),
@@ -350,13 +701,17 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: isSelected
-                    ? const [Color(0xFFE5A93C), Color(0xFFF3C654)]
-                    : const [Color(0xFF9E7728), Color(0xFFD4AF37)],
+                    ? const [Color(0xFFC26A1B), Color(0xFFF59E0B)]
+                    : const [Color(0xFF4E2710), Color(0xFF8D4925)],
               ),
+              border: Border.all(color: Colors.white, width: 3),
               boxShadow: [
                 BoxShadow(
-                  color: BusinessTheme.goldAccent.withValues(alpha: isSelected ? 0.45 : 0.25),
-                  blurRadius: 14,
+                  color: (isSelected
+                          ? BusinessTheme.goldAccent
+                          : BusinessTheme.espressoPrimary)
+                      .withValues(alpha: 0.3),
+                  blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
               ],
@@ -365,11 +720,11 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
               child: Icon(
                 CupertinoIcons.tv_fill,
                 size: 24,
-                color: Colors.black,
+                color: Colors.white,
               ),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             'Display',
             style: TextStyle(
@@ -410,7 +765,7 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
               label,
               style: TextStyle(
                 fontSize: 10,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
                 color: isSelected ? BusinessTheme.goldAccent : BusinessTheme.textMuted,
               ),
             ),

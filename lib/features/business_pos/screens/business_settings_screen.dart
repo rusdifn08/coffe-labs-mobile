@@ -6,8 +6,10 @@ import '../../../providers/workspace_mode_provider.dart';
 import '../../../services/app_update_service.dart';
 import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
+import '../providers/business_enterprise_provider.dart';
 import '../services/thermal_receipt_service.dart';
 import '../widgets/add_menu_item_modal.dart';
+import '../widgets/business_home_card_settings_sheet.dart';
 import '../widgets/business_svg_icons.dart';
 import '../widgets/manage_menu_modal.dart';
 import '../widgets/receipt_preview_modal.dart';
@@ -60,7 +62,7 @@ class _BusinessSettingsScreenState
             SizedBox(width: 10),
             Text(
               'Kembali ke Mode Personal?',
-              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+              style: TextStyle(color: BusinessTheme.textLight, fontSize: 16, fontWeight: FontWeight.bold),
             ),
           ],
         ),
@@ -71,7 +73,7 @@ class _BusinessSettingsScreenState
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Tetap di Bisnis', style: TextStyle(color: Colors.white60)),
+            child: const Text('Tetap di Bisnis', style: TextStyle(color: BusinessTheme.textMuted)),
           ),
           ElevatedButton(
             onPressed: () {
@@ -80,8 +82,8 @@ class _BusinessSettingsScreenState
               widget.onSwitchToPersonal?.call();
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: BusinessTheme.goldAccent,
-              foregroundColor: Colors.black,
+              backgroundColor: BusinessTheme.espressoPrimary,
+              foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             child: const Text('Beralih ke Personal', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -140,17 +142,19 @@ class _BusinessSettingsScreenState
   }
 
   void _openShiftSummary() {
+    final ent = ref.read(businessEnterpriseProvider);
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => ShiftSummaryScreen(
-          totalSales: 1845000,
-          totalOrders: 48,
-          cashTotal: 720000,
-          qrisTotal: 965000,
-          cardTotal: 160000,
-          discountTotal: 45000,
-          onResetShift: () {},
+          totalSales: ent.totalSalesRp,
+          totalOrders: ent.totalOrdersCount,
+          cashTotal: ent.cashTotalRp,
+          qrisTotal: ent.qrisTotalRp,
+          cardTotal: ent.cardTotalRp,
+          discountTotal: ent.discountTotalRp,
+          onResetShift: () =>
+              ref.read(businessEnterpriseProvider.notifier).resetShiftCounters(),
         ),
       ),
     );
@@ -161,7 +165,8 @@ class _BusinessSettingsScreenState
     return Scaffold(
       backgroundColor: BusinessTheme.bgDark,
       appBar: AppBar(
-        backgroundColor: BusinessTheme.bgSurface,
+        backgroundColor: BusinessTheme.cardBg,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: const Row(
           children: [
@@ -189,25 +194,29 @@ class _BusinessSettingsScreenState
                 children: [
                   // 1. Prominent Mode Switcher Card to Mode Personal
                   _buildModePersonalSwitcherCard(),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
 
                   // 2. Outlet & Store Profile
                   _buildStoreProfileCard(),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
 
-                  // 3. Hardware & Peripherals (Printer, Kiosk PIN)
+                  // 3. Enterprise Cafe Controls (Target, Tax, Service, Roster, Home Cards)
+                  _buildEnterpriseControlsCard(),
+                  const SizedBox(height: 18),
+
+                  // 4. Hardware & Peripherals (Printer, Kiosk PIN)
                   _buildHardwareCard(),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
 
-                  // 4. Menu & Catalog Management Shortcuts
+                  // 5. Menu & Catalog Management Shortcuts
                   _buildMenuManagementCard(),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
 
-                  // 5. Shift & Cashier Audit
+                  // 6. Shift & Cashier Audit
                   _buildShiftAuditCard(),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
 
-                  // 6. OTA & System Updates
+                  // 7. OTA & System Updates
                   _buildOtaUpdateCard(),
                   const SizedBox(height: 36),
                 ],
@@ -220,19 +229,19 @@ class _BusinessSettingsScreenState
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF262016), Color(0xFF171513)],
+          colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: BusinessTheme.goldAccent.withValues(alpha: 0.5),
+          color: BusinessTheme.goldAccent.withValues(alpha: 0.45),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: BusinessTheme.goldAccent.withValues(alpha: 0.14),
-            blurRadius: 18,
+            color: BusinessTheme.goldAccent.withValues(alpha: 0.12),
+            blurRadius: 16,
             offset: const Offset(0, 4),
           ),
         ],
@@ -265,7 +274,7 @@ class _BusinessSettingsScreenState
                     Text(
                       'Beralih Workspace',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: BusinessTheme.textLight,
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
                       ),
@@ -305,11 +314,128 @@ class _BusinessSettingsScreenState
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: BusinessTheme.goldAccent,
-                foregroundColor: Colors.black,
+                backgroundColor: BusinessTheme.espressoPrimary,
+                foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEnterpriseControlsCard() {
+    final ent = ref.watch(businessEnterpriseProvider);
+    final notifier = ref.read(businessEnterpriseProvider.notifier);
+    final nf = ThermalReceiptService.formatCurrency;
+
+    return Container(
+      decoration: BusinessTheme.cardDecoration(),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'KONTROL ENTERPRISE KEDAI & SHIFT',
+                  style: TextStyle(
+                    color: BusinessTheme.goldAccent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => showBusinessHomeCardSettingsSheet(context),
+                icon: const Icon(Icons.tune_rounded, size: 15),
+                label: const Text(
+                  'Atur Kartu Home',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _buildInfoRow(
+            label: 'Target Omset Harian',
+            value: nf(ent.settings.dailyTargetRp),
+            icon: Icons.flag_rounded,
+            valueColor: BusinessTheme.statusSuccess,
+          ),
+          const SizedBox(height: 8),
+          _buildInfoRow(
+            label: 'Modal Laci Awal (Petty Cash)',
+            value: nf(ent.settings.openingCashRp),
+            icon: Icons.account_balance_wallet_outlined,
+          ),
+          const SizedBox(height: 8),
+          _buildInfoRow(
+            label: 'Pajak PB1 & Service Charge',
+            value:
+                'PB1 ${ent.settings.taxPercent.toStringAsFixed(0)}% • Service ${ent.settings.serviceChargePercent.toStringAsFixed(0)}%',
+            icon: CupertinoIcons.percent,
+          ),
+          const SizedBox(height: 12),
+          const Text(
+            'Barista Bertugas Saat Ini',
+            style: TextStyle(
+              color: BusinessTheme.textSecondary,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: ent.settings.baristaRoster.map((name) {
+              final active = ent.settings.activeBaristaName == name;
+              return ChoiceChip(
+                label: Text(
+                  name,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: active ? Colors.white : BusinessTheme.textSecondary,
+                  ),
+                ),
+                selected: active,
+                selectedColor: BusinessTheme.espressoPrimary,
+                backgroundColor: BusinessTheme.bgDark,
+                onSelected: (_) => notifier.updateSettings(
+                  ent.settings.copyWith(activeBaristaName: name),
+                ),
+              );
+            }).toList(),
+          ),
+          const Divider(height: 20, color: BusinessTheme.borderSubtle),
+          Material(
+            type: MaterialType.transparency,
+            child: SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              activeTrackColor: BusinessTheme.statusSuccess,
+              title: const Text(
+                'Auto-Deduct Stok Saat Checkout POS',
+                style: TextStyle(
+                  color: BusinessTheme.textLight,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              subtitle: const Text(
+                'Kurangi stok biji kopi & susu otomatis setiap transaksi lunas',
+                style: TextStyle(color: BusinessTheme.textMuted, fontSize: 11),
+              ),
+              value: ent.settings.autoDeductStock,
+              onChanged: (v) => notifier.updateSettings(
+                ent.settings.copyWith(autoDeductStock: v),
               ),
             ),
           ),
@@ -367,7 +493,7 @@ class _BusinessSettingsScreenState
                   children: [
                     Text(
                       _config.storeName,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                      style: const TextStyle(color: BusinessTheme.textLight, fontWeight: FontWeight.bold, fontSize: 14),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -419,7 +545,7 @@ class _BusinessSettingsScreenState
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
           title: const Text(
             'Ubah Identitas Kafe / Resto',
-            style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+            style: TextStyle(color: BusinessTheme.textLight, fontSize: 16, fontWeight: FontWeight.bold),
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -433,12 +559,12 @@ class _BusinessSettingsScreenState
                 const SizedBox(height: 6),
                 TextField(
                   controller: nameController,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14),
+                  style: const TextStyle(color: BusinessTheme.textLight, fontWeight: FontWeight.bold, fontSize: 14),
                   decoration: InputDecoration(
                     hintText: 'Contoh: Kopi Kenangan Bar, Specialty Brew...',
-                    hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
+                    hintStyle: const TextStyle(color: BusinessTheme.textMutedDark, fontSize: 13),
                     filled: true,
-                    fillColor: BusinessTheme.bgSurface,
+                    fillColor: BusinessTheme.bgDark,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                   ),
                 ),
@@ -450,12 +576,12 @@ class _BusinessSettingsScreenState
                 const SizedBox(height: 6),
                 TextField(
                   controller: taglineController,
-                  style: const TextStyle(color: Colors.white, fontSize: 13),
+                  style: const TextStyle(color: BusinessTheme.textLight, fontSize: 13),
                   decoration: InputDecoration(
                     hintText: 'Contoh: Specialty Coffee Bar & Artisan Bakery',
-                    hintStyle: const TextStyle(color: Colors.white38, fontSize: 12),
+                    hintStyle: const TextStyle(color: BusinessTheme.textMutedDark, fontSize: 12),
                     filled: true,
-                    fillColor: BusinessTheme.bgSurface,
+                    fillColor: BusinessTheme.bgDark,
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                   ),
                 ),
@@ -477,7 +603,7 @@ class _BusinessSettingsScreenState
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                         decoration: BoxDecoration(
-                          color: isSelected ? BusinessTheme.goldAccent.withValues(alpha: 0.18) : BusinessTheme.bgSurface,
+                          color: isSelected ? BusinessTheme.goldAccent.withValues(alpha: 0.14) : BusinessTheme.bgDark,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isSelected ? BusinessTheme.goldAccent : BusinessTheme.borderSubtle,
@@ -492,7 +618,7 @@ class _BusinessSettingsScreenState
                             Text(
                               opt['label']!,
                               style: TextStyle(
-                                color: isSelected ? BusinessTheme.goldAccent : BusinessTheme.textLight,
+                                color: isSelected ? BusinessTheme.espressoPrimary : BusinessTheme.textSecondary,
                                 fontSize: 11,
                                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                               ),
@@ -509,7 +635,7 @@ class _BusinessSettingsScreenState
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal', style: TextStyle(color: Colors.white60)),
+              child: const Text('Batal', style: TextStyle(color: BusinessTheme.textMuted)),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -528,8 +654,8 @@ class _BusinessSettingsScreenState
                 }
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: BusinessTheme.goldAccent,
-                foregroundColor: Colors.black,
+                backgroundColor: BusinessTheme.espressoPrimary,
+                foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               child: const Text('Simpan Perubahan', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -559,7 +685,7 @@ class _BusinessSettingsScreenState
           const SizedBox(height: 14),
           Row(
             children: [
-              const Icon(CupertinoIcons.printer, color: Colors.white70, size: 20),
+              const Icon(CupertinoIcons.printer, color: BusinessTheme.textSecondary, size: 20),
               const SizedBox(width: 12),
               const Expanded(
                 child: Column(
@@ -567,7 +693,7 @@ class _BusinessSettingsScreenState
                   children: [
                     Text(
                       'Printer Thermal Bluetooth',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                      style: TextStyle(color: BusinessTheme.textLight, fontWeight: FontWeight.bold, fontSize: 13),
                     ),
                     SizedBox(height: 2),
                     Text(
@@ -641,10 +767,10 @@ class _BusinessSettingsScreenState
                     child: const Icon(CupertinoIcons.square_grid_2x2_fill, color: BusinessTheme.goldAccent, size: 18),
                   ),
                   title: const Text('Kelola & Urutkan Menu',
-                      style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                      style: TextStyle(color: BusinessTheme.textLight, fontSize: 13, fontWeight: FontWeight.bold)),
                   subtitle: const Text('Atur urutan tampil, ketersediaan, dan harga menu',
                       style: TextStyle(color: BusinessTheme.textMuted, fontSize: 11)),
-                  trailing: const Icon(CupertinoIcons.chevron_right, color: Colors.white38, size: 16),
+                  trailing: const Icon(CupertinoIcons.chevron_right, color: BusinessTheme.textMutedDark, size: 16),
                   onTap: _openManageMenu,
                 ),
                 const Divider(height: 1, color: BusinessTheme.borderSubtle),
@@ -660,10 +786,10 @@ class _BusinessSettingsScreenState
                     child: const Icon(CupertinoIcons.plus_circle_fill, color: BusinessTheme.statusSuccess, size: 18),
                   ),
                   title: const Text('Tambah Menu Baru',
-                      style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                      style: TextStyle(color: BusinessTheme.textLight, fontSize: 13, fontWeight: FontWeight.bold)),
                   subtitle: const Text('Upload aset foto berlatar transparan atau pilih katalog',
                       style: TextStyle(color: BusinessTheme.textMuted, fontSize: 11)),
-                  trailing: const Icon(CupertinoIcons.chevron_right, color: Colors.white38, size: 16),
+                  trailing: const Icon(CupertinoIcons.chevron_right, color: BusinessTheme.textMutedDark, size: 16),
                   onTap: _openAddMenu,
                 ),
               ],
@@ -705,10 +831,10 @@ class _BusinessSettingsScreenState
                 child: const Icon(CupertinoIcons.doc_text_fill, color: Color(0xFFF472B6), size: 18),
               ),
               title: const Text('Laporan Shift Hari Ini',
-                  style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                  style: TextStyle(color: BusinessTheme.textLight, fontSize: 13, fontWeight: FontWeight.bold)),
               subtitle: const Text('Lihat rincian Cash, QRIS, EDC, dan total diskon',
                   style: TextStyle(color: BusinessTheme.textMuted, fontSize: 11)),
-              trailing: const Icon(CupertinoIcons.chevron_right, color: Colors.white38, size: 16),
+              trailing: const Icon(CupertinoIcons.chevron_right, color: BusinessTheme.textMutedDark, size: 16),
               onTap: _openShiftSummary,
             ),
           ),
@@ -771,9 +897,9 @@ class _BusinessSettingsScreenState
           const SizedBox(height: 14),
           _buildInfoRow(
             label: 'Versi Aplikasi POS',
-            value: 'v2.5.1 (Build #9)',
+            value: 'v2.5.5 (Enterprise Bright)',
             icon: CupertinoIcons.info_circle_fill,
-            valueColor: Colors.white,
+            valueColor: BusinessTheme.textLight,
           ),
           const SizedBox(height: 8),
           _buildInfoRow(
@@ -787,7 +913,7 @@ class _BusinessSettingsScreenState
             label: 'Mode Update Kiosk',
             value: 'Silent Background & Force OTA',
             icon: CupertinoIcons.device_laptop,
-            valueColor: Colors.white70,
+            valueColor: BusinessTheme.textSecondary,
           ),
           const SizedBox(height: 16),
           SizedBox(

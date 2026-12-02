@@ -1,0 +1,556 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../theme/business_theme.dart';
+import '../providers/business_enterprise_provider.dart';
+import 'business_enterprise_feature_card.dart';
+
+Future<void> showBusinessHomeCardSettingsSheet(
+  BuildContext context, {
+  String? focusCardId,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
+    builder: (_) => _BusinessHomeCardSettingsSheet(focusCardId: focusCardId),
+  );
+}
+
+class _BusinessHomeCardSettingsSheet extends ConsumerStatefulWidget {
+  final String? focusCardId;
+
+  const _BusinessHomeCardSettingsSheet({this.focusCardId});
+
+  @override
+  ConsumerState<_BusinessHomeCardSettingsSheet> createState() =>
+      _BusinessHomeCardSettingsSheetState();
+}
+
+class _BusinessHomeCardSettingsSheetState
+    extends ConsumerState<_BusinessHomeCardSettingsSheet> {
+  late final TextEditingController _targetCtrl;
+  late final TextEditingController _taxCtrl;
+  late final TextEditingController _serviceCtrl;
+  late final TextEditingController _subtitleCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    final st = ref.read(businessEnterpriseProvider);
+    _targetCtrl = TextEditingController(text: st.settings.dailyTargetRp.toString());
+    _taxCtrl = TextEditingController(text: st.settings.taxPercent.toStringAsFixed(0));
+    _serviceCtrl =
+        TextEditingController(text: st.settings.serviceChargePercent.toStringAsFixed(0));
+
+    final focusPref = widget.focusCardId == null
+        ? null
+        : st.cardPrefs.where((c) => c.id == widget.focusCardId).firstOrNull;
+    _subtitleCtrl = TextEditingController(text: focusPref?.customSubtitle ?? '');
+  }
+
+  @override
+  void dispose() {
+    _targetCtrl.dispose();
+    _taxCtrl.dispose();
+    _serviceCtrl.dispose();
+    _subtitleCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveTargetsAndFocus() async {
+    final notifier = ref.read(businessEnterpriseProvider.notifier);
+    final cur = ref.read(businessEnterpriseProvider).settings;
+    final target = int.tryParse(_targetCtrl.text.trim()) ?? cur.dailyTargetRp;
+    final tax = double.tryParse(_taxCtrl.text.trim()) ?? cur.taxPercent;
+    final svc = double.tryParse(_serviceCtrl.text.trim()) ?? cur.serviceChargePercent;
+
+    await notifier.updateSettings(
+      cur.copyWith(
+        dailyTargetRp: target.clamp(100000, 500000000),
+        taxPercent: tax.clamp(0, 25),
+        serviceChargePercent: svc.clamp(0, 25),
+      ),
+    );
+    if (widget.focusCardId != null) {
+      await notifier.updateCardStyle(
+        widget.focusCardId!,
+        customSubtitle: _subtitleCtrl.text.trim(),
+      );
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pengaturan Dashboard & Kartu Bisnis disimpan!'),
+          backgroundColor: BusinessTheme.statusSuccess,
+        ),
+      );
+      Navigator.pop(context);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(businessEnterpriseProvider);
+    final notifier = ref.read(businessEnterpriseProvider.notifier);
+    final cards = state.orderedAllCards;
+    final focusMeta =
+        widget.focusCardId != null ? BusinessModuleMeta.byId(widget.focusCardId!) : null;
+    final focusPref = widget.focusCardId != null
+        ? cards.where((c) => c.id == widget.focusCardId).firstOrNull
+        : null;
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.9,
+      ),
+      decoration: const BoxDecoration(
+        color: BusinessTheme.modalBg,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        20 +
+            MediaQuery.of(context).viewInsets.bottom +
+            MediaQuery.of(context).viewPadding.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 42,
+            height: 4,
+            decoration: BoxDecoration(
+              color: BusinessTheme.borderHighlighted,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: BusinessTheme.goldAccent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.tune_rounded,
+                  color: BusinessTheme.goldAccent,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pengaturan Kartu & Dashboard Home',
+                      style: TextStyle(
+                        color: BusinessTheme.textLight,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'Sesuaikan tata letak kartu, warna aksen & target harian',
+                      style: TextStyle(
+                        color: BusinessTheme.textMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: () => notifier.resetCardsToDefault(),
+                child: const Text(
+                  'Reset',
+                  style: TextStyle(
+                    color: BusinessTheme.goldAccent,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (focusMeta != null && focusPref != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: BusinessTheme.bgDark,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: BusinessTheme.borderHighlighted),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Kustomisasi Cepat: ${focusMeta.title}',
+                            style: const TextStyle(
+                              color: BusinessTheme.textLight,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Warna Aksen Kartu',
+                            style: TextStyle(
+                              color: BusinessTheme.textSecondary,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: List.generate(
+                              BusinessTheme.featureAccentPalette.length,
+                              (idx) {
+                                final col = BusinessTheme.featureAccentPalette[idx];
+                                final selected = focusPref.accentIndex == idx;
+                                return GestureDetector(
+                                  key: Key('cfg_color_dot_$idx'),
+                                  onTap: () => notifier.updateCardStyle(
+                                    focusMeta.id,
+                                    accentIndex: idx,
+                                  ),
+                                  child: Container(
+                                    width: 28,
+                                    height: 28,
+                                    margin: const EdgeInsets.only(right: 8),
+                                    decoration: BoxDecoration(
+                                      color: col,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: selected
+                                            ? BusinessTheme.textLight
+                                            : Colors.white,
+                                        width: selected ? 2.5 : 1.5,
+                                      ),
+                                    ),
+                                    child: selected
+                                        ? const Icon(
+                                            Icons.check,
+                                            size: 14,
+                                            color: Colors.white,
+                                          )
+                                        : null,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: _subtitleCtrl,
+                            decoration: InputDecoration(
+                              labelText: 'Catatan / Subjudul Kartu (Opsional)',
+                              hintText: focusMeta.defaultSubtitle,
+                              isDense: true,
+                              filled: true,
+                              fillColor: Colors.white,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
+                  // 1. Target & Layout Switches
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: BusinessTheme.bgDark,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: BusinessTheme.borderSubtle),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'TAMPILAN & TARGET HARIAN',
+                          style: TextStyle(
+                            color: BusinessTheme.goldAccent,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Material(
+                          type: MaterialType.transparency,
+                          child: Column(
+                            children: [
+                              SwitchListTile.adaptive(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                activeTrackColor: BusinessTheme.goldAccent,
+                                title: const Text(
+                                  'Tampilkan Analitik Jam Sibuk & Top Menu',
+                                  style: TextStyle(
+                                    color: BusinessTheme.textLight,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                value: state.settings.showOperationalInsights,
+                                onChanged: (v) => notifier.updateSettings(
+                                  state.settings.copyWith(showOperationalInsights: v),
+                                ),
+                              ),
+                              SwitchListTile.adaptive(
+                                contentPadding: EdgeInsets.zero,
+                                dense: true,
+                                activeTrackColor: BusinessTheme.goldAccent,
+                                title: const Text(
+                                  'Grid Kartu 2 Kolom di Ponsel (Kompak)',
+                                  style: TextStyle(
+                                    color: BusinessTheme.textLight,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                value: state.settings.compactCardGrid,
+                                onChanged: (v) => notifier.updateSettings(
+                                  state.settings.copyWith(compactCardGrid: v),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: TextField(
+                                controller: _targetCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: InputDecoration(
+                                  labelText: 'Target Omset / Hari (Rp)',
+                                  isDense: true,
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _taxCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: InputDecoration(
+                                  labelText: 'Pajak %',
+                                  isDense: true,
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _serviceCtrl,
+                                keyboardType: TextInputType.number,
+                                decoration: InputDecoration(
+                                  labelText: 'Service %',
+                                  isDense: true,
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 2. Module Card Visibility, Pin & Order List
+                  const Text(
+                    'KELOLA KARTU MODUL BISNIS',
+                    style: TextStyle(
+                      color: BusinessTheme.goldAccent,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  ...cards.map((pref) {
+                    final meta = BusinessModuleMeta.byId(pref.id);
+                    final accent = BusinessTheme.featureAccentPalette[
+                        pref.accentIndex % BusinessTheme.featureAccentPalette.length];
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: pref.isVisible ? BusinessTheme.bgDark : const Color(0xFFF3F4F6),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: pref.isPinned
+                              ? accent.withValues(alpha: 0.5)
+                              : BusinessTheme.borderSubtle,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Icon(meta.icon, color: accent, size: 17),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  meta.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: BusinessTheme.textLight,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    children: List.generate(
+                                      BusinessTheme.featureAccentPalette.length,
+                                      (idx) {
+                                        final c = BusinessTheme.featureAccentPalette[idx];
+                                        final active = pref.accentIndex == idx;
+                                        return GestureDetector(
+                                          onTap: () => notifier.updateCardStyle(
+                                            pref.id,
+                                            accentIndex: idx,
+                                          ),
+                                          child: Container(
+                                            width: 13,
+                                            height: 13,
+                                            margin: const EdgeInsets.only(right: 5, top: 4),
+                                            decoration: BoxDecoration(
+                                              color: c,
+                                              shape: BoxShape.circle,
+                                              border: active
+                                                  ? Border.all(
+                                                      color: BusinessTheme.textLight,
+                                                      width: 1.5,
+                                                    )
+                                                  : null,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            key: Key('cfg_pin_${pref.id}'),
+                            tooltip: 'Sematkan di Atas',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                            icon: Icon(
+                              pref.isPinned
+                                  ? CupertinoIcons.pin_fill
+                                  : CupertinoIcons.pin,
+                              size: 16,
+                              color: pref.isPinned ? accent : BusinessTheme.textMuted,
+                            ),
+                            onPressed: () => notifier.toggleCardPinned(pref.id),
+                          ),
+                          IconButton(
+                            tooltip: 'Naikkan',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                            icon: const Icon(
+                              Icons.arrow_upward_rounded,
+                              size: 17,
+                              color: BusinessTheme.textSecondary,
+                            ),
+                            onPressed: () => notifier.moveCard(pref.id, -1),
+                          ),
+                          IconButton(
+                            tooltip: 'Turunkan',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+                            icon: const Icon(
+                              Icons.arrow_downward_rounded,
+                              size: 17,
+                              color: BusinessTheme.textSecondary,
+                            ),
+                            onPressed: () => notifier.moveCard(pref.id, 1),
+                          ),
+                          Switch.adaptive(
+                            key: Key('cfg_vis_${pref.id}'),
+                            activeTrackColor: accent,
+                            value: pref.isVisible,
+                            onChanged: (_) => notifier.toggleCardVisibility(pref.id),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              key: const Key('cfg_save_cards_btn'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: BusinessTheme.espressoPrimary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: _saveTargetsAndFocus,
+              child: const Text(
+                'Simpan Pengaturan Dashboard',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

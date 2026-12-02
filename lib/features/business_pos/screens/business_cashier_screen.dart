@@ -17,6 +17,8 @@ import '../widgets/receipt_preview_modal.dart';
 import '../widgets/business_menu_asset_image.dart';
 import '../widgets/business_svg_icons.dart';
 import '../../../theme/business_theme.dart';
+import '../models/business_enterprise_models.dart';
+import '../providers/business_enterprise_provider.dart';
 import '../../live_brew/presentation/controllers/barista_live_transmitter_controller.dart';
 import '../../live_brew/presentation/controllers/live_brew_mirror_controller.dart';
 import '../../live_brew/presentation/widgets/table_qr_manager_modal.dart';
@@ -39,14 +41,8 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
   bool _isLoading = true;
   int _discountAmount = 0;
   String _discountReason = '';
-
-  // Akumulator Metrik Shift Barista
-  int _shiftTotalSales = 0;
-  int _shiftTotalOrders = 0;
-  int _shiftCashTotal = 0;
-  int _shiftQrisTotal = 0;
-  int _shiftCardTotal = 0;
-  int _shiftDiscountTotal = 0;
+  String _orderType = 'Dine-In';
+  final String _tableLabel = 'Meja 01';
 
   @override
   void initState() {
@@ -95,27 +91,157 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
   }
 
   void _openShiftSummary() {
+    final ent = ref.read(businessEnterpriseProvider);
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => ShiftSummaryScreen(
-          totalSales: _shiftTotalSales,
-          totalOrders: _shiftTotalOrders,
-          cashTotal: _shiftCashTotal,
-          qrisTotal: _shiftQrisTotal,
-          cardTotal: _shiftCardTotal,
-          discountTotal: _shiftDiscountTotal,
+          totalSales: ent.totalSalesRp,
+          totalOrders: ent.totalOrdersCount,
+          cashTotal: ent.cashTotalRp,
+          qrisTotal: ent.qrisTotalRp,
+          cardTotal: ent.cardTotalRp,
+          discountTotal: ent.discountTotalRp,
           onResetShift: () {
-            setState(() {
-              _shiftTotalSales = 0;
-              _shiftTotalOrders = 0;
-              _shiftCashTotal = 0;
-              _shiftQrisTotal = 0;
-              _shiftCardTotal = 0;
-              _shiftDiscountTotal = 0;
-            });
+            ref.read(businessEnterpriseProvider.notifier).resetShiftCounters();
           },
         ),
+      ),
+    );
+  }
+
+  Future<void> _parkCurrentOrder() async {
+    final cart = ref.read(posCartProvider);
+    if (cart.items.isEmpty) return;
+
+    final order = ParkedPosOrder(
+      id: 'hold_${DateTime.now().microsecondsSinceEpoch}',
+      tableLabel: _orderType == 'Dine-In' ? _tableLabel : _orderType,
+      orderType: _orderType,
+      customerName: cart.customerName ?? 'Tamu $_tableLabel',
+      itemsJson: cart.items.map((i) => i.toJson()).toList(),
+      discountAmount: _discountAmount,
+      totalEstimateRp: (cart.subtotal - _discountAmount).clamp(0, 999999999),
+      createdAt: DateTime.now(),
+    );
+    await ref.read(businessEnterpriseProvider.notifier).parkOrder(order);
+    ref.read(posCartProvider.notifier).clearCart();
+    setState(() {
+      _discountAmount = 0;
+      _discountReason = '';
+    });
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Order ${order.tableLabel} disimpan sementara (Hold)!'),
+          backgroundColor: BusinessTheme.goldAccent,
+        ),
+      );
+    }
+  }
+
+  void _openParkedOrdersSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Consumer(
+        builder: (ctx, ref, _) {
+          final parked = ref.watch(businessEnterpriseProvider).parkedOrders;
+          return Container(
+            decoration: const BoxDecoration(
+              color: BusinessTheme.modalBg,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Antrian Order Tersimpan (Hold)',
+                  style: TextStyle(
+                    color: BusinessTheme.textLight,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (parked.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 18),
+                    child: Text(
+                      'Belum ada order yang di-hold.',
+                      style: TextStyle(color: BusinessTheme.textMuted),
+                    ),
+                  )
+                else
+                  ...parked.map((o) {
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BusinessTheme.cardDecoration(borderRadius: 14),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${o.tableLabel} • ${o.customerName}',
+                                  style: const TextStyle(
+                                    color: BusinessTheme.textLight,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                                Text(
+                                  '${o.itemsJson.length} jenis item • ${ThermalReceiptService.formatCurrency(o.totalEstimateRp)}',
+                                  style: const TextStyle(
+                                    color: BusinessTheme.textMuted,
+                                    fontSize: 11.5,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: BusinessTheme.espressoPrimary,
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () {
+                              final cartCtrl = ref.read(posCartProvider.notifier);
+                              cartCtrl.clearCart();
+                              for (final raw in o.itemsJson) {
+                                final parsed = PosCartItem.fromJson(raw);
+                                for (int q = 0; q < parsed.quantity; q++) {
+                                  cartCtrl.addItem(
+                                    parsed.menuItem,
+                                    modifiers: parsed.modifiers,
+                                  );
+                                }
+                              }
+                              cartCtrl.setCustomerName(o.customerName);
+                              setState(() {
+                                _orderType = o.orderType;
+                                _discountAmount = o.discountAmount;
+                              });
+                              ref
+                                  .read(businessEnterpriseProvider.notifier)
+                                  .removeParkedOrder(o.id);
+                              Navigator.pop(ctx);
+                            },
+                            child: const Text('Muat ke Kasir'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -140,11 +266,15 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
     final cart = ref.read(posCartProvider);
     if (cart.items.isEmpty) return;
 
+    final entSettings = ref.read(businessEnterpriseProvider).settings;
     final subtotal = cart.subtotal;
-    final finalTotal = (subtotal - _discountAmount).clamp(0, 999999999);
+    final taxAndServiceRate =
+        (entSettings.taxPercent + entSettings.serviceChargePercent) / 100.0;
+    final taxNominal = (subtotal * taxAndServiceRate).round();
+    final finalTotal = (subtotal - _discountAmount + taxNominal).clamp(0, 999999999);
 
     final success = await BusinessPosApiService.submitPosOrder({
-      'customer_name': cart.customerName ?? 'Bar Customer',
+      'customer_name': cart.customerName ?? '$_orderType ($_tableLabel)',
       'payment_method': cart.paymentMethod,
       'items': cart.items
           .map((i) => {
@@ -159,25 +289,24 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
 
     if (mounted) {
       if (success) {
-        // Akumulasi data shift kasir
-        setState(() {
-          _shiftTotalSales += finalTotal;
-          _shiftTotalOrders += 1;
-          _shiftDiscountTotal += _discountAmount;
-          if (cart.paymentMethod == 'Cash') {
-            _shiftCashTotal += finalTotal;
-          } else if (cart.paymentMethod == 'QRIS') {
-            _shiftQrisTotal += finalTotal;
-          } else {
-            _shiftCardTotal += finalTotal;
-          }
-        });
-
         final generatedOrderNumber =
             '#${(DateTime.now().millisecondsSinceEpoch % 9000) + 1000}';
         final itemsSummary = cart.items
             .map((e) => '${e.quantity}x ${e.menuItem.name}')
             .join(', ');
+        final totalCups = cart.items.fold<int>(0, (s, i) => s + i.quantity);
+
+        await ref.read(businessEnterpriseProvider.notifier).recordPosSale(
+              orderNumber: generatedOrderNumber,
+              customerOrTable: cart.customerName ?? '$_orderType • $_tableLabel',
+              paymentMethod: cart.paymentMethod,
+              totalRp: finalTotal,
+              discountRp: _discountAmount,
+              cupsCount: totalCups,
+              summaryTitle: itemsSummary.isNotEmpty
+                  ? '$generatedOrderNumber ($itemsSummary)'
+                  : 'Order Kasir $generatedOrderNumber',
+            );
 
         // Sinkronisasi POS -> Live Brewing 2.0 (Seat Binding & Real Mirror Session)
         String? liveBrewUrl;
@@ -240,18 +369,20 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
         // Susun data struk termal
         final receiptData = ThermalReceiptData(
           storeName: _config.storeName,
-          storeAddress: 'Coffee Labs Bar Counter • Specialty Espresso',
-          cashierName: 'Barista Utama',
-          customerName: cart.customerName ?? 'Pelanggan Meja Bar',
+          storeAddress: entSettings.storeAddress,
+          cashierName: entSettings.activeBaristaName,
+          customerName: cart.customerName ?? '$_orderType • $_tableLabel',
           orderNumber: generatedOrderNumber,
           orderTime: DateTime.now(),
           items: cart.items,
           subtotal: subtotal,
           discount: _discountAmount,
-          tax: 0,
+          tax: taxNominal,
           grandTotal: finalTotal,
           paymentMethod: cart.paymentMethod,
-          footerNote: _discountReason.isNotEmpty ? 'Promo: $_discountReason' : null,
+          footerNote: _discountReason.isNotEmpty
+              ? 'Promo: $_discountReason'
+              : entSettings.receiptFooter,
           liveBrewUrl: liveBrewUrl,
         );
 
@@ -283,7 +414,8 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
     return Scaffold(
       backgroundColor: BusinessTheme.bgDark,
       appBar: AppBar(
-        backgroundColor: BusinessTheme.bgSurface,
+        backgroundColor: BusinessTheme.cardBg,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         leading: widget.isEmbeddedInTab
             ? Container(
@@ -292,7 +424,7 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                 child: BusinessSvgIcon.cafeEmblem(logoType: _config.logoIconType, size: 30),
               )
             : IconButton(
-                icon: const Icon(CupertinoIcons.back, color: Colors.white),
+                icon: const Icon(CupertinoIcons.back, color: BusinessTheme.textLight),
                 onPressed: () {
                   ref.read(workspaceModeProvider.notifier).forceSetMode(WorkspaceMode.personalBrewer);
                   Navigator.pop(context);
@@ -303,13 +435,13 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFFD4AF37).withValues(alpha: 0.15),
+                color: BusinessTheme.goldAccent.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFFD4AF37), width: 0.8),
+                border: Border.all(color: BusinessTheme.goldAccent, width: 0.8),
               ),
               child: const Text(
                 'POS KASIR',
-                style: TextStyle(color: Color(0xFFD4AF37), fontSize: 11, fontWeight: FontWeight.bold),
+                style: TextStyle(color: BusinessTheme.goldAccent, fontSize: 11, fontWeight: FontWeight.bold),
               ),
             ),
             const SizedBox(width: 10),
@@ -317,39 +449,39 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
               child: Text(
                 _config.storeName,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                style: const TextStyle(color: BusinessTheme.textLight, fontSize: 15, fontWeight: FontWeight.bold),
               ),
             ),
           ],
         ),
         actions: [
           IconButton(
-            icon: const Icon(CupertinoIcons.plus_circle_fill, color: Color(0xFFD4AF37)),
+            icon: const Icon(CupertinoIcons.plus_circle_fill, color: BusinessTheme.goldAccent),
             tooltip: 'Tambah Menu (Pajangan / Kasir)',
             onPressed: _openAddMenuModal,
           ),
           IconButton(
-            icon: const Icon(CupertinoIcons.square_grid_2x2_fill, color: Colors.white70),
+            icon: const Icon(CupertinoIcons.square_grid_2x2_fill, color: BusinessTheme.textSecondary),
             tooltip: 'Kelola & Urutkan Menu',
             onPressed: _openManageMenuModal,
           ),
           IconButton(
-            icon: const Icon(Icons.qr_code_2_rounded, color: Color(0xFFD4AF37)),
+            icon: const Icon(Icons.qr_code_2_rounded, color: BusinessTheme.goldAccent),
             tooltip: 'Kelola Meja QR & Live Brew',
             onPressed: () => TableQrManagerModal.show(context),
           ),
           IconButton(
-            icon: const Icon(CupertinoIcons.chart_bar_square_fill, color: Color(0xFFD4AF37)),
+            icon: const Icon(CupertinoIcons.chart_bar_square_fill, color: BusinessTheme.goldAccent),
             tooltip: 'Rekap Kasir & Tutup Shift',
             onPressed: _openShiftSummary,
           ),
           IconButton(
-            icon: const Icon(CupertinoIcons.waveform_path_ecg, color: Colors.white70),
+            icon: const Icon(CupertinoIcons.waveform_path_ecg, color: BusinessTheme.textSecondary),
             tooltip: 'Diagnostik Layar OLED / AMOLED',
             onPressed: _openOledDiagnostics,
           ),
           IconButton(
-            icon: const Icon(CupertinoIcons.slider_horizontal_3, color: Colors.white70),
+            icon: const Icon(CupertinoIcons.slider_horizontal_3, color: BusinessTheme.textSecondary),
             tooltip: 'Konfigurasi Grid AOD',
             onPressed: _openGridConfigModal,
           ),
@@ -358,8 +490,8 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
             child: ElevatedButton.icon(
               onPressed: _launchCustomerAod,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFD4AF37),
-                foregroundColor: Colors.black,
+                backgroundColor: BusinessTheme.espressoPrimary,
+                foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
@@ -370,7 +502,7 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CupertinoActivityIndicator(color: Color(0xFFD4AF37)))
+          ? const Center(child: CupertinoActivityIndicator(color: BusinessTheme.goldAccent))
           : isTabletOrWide
               ? Row(
                   children: [
@@ -379,7 +511,7 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                       flex: 60,
                       child: _buildMenuCatalogSection(),
                     ),
-                    const VerticalDivider(width: 1, color: Colors.white12),
+                    const VerticalDivider(width: 1, color: BusinessTheme.borderSubtle),
                     // Sisi Kanan: Live Receipt & Cart (40% Lebar)
                     Expanded(
                       flex: 40,
@@ -417,30 +549,29 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
         Container(
           margin: const EdgeInsets.fromLTRB(16, 10, 16, 4),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: const Color(0xFF161616),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white12),
-          ),
+          decoration: BusinessTheme.cardDecoration(borderRadius: 14),
           child: Row(
             children: [
               Container(
                 width: 8,
                 height: 8,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFD4AF37),
+                  color: BusinessTheme.goldAccent,
                   shape: BoxShape.circle,
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 '${_menuItems.length} Total Menu',
-                style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                style: const TextStyle(color: BusinessTheme.textLight, fontSize: 12, fontWeight: FontWeight.bold),
               ),
               const SizedBox(width: 6),
-              const Text(
-                '• PIN Kiosk: 1234',
-                style: TextStyle(color: Color(0xFFD4AF37), fontSize: 11, fontWeight: FontWeight.w600),
+              const Flexible(
+                child: Text(
+                  '• PIN Kiosk: 1234',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: BusinessTheme.goldAccent, fontSize: 11, fontWeight: FontWeight.w600),
+                ),
               ),
               const Spacer(),
               InkWell(
@@ -449,17 +580,17 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFD4AF37),
+                    color: BusinessTheme.espressoPrimary,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(CupertinoIcons.plus, size: 13, color: Colors.black),
+                      Icon(CupertinoIcons.plus, size: 13, color: Colors.white),
                       SizedBox(width: 4),
                       Text(
                         'Tambah Menu',
-                        style: TextStyle(color: Colors.black, fontSize: 11.5, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.bold),
                       ),
                     ],
                   ),
@@ -472,18 +603,18 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF242424),
+                    color: BusinessTheme.bgSurface,
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white12),
+                    border: Border.all(color: BusinessTheme.borderSubtle),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(CupertinoIcons.square_grid_2x2, size: 13, color: Color(0xFFD4AF37)),
+                      Icon(CupertinoIcons.square_grid_2x2, size: 13, color: BusinessTheme.goldAccent),
                       SizedBox(width: 4),
                       Text(
                         'Kelola',
-                        style: TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: BusinessTheme.textLight, fontSize: 11.5, fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
@@ -523,15 +654,15 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                 label: Text(
                   cat,
                   style: TextStyle(
-                    color: isSel ? Colors.black : Colors.white70,
+                    color: isSel ? Colors.white : BusinessTheme.textSecondary,
                     fontSize: 12,
                     fontWeight: isSel ? FontWeight.bold : FontWeight.normal,
                   ),
                 ),
                 selected: isSel,
-                selectedColor: const Color(0xFFD4AF37),
-                backgroundColor: const Color(0xFF1E1E1E),
-                side: BorderSide(color: isSel ? const Color(0xFFD4AF37) : Colors.white12),
+                selectedColor: BusinessTheme.espressoPrimary,
+                backgroundColor: BusinessTheme.cardBg,
+                side: BorderSide(color: isSel ? BusinessTheme.espressoPrimary : BusinessTheme.borderSubtle),
                 onSelected: (_) => setState(() => _selectedCategory = cat),
               );
             },
@@ -545,14 +676,14 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(CupertinoIcons.tray, color: Colors.white38, size: 40),
+                      const Icon(CupertinoIcons.tray, color: BusinessTheme.textMutedDark, size: 40),
                       const SizedBox(height: 10),
                       Text(
                         _selectedScope == 'aod'
                             ? 'Belum ada menu yang diatur untuk tayang di AOD.\nBuka "Kelola" dan nyalakan switch AOD.'
                             : 'Tidak ada menu pada kategori ini.',
                         textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white54, fontSize: 12),
+                        style: const TextStyle(color: BusinessTheme.textMuted, fontSize: 12),
                       ),
                     ],
                   ),
@@ -578,11 +709,7 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
                         padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF1A1A1A),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: Colors.white12),
-                        ),
+                        decoration: BusinessTheme.cardDecoration(borderRadius: 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -642,7 +769,7 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                                style: const TextStyle(color: BusinessTheme.textLight, fontWeight: FontWeight.bold, fontSize: 13),
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -650,7 +777,7 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                               child: Text(
                                 item.formattedPrice,
                                 textAlign: TextAlign.center,
-                                style: const TextStyle(color: Color(0xFFD4AF37), fontWeight: FontWeight.w800, fontSize: 12),
+                                style: const TextStyle(color: BusinessTheme.goldAccent, fontWeight: FontWeight.w800, fontSize: 12),
                               ),
                             ),
                           ],
@@ -673,10 +800,10 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 6),
           decoration: BoxDecoration(
-            color: isSel ? const Color(0xFFD4AF37).withValues(alpha: 0.15) : const Color(0xFF181818),
+            color: isSel ? BusinessTheme.goldAccent.withValues(alpha: 0.14) : BusinessTheme.cardBg,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: isSel ? const Color(0xFFD4AF37) : Colors.white10,
+              color: isSel ? BusinessTheme.goldAccent : BusinessTheme.borderSubtle,
               width: isSel ? 1.2 : 0.8,
             ),
           ),
@@ -687,7 +814,7 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
               Text(
                 label,
                 style: TextStyle(
-                  color: isSel ? const Color(0xFFD4AF37) : Colors.white70,
+                  color: isSel ? BusinessTheme.espressoPrimary : BusinessTheme.textSecondary,
                   fontSize: 11,
                   fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
                 ),
@@ -696,13 +823,13 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(
-                  color: isSel ? const Color(0xFFD4AF37) : Colors.white12,
+                  color: isSel ? BusinessTheme.goldAccent : BusinessTheme.bgSurface,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
                   '$count',
                   style: TextStyle(
-                    color: isSel ? Colors.black : Colors.white60,
+                    color: isSel ? Colors.white : BusinessTheme.textMuted,
                     fontSize: 9.5,
                     fontWeight: FontWeight.bold,
                   ),
@@ -718,7 +845,7 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
   void _showQuickMenuSheet(BusinessMenuItem item) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF181818),
+      backgroundColor: BusinessTheme.modalBg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (sheetCtx) => SafeArea(
         child: Padding(
@@ -727,15 +854,15 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(item.name, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-              Text(item.formattedPrice, style: const TextStyle(color: Color(0xFFD4AF37), fontSize: 13, fontWeight: FontWeight.bold)),
+              Text(item.name, style: const TextStyle(color: BusinessTheme.textLight, fontSize: 16, fontWeight: FontWeight.bold)),
+              Text(item.formattedPrice, style: const TextStyle(color: BusinessTheme.goldAccent, fontSize: 13, fontWeight: FontWeight.bold)),
               const SizedBox(height: 14),
               ListTile(
                 leading: Icon(
                   item.showInAod ? CupertinoIcons.tv_fill : CupertinoIcons.tv,
-                  color: const Color(0xFFD4AF37),
+                  color: BusinessTheme.goldAccent,
                 ),
-                title: Text(item.showInAod ? 'Sembunyikan dari Layar AOD' : 'Tampilkan di Layar AOD', style: const TextStyle(color: Colors.white)),
+                title: Text(item.showInAod ? 'Sembunyikan dari Layar AOD' : 'Tampilkan di Layar AOD', style: const TextStyle(color: BusinessTheme.textLight)),
                 onTap: () async {
                   Navigator.pop(sheetCtx);
                   await BusinessPosApiService.updateMenuItem(item.id, {
@@ -762,8 +889,14 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
 
   Widget _buildLiveReceiptSection() {
     final cart = ref.watch(posCartProvider);
+    final entState = ref.watch(businessEnterpriseProvider);
+    final parkedCount = entState.parkedOrders.length;
     final subtotal = cart.subtotal;
-    final finalTotal = (subtotal - _discountAmount).clamp(0, 999999999);
+    final taxRate =
+        (entState.settings.taxPercent + entState.settings.serviceChargePercent) /
+            100.0;
+    final taxNominal = (subtotal * taxRate).round();
+    final finalTotal = (subtotal - _discountAmount + taxNominal).clamp(0, 999999999);
 
     final formattedFinalTotal = NumberFormat.currency(
       locale: 'id_ID',
@@ -778,21 +911,32 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
     ).format(_discountAmount);
 
     return Container(
-      color: const Color(0xFF141414),
+      color: BusinessTheme.cardBg,
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Row(
-                children: [
-                  Icon(CupertinoIcons.doc_text_fill, color: Color(0xFFD4AF37), size: 18),
-                  SizedBox(width: 8),
-                  Text('Pesanan Kasir Aktif', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15)),
-                ],
+              const Icon(CupertinoIcons.doc_text_fill, color: BusinessTheme.goldAccent, size: 18),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Pesanan Kasir Aktif',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: BusinessTheme.textLight, fontWeight: FontWeight.bold, fontSize: 15),
+                ),
               ),
+              if (parkedCount > 0)
+                TextButton.icon(
+                  onPressed: _openParkedOrdersSheet,
+                  icon: const Icon(Icons.pause_circle_filled_rounded, size: 15, color: BusinessTheme.goldAccent),
+                  label: Text(
+                    'Hold ($parkedCount)',
+                    style: const TextStyle(color: BusinessTheme.goldAccent, fontSize: 11.5, fontWeight: FontWeight.w800),
+                  ),
+                ),
               if (cart.items.isNotEmpty)
                 TextButton(
                   onPressed: () {
@@ -802,9 +946,46 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                       _discountReason = '';
                     });
                   },
-                  child: const Text('Kosongkan', style: TextStyle(color: Colors.redAccent, fontSize: 12)),
+                  child: const Text('Kosongkan', style: TextStyle(color: BusinessTheme.statusDanger, fontSize: 12)),
                 ),
             ],
+          ),
+
+          // Order Type & Table Strip (Enterprise)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: ['Dine-In', 'Takeaway', 'Delivery'].map((type) {
+                final sel = _orderType == type;
+                return Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(right: type == 'Delivery' ? 0 : 6),
+                    child: InkWell(
+                      onTap: () => setState(() => _orderType = type),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: sel
+                              ? BusinessTheme.espressoPrimary
+                              : BusinessTheme.bgSurface,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          type,
+                          style: TextStyle(
+                            color: sel ? Colors.white : BusinessTheme.textSecondary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
           ),
 
           // Metode Pembayaran Bar Kasir
@@ -812,7 +993,7 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
             margin: const EdgeInsets.symmetric(vertical: 8),
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: const Color(0xFF1E1E1E),
+              color: BusinessTheme.bgSurface,
               borderRadius: BorderRadius.circular(10),
             ),
             child: Row(
@@ -824,7 +1005,7 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
             ),
           ),
 
-          const Divider(color: Colors.white12),
+          const Divider(color: BusinessTheme.borderSubtle),
 
           Expanded(
             child: cart.items.isEmpty
@@ -832,12 +1013,12 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(CupertinoIcons.cart, color: Colors.white24, size: 40),
+                        Icon(CupertinoIcons.cart, color: BusinessTheme.textMutedDark, size: 40),
                         SizedBox(height: 10),
                         Text(
                           'Pilih menu di sebelah kiri untuk menambah ke pesanan kasir.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white38, fontSize: 12),
+                          style: TextStyle(color: BusinessTheme.textMuted, fontSize: 12),
                         ),
                       ],
                     ),
@@ -850,8 +1031,9 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                       return Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF1E1E1E),
+                          color: BusinessTheme.bgDark,
                           borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: BusinessTheme.borderSubtle),
                         ),
                         child: Row(
                           children: [
@@ -863,11 +1045,11 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                                     cItem.menuItem.name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                                    style: const TextStyle(color: BusinessTheme.textLight, fontWeight: FontWeight.w600, fontSize: 13),
                                   ),
                                   Text(
                                     cItem.menuItem.formattedPrice,
-                                    style: const TextStyle(color: Colors.white54, fontSize: 11),
+                                    style: const TextStyle(color: BusinessTheme.textMuted, fontSize: 11),
                                   ),
                                 ],
                               ),
@@ -875,12 +1057,12 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                             Row(
                               children: [
                                 IconButton(
-                                  icon: const Icon(CupertinoIcons.minus_circle_fill, size: 20, color: Colors.white38),
+                                  icon: const Icon(CupertinoIcons.minus_circle_fill, size: 20, color: BusinessTheme.textMuted),
                                   onPressed: () => ref.read(posCartProvider.notifier).decrementItem(cItem.menuItem.id),
                                 ),
-                                Text('${cItem.quantity}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                Text('${cItem.quantity}', style: const TextStyle(color: BusinessTheme.textLight, fontWeight: FontWeight.bold)),
                                 IconButton(
-                                  icon: const Icon(CupertinoIcons.plus_circle_fill, size: 20, color: Color(0xFFD4AF37)),
+                                  icon: const Icon(CupertinoIcons.plus_circle_fill, size: 20, color: BusinessTheme.goldAccent),
                                   onPressed: () => ref.read(posCartProvider.notifier).addItem(cItem.menuItem),
                                 ),
                               ],
@@ -892,16 +1074,33 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                   ),
           ),
 
-          const Divider(color: Colors.white12),
+          const Divider(color: BusinessTheme.borderSubtle),
 
           // Subtotal & Tombol Diskon
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Subtotal:', style: TextStyle(color: Colors.white60, fontSize: 12)),
-              Text(cart.formattedTotal, style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.bold, fontSize: 13)),
+              const Text('Subtotal:', style: TextStyle(color: BusinessTheme.textSecondary, fontSize: 12)),
+              Text(cart.formattedTotal, style: const TextStyle(color: BusinessTheme.textLight, fontWeight: FontWeight.bold, fontSize: 13)),
             ],
           ),
+
+          if (taxNominal > 0) ...[
+            const SizedBox(height: 4),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Pajak & Service (${(entState.settings.taxPercent + entState.settings.serviceChargePercent).toStringAsFixed(0)}%):',
+                  style: const TextStyle(color: BusinessTheme.textSecondary, fontSize: 12),
+                ),
+                Text(
+                  '+${ThermalReceiptService.formatCurrency(taxNominal)}',
+                  style: const TextStyle(color: BusinessTheme.textLight, fontWeight: FontWeight.w600, fontSize: 12.5),
+                ),
+              ],
+            ),
+          ],
 
           if (_discountAmount > 0) ...[
             const SizedBox(height: 4),
@@ -910,11 +1109,11 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(CupertinoIcons.tag_fill, size: 12, color: Colors.greenAccent),
+                    const Icon(CupertinoIcons.tag_fill, size: 12, color: BusinessTheme.statusSuccess),
                     const SizedBox(width: 4),
                     Text(
                       _discountReason.isNotEmpty ? _discountReason : 'Diskon',
-                      style: const TextStyle(color: Colors.greenAccent, fontSize: 12),
+                      style: const TextStyle(color: BusinessTheme.statusSuccess, fontSize: 12),
                     ),
                     const SizedBox(width: 6),
                     InkWell(
@@ -922,43 +1121,63 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                         _discountAmount = 0;
                         _discountReason = '';
                       }),
-                      child: const Icon(CupertinoIcons.clear_circled, size: 14, color: Colors.white38),
+                      child: const Icon(CupertinoIcons.clear_circled, size: 14, color: BusinessTheme.textMuted),
                     ),
                   ],
                 ),
-                Text('-$formattedDiscount', style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 13)),
+                Text('-$formattedDiscount', style: const TextStyle(color: BusinessTheme.statusSuccess, fontWeight: FontWeight.bold, fontSize: 13)),
               ],
             ),
           ],
 
           const SizedBox(height: 6),
 
-          // Tombol Buka Modal Diskon
-          OutlinedButton.icon(
-            onPressed: cart.items.isEmpty
-                ? null
-                : () {
-                    PosDiscountModal.show(
-                      context,
-                      subtotal: subtotal,
-                      onApply: (discountAmount, reason) {
-                        setState(() {
-                          _discountAmount = discountAmount;
-                          _discountReason = reason;
-                        });
-                      },
-                    );
-                  },
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: Color(0xFFD4AF37), width: 0.8),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            icon: const Icon(CupertinoIcons.tag, size: 13, color: Color(0xFFD4AF37)),
-            label: Text(
-              _discountAmount > 0 ? 'Ubah Diskon Promosi' : 'Terapkan Diskon / Promosi',
-              style: const TextStyle(color: Color(0xFFD4AF37), fontSize: 11.5, fontWeight: FontWeight.bold),
-            ),
+          // Diskon + Hold Order Row
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: cart.items.isEmpty
+                      ? null
+                      : () {
+                          PosDiscountModal.show(
+                            context,
+                            subtotal: subtotal,
+                            onApply: (discountAmount, reason) {
+                              setState(() {
+                                _discountAmount = discountAmount;
+                                _discountReason = reason;
+                              });
+                            },
+                          );
+                        },
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: BusinessTheme.goldAccent, width: 0.9),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  icon: const Icon(CupertinoIcons.tag, size: 13, color: BusinessTheme.goldAccent),
+                  label: Text(
+                    _discountAmount > 0 ? 'Ubah Diskon' : 'Diskon',
+                    style: const TextStyle(color: BusinessTheme.goldAccent, fontSize: 11.5, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: cart.items.isEmpty ? null : _parkCurrentOrder,
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: BusinessTheme.borderHighlighted),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                icon: const Icon(Icons.pause_rounded, size: 14, color: BusinessTheme.espressoPrimary),
+                label: const Text(
+                  'Hold',
+                  style: TextStyle(color: BusinessTheme.espressoPrimary, fontSize: 11.5, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
           ),
 
           const SizedBox(height: 10),
@@ -967,10 +1186,10 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Total Pembayaran:', style: TextStyle(color: Colors.white70, fontSize: 13)),
+              const Text('Total Pembayaran:', style: TextStyle(color: BusinessTheme.textSecondary, fontSize: 13)),
               Text(
                 formattedFinalTotal,
-                style: const TextStyle(color: Color(0xFFD4AF37), fontWeight: FontWeight.w900, fontSize: 18),
+                style: const TextStyle(color: BusinessTheme.espressoPrimary, fontWeight: FontWeight.w900, fontSize: 18),
               ),
             ],
           ),
@@ -979,8 +1198,8 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
           ElevatedButton.icon(
             onPressed: cart.items.isEmpty ? null : _processCheckout,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFD4AF37),
-              foregroundColor: Colors.black,
+              backgroundColor: BusinessTheme.espressoPrimary,
+              foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
@@ -1000,14 +1219,14 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 6),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFFD4AF37) : Colors.transparent,
+            color: isSelected ? BusinessTheme.espressoPrimary : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
           ),
           alignment: Alignment.center,
           child: Text(
             method,
             style: TextStyle(
-              color: isSelected ? Colors.black : Colors.white70,
+              color: isSelected ? Colors.white : BusinessTheme.textSecondary,
               fontWeight: FontWeight.bold,
               fontSize: 12,
             ),
@@ -1021,8 +1240,13 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
     final cart = ref.watch(posCartProvider);
     if (cart.items.isEmpty) return const SizedBox.shrink();
 
+    final entState = ref.watch(businessEnterpriseProvider);
     final subtotal = cart.subtotal;
-    final finalTotal = (subtotal - _discountAmount).clamp(0, 999999999);
+    final taxRate =
+        (entState.settings.taxPercent + entState.settings.serviceChargePercent) /
+            100.0;
+    final taxNominal = (subtotal * taxRate).round();
+    final finalTotal = (subtotal - _discountAmount + taxNominal).clamp(0, 999999999);
     final formattedFinalTotal = NumberFormat.currency(
       locale: 'id_ID',
       symbol: 'Rp ',
@@ -1031,7 +1255,10 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      color: const Color(0xFF1A1A1A),
+      decoration: const BoxDecoration(
+        color: BusinessTheme.cardBg,
+        border: Border(top: BorderSide(color: BusinessTheme.borderSubtle)),
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -1039,15 +1266,15 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('${cart.items.length} Menu Terpilih • ${cart.paymentMethod}', style: const TextStyle(color: Colors.white60, fontSize: 12)),
-              Text(formattedFinalTotal, style: const TextStyle(color: Color(0xFFD4AF37), fontSize: 16, fontWeight: FontWeight.bold)),
+              Text('${cart.items.length} Menu Terpilih • ${cart.paymentMethod}', style: const TextStyle(color: BusinessTheme.textMuted, fontSize: 12)),
+              Text(formattedFinalTotal, style: const TextStyle(color: BusinessTheme.espressoPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
             ],
           ),
           ElevatedButton.icon(
             onPressed: _processCheckout,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFD4AF37),
-              foregroundColor: Colors.black,
+              backgroundColor: BusinessTheme.espressoPrimary,
+              foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             icon: const Icon(CupertinoIcons.printer_fill, size: 16),

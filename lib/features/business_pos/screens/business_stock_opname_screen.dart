@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../../theme/business_theme.dart';
 import '../models/business_stock_models.dart';
@@ -74,79 +75,79 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
             const Icon(CupertinoIcons.plus_circle_fill, color: BusinessTheme.goldAccent, size: 24),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                'Restock: ${item.name}',
-                style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                child: Text(
+                  'Restock: ${item.name}',
+                  style: const TextStyle(color: BusinessTheme.textLight, fontSize: 15, fontWeight: FontWeight.bold),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Stok saat ini: ${item.formattedQty} (Min: ${item.minQty.toInt()} ${item.unit})',
+                style: const TextStyle(color: BusinessTheme.textMuted, fontSize: 12),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: qtyController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                style: const TextStyle(color: BusinessTheme.textLight, fontWeight: FontWeight.bold),
+                decoration: InputDecoration(
+                  labelText: 'Jumlah Tambahan (${item.unit})',
+                  labelStyle: const TextStyle(color: BusinessTheme.goldAccent, fontSize: 13),
+                  hintText: 'Contoh: 1000',
+                  hintStyle: const TextStyle(color: BusinessTheme.textMutedDark),
+                  filled: true,
+                  fillColor: BusinessTheme.bgDark,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: noteController,
+                style: const TextStyle(color: BusinessTheme.textLight, fontSize: 13),
+                decoration: InputDecoration(
+                  labelText: 'Catatan Pengiriman / Supplier',
+                  labelStyle: const TextStyle(color: BusinessTheme.textMuted, fontSize: 12),
+                  filled: true,
+                  fillColor: BusinessTheme.bgDark,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Batal', style: TextStyle(color: BusinessTheme.textMuted)),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final qty = double.tryParse(qtyController.text) ?? 0.0;
+                if (qty > 0) {
+                  Navigator.pop(ctx);
+                  await BusinessStockService.restockItem(
+                    itemId: item.id,
+                    addQty: qty,
+                    barista: baristaController.text,
+                    note: noteController.text,
+                  );
+                  _loadStock();
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: BusinessTheme.espressoPrimary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('Simpan Restock', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Stok saat ini: ${item.formattedQty} (Min: ${item.minQty.toInt()} ${item.unit})',
-              style: const TextStyle(color: BusinessTheme.textMuted, fontSize: 12),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: qtyController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-              decoration: InputDecoration(
-                labelText: 'Jumlah Tambahan (${item.unit})',
-                labelStyle: const TextStyle(color: BusinessTheme.goldAccent, fontSize: 13),
-                hintText: 'Contoh: 1000',
-                hintStyle: const TextStyle(color: Colors.white38),
-                filled: true,
-                fillColor: BusinessTheme.bgSurface,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: noteController,
-              style: const TextStyle(color: Colors.white, fontSize: 13),
-              decoration: InputDecoration(
-                labelText: 'Catatan Pengiriman / Supplier',
-                labelStyle: const TextStyle(color: BusinessTheme.textMuted, fontSize: 12),
-                filled: true,
-                fillColor: BusinessTheme.bgSurface,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal', style: TextStyle(color: Colors.white54)),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final qty = double.tryParse(qtyController.text) ?? 0.0;
-              if (qty > 0) {
-                Navigator.pop(ctx);
-                await BusinessStockService.restockItem(
-                  itemId: item.id,
-                  addQty: qty,
-                  barista: baristaController.text,
-                  note: noteController.text,
-                );
-                _loadStock();
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: BusinessTheme.goldAccent,
-              foregroundColor: Colors.black,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            child: const Text('Simpan Restock', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
       ),
     );
   }
@@ -174,7 +175,7 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
               Expanded(
                 child: Text(
                   isWaste ? 'Catat Waste: ${item.name}' : 'Pemakaian: ${item.name}',
-                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                  style: const TextStyle(color: BusinessTheme.textLight, fontSize: 15, fontWeight: FontWeight.bold),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -196,9 +197,9 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                     label: const Text('Pemakaian Bar'),
                     selected: !isWaste,
                     onSelected: (val) => setDialogState(() => isWaste = !val),
-                    selectedColor: BusinessTheme.amberWarm.withValues(alpha: 0.3),
+                    selectedColor: BusinessTheme.amberWarm.withValues(alpha: 0.2),
                     labelStyle: TextStyle(
-                      color: !isWaste ? BusinessTheme.amberWarm : Colors.white60,
+                      color: !isWaste ? BusinessTheme.amberWarm : BusinessTheme.textMuted,
                       fontWeight: FontWeight.bold,
                       fontSize: 11,
                     ),
@@ -208,9 +209,9 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                     label: const Text('Waste / Rusak / Tumpah'),
                     selected: isWaste,
                     onSelected: (val) => setDialogState(() => isWaste = val),
-                    selectedColor: BusinessTheme.statusDanger.withValues(alpha: 0.3),
+                    selectedColor: BusinessTheme.statusDanger.withValues(alpha: 0.2),
                     labelStyle: TextStyle(
-                      color: isWaste ? BusinessTheme.statusDanger : Colors.white60,
+                      color: isWaste ? BusinessTheme.statusDanger : BusinessTheme.textMuted,
                       fontWeight: FontWeight.bold,
                       fontSize: 11,
                     ),
@@ -221,7 +222,7 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
               TextField(
                 controller: qtyController,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                style: const TextStyle(color: BusinessTheme.textLight, fontWeight: FontWeight.bold),
                 decoration: InputDecoration(
                   labelText: 'Jumlah (${item.unit})',
                   labelStyle: TextStyle(
@@ -229,22 +230,22 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                     fontSize: 13,
                   ),
                   hintText: 'Contoh: 250',
-                  hintStyle: const TextStyle(color: Colors.white38),
+                  hintStyle: const TextStyle(color: BusinessTheme.textMutedDark),
                   filled: true,
-                  fillColor: BusinessTheme.bgSurface,
+                  fillColor: BusinessTheme.bgDark,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                 ),
               ),
               const SizedBox(height: 10),
               TextField(
                 controller: noteController,
-                style: const TextStyle(color: Colors.white, fontSize: 13),
+                style: const TextStyle(color: BusinessTheme.textLight, fontSize: 13),
                 decoration: InputDecoration(
                   labelText: 'Alasan / Catatan Barista',
                   hintText: isWaste ? 'Susu overheat / biji dial-in' : 'Pemakaian batch seduh',
                   labelStyle: const TextStyle(color: BusinessTheme.textMuted, fontSize: 12),
                   filled: true,
-                  fillColor: BusinessTheme.bgSurface,
+                  fillColor: BusinessTheme.bgDark,
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                 ),
               ),
@@ -253,7 +254,7 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Batal', style: TextStyle(color: Colors.white54)),
+              child: const Text('Batal', style: TextStyle(color: BusinessTheme.textMuted)),
             ),
             ElevatedButton(
               onPressed: () async {
@@ -310,7 +311,7 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: BusinessTheme.borderHighlighted,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -323,7 +324,7 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                   Text(
                     'Riwayat Mutasi & Opname Stok',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: BusinessTheme.textLight,
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
@@ -336,7 +337,7 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                     ? const Center(
                         child: Text(
                           'Belum ada catatan mutasi stok.',
-                          style: TextStyle(color: Colors.white54),
+                          style: TextStyle(color: BusinessTheme.textMuted),
                         ),
                       )
                     : ListView.separated(
@@ -378,7 +379,7 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                                       Text(
                                         log.itemName,
                                         style: const TextStyle(
-                                          color: Colors.white,
+                                          color: BusinessTheme.textLight,
                                           fontWeight: FontWeight.w600,
                                           fontSize: 13,
                                         ),
@@ -433,10 +434,17 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
     final lowStockCount = BusinessStockService.getLowStockAlertCount(_items);
     final capacity = BusinessStockService.calculateTotalBrewCapacity(_items);
 
+    final assetValuation = _items.fold<int>(
+      0,
+      (sum, it) => sum + (it.currentQty * it.costPerUnit).round(),
+    );
+    final nf = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
+
     return Scaffold(
       backgroundColor: BusinessTheme.bgDark,
       appBar: AppBar(
-        backgroundColor: BusinessTheme.bgSurface,
+        backgroundColor: BusinessTheme.cardBg,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: const Row(
           children: [
@@ -453,6 +461,31 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Salin Daftar Restock Supplier',
+            icon: const Icon(Icons.share_rounded, color: BusinessTheme.goldAccent),
+            onPressed: () async {
+              final alerts = _items
+                  .where((i) => i.status != StockStatus.safe)
+                  .map((i) => '- ${i.name}: sisa ${i.formattedQty} (Min ${i.minQty.toInt()} ${i.unit})')
+                  .toList();
+              final text = [
+                '*LAPORAN STOK BAHAN KEDAI*',
+                'Total Nilai Aset Stok: ${nf.format(assetValuation)}',
+                alerts.isEmpty ? 'Semua stok dalam kondisi aman.' : 'Perlu Restock:\n${alerts.join('\n')}',
+              ].join('\n');
+              final messenger = ScaffoldMessenger.of(context);
+              await Clipboard.setData(ClipboardData(text: text));
+              if (mounted) {
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text('Ringkasan stok & restock disalin ke clipboard!'),
+                    backgroundColor: BusinessTheme.statusSuccess,
+                  ),
+                );
+              }
+            },
+          ),
           IconButton(
             icon: const Icon(CupertinoIcons.time, color: BusinessTheme.goldAccent),
             tooltip: 'Riwayat Log Opname',
@@ -477,7 +510,7 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // 1. KPI Top Summary Card
-                          _buildSummaryRow(_items.length, lowStockCount, capacity),
+                          _buildSummaryRow(_items.length, lowStockCount, capacity, assetValuation),
                           const SizedBox(height: 16),
 
                           // 2. Search Box
@@ -526,7 +559,7 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                               child: Center(
                                 child: Text(
                                   'Tidak ada bahan baku yang cocok.',
-                                  style: TextStyle(color: Colors.white54),
+                                  style: TextStyle(color: BusinessTheme.textMuted),
                                 ),
                               ),
                             ),
@@ -548,29 +581,52 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
     );
   }
 
-  Widget _buildSummaryRow(int totalItems, int lowCount, int capacity) {
+  Widget _buildSummaryRow(int totalItems, int lowCount, int capacity, int assetValuation) {
+    final valCompact = assetValuation >= 1000000
+        ? 'Rp ${(assetValuation / 1000000).toStringAsFixed(1)}jt'
+        : 'Rp ${(assetValuation / 1000).round()}k';
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BusinessTheme.cardDecoration(hasGoldGlow: true),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+      child: Column(
         children: [
-          _buildSummaryItem(
-            label: 'Total Bahan',
-            value: '$totalItems Item',
-            color: Colors.white,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildSummaryItem(
+                label: 'Total Bahan',
+                value: '$totalItems Item',
+                color: BusinessTheme.textLight,
+              ),
+              Container(width: 1, height: 32, color: BusinessTheme.borderSubtle),
+              _buildSummaryItem(
+                label: 'Stok Menipis',
+                value: '$lowCount Item',
+                color: lowCount > 0 ? BusinessTheme.statusWarning : BusinessTheme.statusSuccess,
+              ),
+              Container(width: 1, height: 32, color: BusinessTheme.borderSubtle),
+              _buildSummaryItem(
+                label: 'Kapasitas Seduh',
+                value: '~$capacity Cup',
+                color: BusinessTheme.goldAccent,
+              ),
+            ],
           ),
-          Container(width: 1, height: 32, color: BusinessTheme.borderSubtle),
-          _buildSummaryItem(
-            label: 'Stok Menipis',
-            value: '$lowCount Item',
-            color: lowCount > 0 ? BusinessTheme.statusWarning : BusinessTheme.statusSuccess,
-          ),
-          Container(width: 1, height: 32, color: BusinessTheme.borderSubtle),
-          _buildSummaryItem(
-            label: 'Kapasitas Seduh',
-            value: '~$capacity Cup',
-            color: BusinessTheme.goldAccent,
+          const Divider(height: 18, color: BusinessTheme.borderSubtle),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.account_balance_wallet_outlined, size: 15, color: BusinessTheme.statusSuccess),
+              const SizedBox(width: 6),
+              Text(
+                'Estimasi Nilai Aset Stok Aktif: $valCompact',
+                style: const TextStyle(
+                  color: BusinessTheme.textSecondary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -613,14 +669,14 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
       ),
       child: TextField(
         controller: _searchController,
-        style: const TextStyle(color: Colors.white, fontSize: 13.5),
+        style: const TextStyle(color: BusinessTheme.textLight, fontSize: 13.5),
         decoration: InputDecoration(
           hintText: 'Cari nama bahan, biji kopi, susu, sirup...',
           hintStyle: const TextStyle(color: BusinessTheme.textMuted, fontSize: 13),
           prefixIcon: const Icon(CupertinoIcons.search, color: BusinessTheme.goldAccent, size: 18),
           suffixIcon: _searchQuery.isNotEmpty
               ? IconButton(
-                  icon: const Icon(CupertinoIcons.clear_circled_solid, color: Colors.white54, size: 16),
+                  icon: const Icon(CupertinoIcons.clear_circled_solid, color: BusinessTheme.textMuted, size: 16),
                   onPressed: () {
                     _searchController.clear();
                     setState(() => _searchQuery = '');
@@ -646,13 +702,13 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
               label: const Text('Semua'),
               selected: _selectedCategory == null,
               onSelected: (_) => setState(() => _selectedCategory = null),
-              selectedColor: BusinessTheme.goldAccent,
+              selectedColor: BusinessTheme.espressoPrimary,
               labelStyle: TextStyle(
-                color: _selectedCategory == null ? Colors.black : Colors.white70,
+                color: _selectedCategory == null ? Colors.white : BusinessTheme.textSecondary,
                 fontWeight: FontWeight.bold,
                 fontSize: 11.5,
               ),
-              backgroundColor: BusinessTheme.bgSurface,
+              backgroundColor: BusinessTheme.cardBg,
             ),
           ),
           ...StockCategory.values.map((cat) {
@@ -663,18 +719,18 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                 avatar: Icon(
                   cat.icon,
                   size: 14,
-                  color: isSelected ? Colors.black : BusinessTheme.goldAccent,
+                  color: isSelected ? Colors.white : BusinessTheme.goldAccent,
                 ),
                 label: Text(cat.label),
                 selected: isSelected,
                 onSelected: (_) => setState(() => _selectedCategory = cat),
-                selectedColor: BusinessTheme.goldAccent,
+                selectedColor: BusinessTheme.espressoPrimary,
                 labelStyle: TextStyle(
-                  color: isSelected ? Colors.black : Colors.white70,
+                  color: isSelected ? Colors.white : BusinessTheme.textSecondary,
                   fontWeight: FontWeight.bold,
                   fontSize: 11.5,
                 ),
-                backgroundColor: BusinessTheme.bgSurface,
+                backgroundColor: BusinessTheme.cardBg,
               ),
             );
           }),
@@ -719,7 +775,7 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                     Text(
                       item.name,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: BusinessTheme.textLight,
                         fontSize: 13.5,
                         fontWeight: FontWeight.bold,
                       ),
@@ -823,7 +879,7 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                   icon: const Icon(CupertinoIcons.minus_circle, size: 14),
                   label: const Text('Pakai / Waste', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white70,
+                    foregroundColor: BusinessTheme.textSecondary,
                     side: const BorderSide(color: BusinessTheme.borderHighlighted, width: 1.0),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     padding: const EdgeInsets.symmetric(vertical: 8),

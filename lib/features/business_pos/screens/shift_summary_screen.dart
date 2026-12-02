@@ -1,9 +1,13 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../theme/business_theme.dart';
+import '../providers/business_enterprise_provider.dart';
 import '../services/thermal_receipt_service.dart';
 
-class ShiftSummaryScreen extends StatelessWidget {
+class ShiftSummaryScreen extends ConsumerWidget {
   final int totalSales;
   final int totalOrders;
   final int cashTotal;
@@ -24,43 +28,88 @@ class ShiftSummaryScreen extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final now = DateTime.now();
-    final dateStr = DateFormat('EEEE, dd MMMM yyyy • HH:mm', 'id_ID').format(now);
+    final dateStr = DateFormat('dd/MM/yyyy • HH:mm').format(now);
+    final entState = ref.watch(businessEnterpriseProvider);
+    final openingCash = entState.settings.openingCashRp;
+    final expectedDrawerCash = openingCash + cashTotal;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF101010),
+      backgroundColor: BusinessTheme.bgDark,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF181818),
+        backgroundColor: BusinessTheme.cardBg,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: const Row(
           children: [
-            Icon(CupertinoIcons.chart_bar_square_fill, color: Color(0xFFD4AF37), size: 20),
+            Icon(
+              CupertinoIcons.chart_bar_square_fill,
+              color: BusinessTheme.goldAccent,
+              size: 20,
+            ),
             SizedBox(width: 10),
-            Text('Rekap Kasir & Tutup Shift Bar', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
+            Expanded(
+              child: Text(
+                'Rekap Kasir & Tutup Shift Bar',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: BusinessTheme.textLight,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
           ],
         ),
         leading: IconButton(
-          icon: const Icon(CupertinoIcons.back, color: Colors.white),
+          icon: const Icon(CupertinoIcons.back, color: BusinessTheme.textLight),
           onPressed: () => Navigator.pop(context),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Salin Laporan WA Owner',
+            onPressed: () async {
+              final report = ref
+                  .read(businessEnterpriseProvider.notifier)
+                  .buildOwnerReportText('Coffee Labs Bar & Roastery');
+              await Clipboard.setData(ClipboardData(text: report));
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Laporan Rekap Shift disalin ke clipboard!'),
+                    backgroundColor: BusinessTheme.statusSuccess,
+                  ),
+                );
+              }
+            },
+            icon: const Icon(Icons.share_rounded, color: BusinessTheme.goldAccent),
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Shift Header Card
+            // Bright Warm Executive Shift Header Card
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xFF221F1A), Color(0xFF151412)],
+                  colors: [Color(0xFF4E2710), Color(0xFF8D4925), Color(0xFFC26A1B)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.35)),
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: [
+                  BoxShadow(
+                    color: BusinessTheme.espressoPrimary.withValues(alpha: 0.25),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,30 +117,152 @@ class ShiftSummaryScreen extends StatelessWidget {
                   Row(
                     children: [
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFD4AF37),
-                          borderRadius: BorderRadius.circular(6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
                         ),
-                        child: const Text('SHIFT AKTIF', style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold, fontSize: 10)),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'SHIFT AKTIF',
+                          style: TextStyle(
+                            color: BusinessTheme.espressoPrimary,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 10,
+                          ),
+                        ),
                       ),
                       const Spacer(),
-                      Text(dateStr, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+                      Text(
+                        dateStr,
+                        style: const TextStyle(color: Colors.white70, fontSize: 11),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text('Total Pendapatan Kotor (Gross Sales)', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                  const Text(
+                    'Total Pendapatan Kotor (Gross Sales)',
+                    style: TextStyle(color: Colors.white70, fontSize: 12),
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     ThermalReceiptService.formatCurrency(totalSales),
-                    style: const TextStyle(color: Color(0xFFD4AF37), fontSize: 28, fontWeight: FontWeight.w900),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      const Icon(CupertinoIcons.bag_fill, color: Colors.white60, size: 14),
+                      const Icon(
+                        CupertinoIcons.bag_fill,
+                        color: Colors.white70,
+                        size: 14,
+                      ),
                       const SizedBox(width: 6),
-                      Text('$totalOrders Transaksi Selesai', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      Text(
+                        '$totalOrders Transaksi Selesai • Barista: ${entState.settings.activeBaristaName}',
+                        style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            // Cash Drawer Reconciliation Card (Enterprise Feature)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BusinessTheme.cardDecoration(hasGoldGlow: true),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(
+                        Icons.point_of_sale_rounded,
+                        color: BusinessTheme.statusSuccess,
+                        size: 18,
+                      ),
+                      SizedBox(width: 8),
+                      Text(
+                        'Rekonsiliasi Laci Kasir (Cash Drawer)',
+                        style: TextStyle(
+                          color: BusinessTheme.textLight,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Modal Awal Laci (Petty Cash)',
+                        style: TextStyle(
+                          color: BusinessTheme.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                      Text(
+                        ThermalReceiptService.formatCurrency(openingCash),
+                        style: const TextStyle(
+                          color: BusinessTheme.textLight,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Penjualan Tunai Shift Ini',
+                        style: TextStyle(
+                          color: BusinessTheme.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
+                      Text(
+                        '+${ThermalReceiptService.formatCurrency(cashTotal)}',
+                        style: const TextStyle(
+                          color: BusinessTheme.statusSuccess,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Divider(height: 18, color: BusinessTheme.borderSubtle),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Ekspektasi Uang Fisik di Laci',
+                        style: TextStyle(
+                          color: BusinessTheme.textLight,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                      Text(
+                        ThermalReceiptService.formatCurrency(expectedDrawerCash),
+                        style: const TextStyle(
+                          color: BusinessTheme.statusSuccess,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -103,64 +274,71 @@ class ShiftSummaryScreen extends StatelessWidget {
             // Payment Breakdown Matrix
             const Text(
               'Rincian Berdasarkan Metode Bayar:',
-              style: TextStyle(color: Color(0xFFD4AF37), fontSize: 13, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                color: BusinessTheme.goldAccent,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             const SizedBox(height: 10),
 
             _buildPaymentRow(
               title: 'Uang Tunai (Cash in Drawer)',
               icon: CupertinoIcons.money_dollar_circle_fill,
-              color: Colors.greenAccent,
+              color: BusinessTheme.statusSuccess,
               amount: cashTotal,
             ),
             const SizedBox(height: 8),
             _buildPaymentRow(
               title: 'QRIS Statis / Dinamis',
               icon: CupertinoIcons.qrcode,
-              color: Colors.cyanAccent,
+              color: BusinessTheme.statusInfo,
               amount: qrisTotal,
             ),
             const SizedBox(height: 8),
             _buildPaymentRow(
-              title: 'Kartu Debit / EDC EDC Card',
+              title: 'Kartu Debit / EDC Card',
               icon: CupertinoIcons.creditcard_fill,
-              color: Colors.orangeAccent,
+              color: BusinessTheme.goldAccent,
               amount: cardTotal,
             ),
             const SizedBox(height: 8),
             _buildPaymentRow(
               title: 'Diskon Promosi Bar Terpakai',
               icon: CupertinoIcons.tag_fill,
-              color: Colors.redAccent,
+              color: BusinessTheme.statusDanger,
               amount: discountTotal,
               isNegative: true,
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
-            // Operational Advice
             Container(
               padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFF181818),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: Colors.white12),
-              ),
+              decoration: BusinessTheme.cardDecoration(borderRadius: 14),
               child: const Row(
                 children: [
-                  Icon(CupertinoIcons.info_circle_fill, color: Color(0xFFD4AF37), size: 18),
+                  Icon(
+                    CupertinoIcons.info_circle_fill,
+                    color: BusinessTheme.goldAccent,
+                    size: 18,
+                  ),
                   SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Pastikan uang fisik di laci kasir telah dihitung dan sesuai dengan nominal "Uang Tunai" sebelum menutup shift.',
-                      style: TextStyle(color: Colors.white70, fontSize: 11.5, height: 1.3),
+                      'Pastikan uang fisik di laci kasir telah dihitung dan sesuai dengan nominal "Ekspektasi Uang Fisik" sebelum menutup shift.',
+                      style: TextStyle(
+                        color: BusinessTheme.textSecondary,
+                        fontSize: 11.5,
+                        height: 1.35,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
 
-            const SizedBox(height: 28),
+            const SizedBox(height: 24),
 
             // Action Buttons
             Row(
@@ -169,17 +347,25 @@ class ShiftSummaryScreen extends StatelessWidget {
                   child: OutlinedButton.icon(
                     onPressed: () {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Mencetak rekap shift ke printer thermal...')),
+                        const SnackBar(
+                          content: Text('Mencetak rekap shift ke printer thermal...'),
+                        ),
                       );
                     },
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFD4AF37),
-                      side: const BorderSide(color: Color(0xFFD4AF37)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      foregroundColor: BusinessTheme.espressoPrimary,
+                      backgroundColor: BusinessTheme.cardBg,
+                      side: const BorderSide(color: BusinessTheme.espressoPrimary),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     icon: const Icon(CupertinoIcons.printer, size: 16),
-                    label: const Text('Cetak Rekap Shift', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    label: const Text(
+                      'Cetak Rekap Shift',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -189,18 +375,32 @@ class ShiftSummaryScreen extends StatelessWidget {
                       final confirm = await showDialog<bool>(
                         context: context,
                         builder: (ctx) => AlertDialog(
-                          backgroundColor: const Color(0xFF1E1E1E),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                          title: const Text('Tutup Shift Sekarang?', style: TextStyle(color: Colors.white)),
+                          backgroundColor: BusinessTheme.modalBg,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          title: const Text(
+                            'Tutup Shift Sekarang?',
+                            style: TextStyle(color: BusinessTheme.textLight),
+                          ),
                           content: const Text(
                             'Transaksi saat ini akan diarsipkan dan register kasir akan di-reset untuk shift berikutnya.',
-                            style: TextStyle(color: Colors.white70),
+                            style: TextStyle(color: BusinessTheme.textSecondary),
                           ),
                           actions: [
-                            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal', style: TextStyle(color: Colors.white54))),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text(
+                                'Batal',
+                                style: TextStyle(color: BusinessTheme.textMuted),
+                              ),
+                            ),
                             ElevatedButton(
                               onPressed: () => Navigator.pop(ctx, true),
-                              style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: BusinessTheme.statusDanger,
+                                foregroundColor: Colors.white,
+                              ),
                               child: const Text('Tutup Shift'),
                             ),
                           ],
@@ -213,21 +413,28 @@ class ShiftSummaryScreen extends StatelessWidget {
                           Navigator.pop(context);
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              backgroundColor: Color(0xFF2E7D32),
-                              content: Text('Shift berhasil ditutup! Register kasir siap untuk shift baru.'),
+                              backgroundColor: BusinessTheme.statusSuccess,
+                              content: Text(
+                                'Shift berhasil ditutup! Register kasir siap untuk shift baru.',
+                              ),
                             ),
                           );
                         }
                       }
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.red.shade800,
+                      backgroundColor: BusinessTheme.statusDanger,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     icon: const Icon(CupertinoIcons.lock_shield_fill, size: 16),
-                    label: const Text('Tutup Shift', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    label: const Text(
+                      'Tutup Shift',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
                   ),
                 ),
               ],
@@ -247,19 +454,37 @@ class ShiftSummaryScreen extends StatelessWidget {
   }) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFF181818),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white10),
-      ),
+      decoration: BusinessTheme.cardDecoration(borderRadius: 14),
       child: Row(
         children: [
-          Icon(icon, color: color, size: 18),
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, color: color, size: 17),
+          ),
           const SizedBox(width: 10),
-          Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 13))),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                color: BusinessTheme.textLight,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
           Text(
-            isNegative ? '-${ThermalReceiptService.formatCurrency(amount)}' : ThermalReceiptService.formatCurrency(amount),
-            style: TextStyle(color: isNegative ? Colors.redAccent : color, fontWeight: FontWeight.bold, fontSize: 13.5),
+            isNegative
+                ? '-${ThermalReceiptService.formatCurrency(amount)}'
+                : ThermalReceiptService.formatCurrency(amount),
+            style: TextStyle(
+              color: isNegative ? BusinessTheme.statusDanger : color,
+              fontWeight: FontWeight.w800,
+              fontSize: 13.5,
+            ),
           ),
         ],
       ),

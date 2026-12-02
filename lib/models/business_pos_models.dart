@@ -250,4 +250,25 @@ class PosCartItem {
       modifiers: modifiers ?? this.modifiers,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'menuItem': menuItem.toJson(),
+        'quantity': quantity,
+        'modifiers': modifiers,
+      };
+
+  factory PosCartItem.fromJson(Map<String, dynamic> json) {
+    final menuMap = json['menuItem'] is Map
+        ? Map<String, dynamic>.from(json['menuItem'] as Map)
+        : <String, dynamic>{};
+    final modsRaw = json['modifiers'];
+    final mods = modsRaw is Map
+        ? modsRaw.map((k, v) => MapEntry(k.toString(), v.toString()))
+        : <String, String>{};
+    return PosCartItem(
+      menuItem: BusinessMenuItem.fromJson(menuMap),
+      quantity: (json['quantity'] as num?)?.toInt() ?? 1,
+      modifiers: mods,
+    );
+  }
 }

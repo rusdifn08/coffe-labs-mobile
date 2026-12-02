@@ -95,7 +95,8 @@ class _BusinessDisplayHubScreenState
     return Scaffold(
       backgroundColor: BusinessTheme.bgDark,
       appBar: AppBar(
-        backgroundColor: BusinessTheme.bgSurface,
+        backgroundColor: BusinessTheme.cardBg,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         title: const Row(
           children: [
@@ -118,7 +119,7 @@ class _BusinessDisplayHubScreenState
             onPressed: _openGridConfigurator,
           ),
           IconButton(
-            icon: const Icon(CupertinoIcons.waveform_path_ecg, color: Colors.white70),
+            icon: const Icon(CupertinoIcons.waveform_path_ecg, color: BusinessTheme.textSecondary),
             tooltip: 'Diagnostik OLED & Anti Burn-in',
             onPressed: () {
               Navigator.push(
@@ -169,13 +170,13 @@ class _BusinessDisplayHubScreenState
     return Container(
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF2B2215), Color(0xFF171513)],
+          colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: BusinessTheme.goldAccent.withValues(alpha: 0.45),
+          color: BusinessTheme.goldAccent.withValues(alpha: 0.4),
           width: 1.2,
         ),
         boxShadow: [
@@ -214,7 +215,7 @@ class _BusinessDisplayHubScreenState
                     const Text(
                       'Mode Pajangan Kiosk (AOD)',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: BusinessTheme.textLight,
                         fontWeight: FontWeight.bold,
                         fontSize: 15,
                       ),
@@ -253,9 +254,9 @@ class _BusinessDisplayHubScreenState
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: BusinessTheme.goldAccent,
-                foregroundColor: Colors.black,
-                elevation: 4,
+                backgroundColor: BusinessTheme.espressoPrimary,
+                foregroundColor: Colors.white,
+                elevation: 2,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
