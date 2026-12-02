@@ -17,6 +17,7 @@ class RecipeFeedSearchBar extends StatelessWidget {
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onOpenFilter;
   final VoidCallback onOpenSort;
+  final VoidCallback? onOpenVoiceSearch;
   final bool isSortActive;
   final String? activeSortLabel;
   final VoidCallback? onResetSort;
@@ -41,6 +42,7 @@ class RecipeFeedSearchBar extends StatelessWidget {
     required this.onSearchChanged,
     required this.onOpenFilter,
     required this.onOpenSort,
+    this.onOpenVoiceSearch,
     this.isSortActive = false,
     this.activeSortLabel,
     this.onResetSort,
@@ -80,14 +82,33 @@ class RecipeFeedSearchBar extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: TextField(
-                    onChanged: onSearchChanged,
-                    decoration: InputDecoration(
-                      hintText: isEn ? 'Search barista, beans, dripper, notes...' : 'Cari barista, biji, dripper, notes...',
-                      hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
-                      border: InputBorder.none,
-                      icon: const Icon(CupertinoIcons.search, color: AppTheme.textMuted, size: 18),
-                    ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          onChanged: onSearchChanged,
+                          decoration: InputDecoration(
+                            hintText: isEn ? 'Search barista, beans, dripper, notes...' : 'Cari barista, biji, dripper, notes...',
+                            hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                            border: InputBorder.none,
+                            icon: const Icon(CupertinoIcons.search, color: AppTheme.textMuted, size: 18),
+                          ),
+                        ),
+                      ),
+                      if (onOpenVoiceSearch != null)
+                        IconButton(
+                          key: const Key('recipe_feed_voice_ai_btn'),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                          tooltip: 'Cari & Analisis Resep via Suara',
+                          icon: const Icon(
+                            CupertinoIcons.mic_fill,
+                            size: 18,
+                            color: AppTheme.primaryBrown,
+                          ),
+                          onPressed: onOpenVoiceSearch,
+                        ),
+                    ],
                   ),
                 ),
               ),

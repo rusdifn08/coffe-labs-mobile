@@ -9,6 +9,8 @@ import 'brew_timer_screen.dart';
 import 'recipe_detail_screen.dart';
 import 'add_recipe_screen.dart';
 import '../features/auth/utils/auth_navigation_helper.dart';
+import '../features/voice_recipe/domain/voice_recipe_models.dart';
+import '../features/voice_recipe/presentation/screens/voice_recipe_creator_sheet.dart';
 import 'four_six_calculator_screen.dart';
 import 'dial_in_assistant_screen.dart';
 import '../services/trial_service.dart';
@@ -32,6 +34,17 @@ class BrewSelectionScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('My Custom Brews'),
         centerTitle: true,
+        actions: [
+          IconButton(
+            key: const Key('brew_selection_voice_ai_btn'),
+            tooltip: 'Buat / Cari Resep via Suara AI',
+            icon: const Icon(CupertinoIcons.mic_circle_fill, color: AppTheme.primaryBrown),
+            onPressed: () => showVoiceRecipeCreatorSheet(
+              context,
+              initialMode: VoiceCommandMode.createRecipe,
+            ),
+          ),
+        ],
       ),
       body: recipesAsync.when(
         loading: () => const Center(
@@ -106,6 +119,21 @@ class BrewSelectionScreen extends ConsumerWidget {
               style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
             ),
             const SizedBox(height: 20),
+            ElevatedButton.icon(
+              key: const Key('brew_empty_voice_ai_btn'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.accentAmber,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () => showVoiceRecipeCreatorSheet(
+                context,
+                initialMode: VoiceCommandMode.createRecipe,
+              ),
+              icon: const Icon(CupertinoIcons.mic_fill, size: 16),
+              label: Text(isEn ? 'Create / Search via Voice AI' : 'Buat / Cari Resep via Suara AI'),
+            ),
+            const SizedBox(height: 8),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.primaryBrown,

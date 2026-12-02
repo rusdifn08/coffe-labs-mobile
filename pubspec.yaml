@@ -107,6 +107,7 @@ dependencies:
   print_bluetooth_thermal: ^1.2.5
   esc_pos_utils_plus: ^2.0.4
   gal: ^3.0.1
+  record: ^7.2.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

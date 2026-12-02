@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -18,6 +20,8 @@ import '../features/recipe_editor/widgets/editor_live_summary_banner.dart';
 import '../features/recipe_editor/widgets/editor_steps_section.dart';
 import '../features/recipe_editor/widgets/editor_tasting_notes_modal.dart';
 import '../features/recipe_editor/widgets/editor_tech_params_section.dart';
+import '../features/voice_recipe/domain/voice_recipe_models.dart';
+import '../features/voice_recipe/presentation/screens/voice_recipe_creator_sheet.dart';
 import '../services/profile_service.dart';
 import '../theme/app_theme.dart';
 
@@ -523,6 +527,68 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
     );
   }
 
+  @visibleForTesting
+  void applyVoiceDraftForTest(VoiceRecipeDraft draft) =>
+      _applyVoiceRecipeDraft(draft);
+
+  void _applyVoiceRecipeDraft(VoiceRecipeDraft draft) {
+    final matched = _matchBrewMethodFromRaw(
+      draft.methodDisplayName,
+      draft.methodId,
+    );
+    if (matched != null) {
+      _applyBrewMethodSelection(matched);
+    }
+    _isSyncingSteps = true;
+    setState(() {
+      _c.title.text = draft.title;
+      _c.coffee.text = _formatNum(draft.coffeeDoseG);
+      _c.water.text = draft.waterTotalMl.round().toString();
+      _c.ice.text = draft.iceGrams.round().toString();
+      _c.temp.text = draft.primaryTempC.toString();
+      _c.desc.text = draft.notes;
+      _selectedBeanName = draft.beanName;
+      _selectedProcess = draft.beanProcess;
+      if (draft.tastingNotes.isNotEmpty) {
+        _selectedNoteLabels
+          ..clear()
+          ..addAll(draft.tastingNotes.take(5));
+        _syncTastingFromSelectedIds();
+      }
+      _selectedGrindPreset = draft.grindLabel;
+      _currentClicks =
+          _selectedGrinder.getClicksForPreset(_selectedGrindPreset);
+      _syncBeanText();
+      _syncGrindText();
+    });
+    _isSyncingSteps = false;
+
+    if (draft.pourSteps.isNotEmpty) {
+      final mapped = draft.pourSteps
+          .map(
+            (st) => RecipeStepDraft(
+              title: st.title,
+              duration: st.durationSec.toString(),
+              water: st.pourMl.round().toString(),
+              instruction: st.instructionId,
+              isInstructionCustomized: st.instructionId.trim().isNotEmpty,
+            ),
+          )
+          .toList();
+      _replaceSteps(mapped);
+    }
+  }
+
+  void _openVoiceCreator() {
+    unawaited(
+      showVoiceRecipeCreatorSheet(
+        context,
+        initialMode: VoiceCommandMode.createRecipe,
+        onApplyDraftToEditor: _applyVoiceRecipeDraft,
+      ),
+    );
+  }
+
   void _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isSubmitting = true);
@@ -566,6 +632,28 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
       appBar: AppBar(
         title: const Text('Buat Resep Brew Baru'),
         centerTitle: true,
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: TextButton.icon(
+              key: const Key('editor_voice_ai_appbar_btn'),
+              style: TextButton.styleFrom(
+                backgroundColor: AppTheme.primaryBrown.withValues(alpha: 0.12),
+                foregroundColor: AppTheme.primaryBrown,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: _openVoiceCreator,
+              icon: const Icon(CupertinoIcons.mic_fill, size: 15),
+              label: const Text(
+                'Voice',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+              ),
+            ),
+          ),
+        ],
       ),
       body: Form(
         key: _formKey,
@@ -585,7 +673,71 @@ class _AddRecipeScreenState extends State<AddRecipeScreen> {
               liquidLabelOverride: _blueprint.liquidLabel,
               liquidUnitOverride: _blueprint.liquidUnit,
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 12),
+            InkWell(
+              key: const Key('editor_voice_ai_banner_btn'),
+              onTap: _openVoiceCreator,
+              borderRadius: BorderRadius.circular(16),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceWhite,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: AppTheme.accentAmber.withValues(alpha: 0.55),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentAmber.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: const Icon(
+                        CupertinoIcons.mic_fill,
+                        color: AppTheme.primaryBrown,
+                        size: 18,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Buat Resep Otomatis dengan Suara AI',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.textDark,
+                            ),
+                          ),
+                          Text(
+                            'Ucapkan metode, biji, dosis & langkah — form terisi otomatis',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              color: AppTheme.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      CupertinoIcons.chevron_right,
+                      size: 16,
+                      color: AppTheme.primaryBrown,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
 
             // SECTION 1: COMPACT 3D METHOD & DRIPPER PICKER
             EditorDripperSection(

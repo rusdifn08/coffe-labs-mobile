@@ -27,6 +27,8 @@ import '../features/recipe_feed/widgets/recipe_sort_modal.dart';
 import '../features/recipe_feed/widgets/recipe_feed_grid_card.dart';
 import '../features/recipe_feed/widgets/landscape_recipe_inspector.dart';
 import '../features/recipe_feed/widgets/trial_lock_dialog.dart';
+import '../features/voice_recipe/domain/voice_recipe_models.dart';
+import '../features/voice_recipe/presentation/screens/voice_recipe_creator_sheet.dart';
 
 /// Halaman Katalog Resep Dunia (World Recipes) dengan Riverpod ConsumerStatefulWidget.
 class RecipeFeedScreen extends ConsumerStatefulWidget {
@@ -601,6 +603,10 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
                               onSearchChanged: (val) => setState(() => _searchQuery = val),
                               onOpenFilter: _openFilterModal,
                               onOpenSort: _openSortModal,
+                              onOpenVoiceSearch: () => showVoiceRecipeCreatorSheet(
+                                context,
+                                initialMode: VoiceCommandMode.searchAnalyze,
+                              ),
                               isSortActive: _selectedSort != RecipeSortOption.defaultCurated,
                               activeSortLabel: _selectedSort != RecipeSortOption.defaultCurated ? _selectedSort.label : null,
                               onResetSort: () => setState(() => _selectedSort = RecipeSortOption.defaultCurated),
@@ -673,6 +679,10 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
                       onSearchChanged: (val) => setState(() => _searchQuery = val),
                       onOpenFilter: _openFilterModal,
                       onOpenSort: _openSortModal,
+                      onOpenVoiceSearch: () => showVoiceRecipeCreatorSheet(
+                        context,
+                        initialMode: VoiceCommandMode.searchAnalyze,
+                      ),
                       isSortActive: _selectedSort != RecipeSortOption.defaultCurated,
                       activeSortLabel: _selectedSort != RecipeSortOption.defaultCurated ? _selectedSort.label : null,
                       onResetSort: () => setState(() => _selectedSort = RecipeSortOption.defaultCurated),
