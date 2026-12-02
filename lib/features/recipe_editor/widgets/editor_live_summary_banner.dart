@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../theme/app_theme.dart';
+import '../models/recipe_step_draft.dart';
 
 class EditorLiveSummaryBanner extends StatelessWidget {
   final String selectedCategory;
@@ -9,6 +10,10 @@ class EditorLiveSummaryBanner extends StatelessWidget {
   final bool isIcedMethod;
   final String ratio;
   final String totalTimeFormatted;
+  final EditorBrewStyle brewStyle;
+  final String? coffeeLabelOverride;
+  final String? liquidLabelOverride;
+  final String? liquidUnitOverride;
 
   const EditorLiveSummaryBanner({
     super.key,
@@ -19,10 +24,23 @@ class EditorLiveSummaryBanner extends StatelessWidget {
     required this.isIcedMethod,
     required this.ratio,
     required this.totalTimeFormatted,
+    this.brewStyle = EditorBrewStyle.pourOver,
+    this.coffeeLabelOverride,
+    this.liquidLabelOverride,
+    this.liquidUnitOverride,
   });
 
   @override
   Widget build(BuildContext context) {
+    final coffeeLbl = coffeeLabelOverride ??
+        (brewStyle == EditorBrewStyle.espresso ? 'Dose' : 'Kopi');
+    final liquidLbl = liquidLabelOverride ??
+        (brewStyle == EditorBrewStyle.espresso
+            ? 'Yield'
+            : (brewStyle == EditorBrewStyle.coldBrew ? 'Air Dingin' : 'Air Panas'));
+    final liquidUnit = liquidUnitOverride ??
+        (brewStyle == EditorBrewStyle.coldBrew ? 'ml' : 'g');
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -46,13 +64,20 @@ class EditorLiveSummaryBanner extends StatelessWidget {
                   'Ringkasan Kalkulasi Resep',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
               Flexible(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
+                  ),
                   decoration: BoxDecoration(
                     color: AppTheme.accentAmber,
                     borderRadius: BorderRadius.circular(12),
@@ -61,7 +86,11 @@ class EditorLiveSummaryBanner extends StatelessWidget {
                     selectedCategory,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -71,8 +100,8 @@ class EditorLiveSummaryBanner extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(child: _summaryStat('Kopi', '${coffee}g')),
-              Expanded(child: _summaryStat('Air Panas', '${water}g')),
+              Expanded(child: _summaryStat(coffeeLbl, '${coffee}g')),
+              Expanded(child: _summaryStat(liquidLbl, '$water$liquidUnit')),
               if (isIcedMethod) Expanded(child: _summaryStat('Es Batu', '${ice}g')),
               Expanded(child: _summaryStat('Rasio', '1:$ratio')),
               Expanded(child: _summaryStat('Durasi', totalTimeFormatted)),
@@ -92,9 +121,21 @@ class EditorLiveSummaryBanner extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, maxLines: 1, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+            Text(
+              label,
+              maxLines: 1,
+              style: const TextStyle(color: Colors.white70, fontSize: 10),
+            ),
             const SizedBox(height: 2),
-            Text(value, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
+            Text(
+              value,
+              maxLines: 1,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
         ),
       ),

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+
 import '../../../../services/api_service.dart';
 import '../../../../services/profile_service.dart';
 import '../../../../theme/app_theme.dart';
+import '../data/method_brew_blueprint.dart';
 import '../models/recipe_editor_controllers.dart';
+import '../models/recipe_ingredient_draft.dart';
 import '../models/recipe_step_draft.dart';
 
 class RecipeSubmissionService {
@@ -12,6 +15,8 @@ class RecipeSubmissionService {
     required String selectedCategory,
     required bool isIcedMethod,
     required RecipeEditorControllers controllers,
+    MethodBrewBlueprint? blueprint,
+    List<RecipeIngredientDraft> extraIngredients = const [],
   }) async {
     if (steps.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -21,14 +26,16 @@ class RecipeSubmissionService {
     }
 
     try {
-      int totalTime = 0;
-      int cumulativeWater = 0;
+      final bp = blueprint ?? MethodBrewBlueprint.forMethodId('hario_v60');
+      var totalTime = 0;
+      var cumulativeWater = 0;
       final List<Map<String, dynamic>> parsedSteps = [];
 
       for (int i = 0; i < steps.length; i++) {
         final s = steps[i];
-        final time = (int.tryParse(s.durationCtrl.text.trim()) ?? 30).clamp(1, 3600);
-        final water = (int.tryParse(s.waterCtrl.text.trim()) ?? 0).clamp(0, 5000);
+        final time = s.effectiveDurationSeconds;
+        final water =
+            (int.tryParse(s.waterCtrl.text.trim()) ?? 0).clamp(0, 5000);
         totalTime += time;
         cumulativeWater += water;
 
@@ -37,9 +44,25 @@ class RecipeSubmissionService {
         final rawInstruction = s.instructionCtrl.text.trim();
         final instruction = rawInstruction.isNotEmpty
             ? rawInstruction
-            : (water > 0
-                ? 'Tuang ${water}g air secara merata hingga mencapai ${cumulativeWater}g dalam ${time}s.'
-                : 'Biarkan fase imersi / pengurasan (drawdown) berlangsung selama ${time}s.');
+            : RecipeStepDraft.buildSmartInstruction(
+                title: stepTitle,
+                waterMl: water,
+                durationSec: s.durationInHours
+                    ? (int.tryParse(s.durationCtrl.text.trim()) ?? 16)
+                    : time,
+                cumulativeWaterMl: cumulativeWater,
+                stepIndex: i,
+                isLastStep: i == steps.length - 1,
+                style: bp.style,
+                coffeeDoseG:
+                    num.tryParse(controllers.coffee.text.trim())?.toDouble() ??
+                        15.0,
+                waterTempC:
+                    num.tryParse(controllers.temp.text.trim())?.toDouble() ??
+                        92.0,
+                phaseType: s.phaseType,
+                durationInHours: s.durationInHours,
+              );
 
         parsedSteps.add({
           'stepOrder': i + 1,
@@ -53,11 +76,17 @@ class RecipeSubmissionService {
         });
       }
 
-      final coffeeGrams = (num.tryParse(controllers.coffee.text.trim()) ?? 15).clamp(1, 500);
+      final coffeeGrams =
+          (num.tryParse(controllers.coffee.text.trim()) ?? 15).clamp(1, 500);
       final inputWater = int.tryParse(controllers.water.text.trim()) ?? 0;
-      final totalWaterGrams = inputWater > 0 ? inputWater : (cumulativeWater > 0 ? cumulativeWater : 225);
-      final iceGrams = isIcedMethod ? (int.tryParse(controllers.ice.text.trim()) ?? 90).clamp(0, 2000) : 0;
-      final tempCelsius = (int.tryParse(controllers.temp.text.trim()) ?? 92).clamp(40, 100);
+      final totalWaterGrams = inputWater > 0
+          ? inputWater
+          : (cumulativeWater > 0 ? cumulativeWater : 225);
+      final iceGrams = isIcedMethod
+          ? (int.tryParse(controllers.ice.text.trim()) ?? 90).clamp(0, 2000)
+          : 0;
+      final tempCelsius =
+          (int.tryParse(controllers.temp.text.trim()) ?? 92).clamp(2, 100);
 
       final titleText = controllers.title.text.trim().isEmpty
           ? 'Resep $selectedCategory Saya'
@@ -72,16 +101,39 @@ class RecipeSubmissionService {
           ? selectedCategory
           : controllers.method.text.trim();
       final grindText = controllers.grind.text.trim().isEmpty
-          ? 'Medium (23 Klik Comandante C40)'
+          ? bp.recommendedGrindPreset
           : controllers.grind.text.trim();
       final tastingText = controllers.tasting.text.trim().isEmpty
           ? 'Sweet, Balanced, Clean Finish'
           : controllers.tasting.text.trim();
       final descText = controllers.desc.text.trim().isEmpty
-          ? 'Resep seduh $selectedCategory menggunakan alat $methodText dengan suhu $tempCelsius°C dan gilingan $grindText.'
+          ? 'Resep ${bp.architectureBadge} ($methodText) pada suhu $tempCelsius°C dengan gilingan $grindText.'
           : controllers.desc.text.trim();
 
       final userAvatar = await ProfileService.getUserImagePath();
+
+      // Build explicit ingredients payload combining core coffee + core liquid + custom/method extras
+      final ingredientsPayload = <Map<String, dynamic>>[
+        {
+          'name': 'Biji Kopi ($beanText)',
+          'amount': '${coffeeGrams}g ($grindText)',
+          'role': bp.style == EditorBrewStyle.espresso
+              ? 'Espresso Base'
+              : 'Kopi Utama',
+          'icon': 'coffee_beans',
+        },
+        {
+          'name': bp.style == EditorBrewStyle.espresso
+              ? 'Hasil Ekstraksi Espresso 9-Bar'
+              : (bp.style == EditorBrewStyle.coldBrew
+                  ? 'Air Dingin / Mineral ($tempCelsius°C)'
+                  : 'Air Seduh ($tempCelsius°C)'),
+          'amount': '$totalWaterGrams ${bp.liquidUnit}',
+          'role': bp.liquidLabel,
+          'icon': 'water',
+        },
+        for (final extra in extraIngredients) extra.toPayloadJson(),
+      ];
 
       final Map<String, dynamic> payload = {
         'title': titleText,
@@ -97,11 +149,12 @@ class RecipeSubmissionService {
         'coffeeWeightGrams': coffeeGrams,
         'totalWaterWeightGrams': totalWaterGrams,
         'iceWeightGrams': iceGrams,
-        'waterPpm': '75 ppm',
+        'waterPpm': bp.style == EditorBrewStyle.espresso ? '100-130 ppm' : '75 ppm',
         'tastingNotes': tastingText,
         'totalTimeSeconds': totalTime,
         'description': descText,
         'isCustom': true,
+        'ingredients': ingredientsPayload,
         'steps': parsedSteps,
       };
 
@@ -119,7 +172,7 @@ class RecipeSubmissionService {
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal menyimpan resep: $e'), backgroundColor: Colors.redAccent),
+          SnackBar(content: Text('Gagal menyimpan resep: $e')),
         );
       }
       return false;

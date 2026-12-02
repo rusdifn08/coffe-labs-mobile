@@ -1,4 +1,7 @@
 import 'package:coffee_hub_mobile/data/brew_visual_catalog.dart';
+import 'package:coffee_hub_mobile/features/brew_methods/models/brew_method_item.dart';
+import 'package:coffee_hub_mobile/features/multi_method_brewing/domain/brew_archetype.dart';
+import 'package:coffee_hub_mobile/features/recipe_editor/data/method_brew_blueprint.dart';
 import 'package:coffee_hub_mobile/features/recipe_editor/data/recipe_editor_templates.dart';
 import 'package:coffee_hub_mobile/features/recipe_editor/models/recipe_step_draft.dart';
 import 'package:coffee_hub_mobile/features/recipe_editor/widgets/editor_bean_notes_section.dart';
@@ -155,10 +158,11 @@ void main() {
       ]) {
         expect(find.byKey(Key('editor_grind_card_$label')), findsOneWidget);
       }
-      expect(find.text('23 Klik'), findsNothing);
+      expect(find.textContaining('Klik (Opsional)'), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
 
       await scrollToAndTap(find.byKey(const Key('editor_grinder_expand_toggle')));
-      expect(find.text('23 Klik'), findsOneWidget);
+      expect(find.byType(Slider), findsOneWidget);
 
       await scrollToAndTap(find.byKey(const Key('editor_grind_card_Coarse+')));
 
@@ -224,6 +228,219 @@ void main() {
       expect(find.textContaining('Geisha • Washed • Light'), findsOneWidget);
       // Misleading default Aceh Gayo cards are no longer shown when Panama is selected
       expect(find.text('Aceh Gayo Wine'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Method-Adaptive Blueprints & Non-Pour-Over Flows (Espresso, Cold Brew, Syphon)', () {
+    test('All 18 methods produce authentic steps matching MethodArchetypeMapper without Blooming leakage', () {
+      for (final m in BrewMethodItem.allMethods) {
+        final bp = MethodBrewBlueprint.forMethodId(m.id);
+        final steps = bp.buildDefaultSteps();
+        expect(steps, isNotEmpty, reason: '${m.id} must have default steps');
+
+        final isPourOverOrIced = bp.style == EditorBrewStyle.pourOver ||
+            bp.style == EditorBrewStyle.japaneseIced ||
+            bp.style == EditorBrewStyle.vietnamPhin;
+        if (!isPourOverOrIced) {
+          for (final st in steps) {
+            expect(
+              st.instructionCtrl.text.toLowerCase(),
+              isNot(contains('bloom')),
+              reason: '${m.id} must not inject blooming text',
+            );
+          }
+        }
+        for (final st in steps) {
+          st.dispose();
+        }
+      }
+
+      final coldBp = MethodBrewBlueprint.forMethodId('cold_brew');
+      final coldSteps = coldBp.buildDefaultSteps(coldBrewHours: 16);
+      final steepStep = coldSteps.firstWhere((s) => s.durationInHours);
+      expect(steepStep.effectiveDurationSeconds, 16 * 3600);
+      final fakeColdRecipe = {
+        'title': 'Cold Brew Test',
+        'method': 'Cold Brew & Drip',
+        'category': 'Cold Brew',
+        'waterTempCelsius': coldBp.defaultTempC,
+        'iceWeightGrams': 0,
+        'totalTimeSeconds': steepStep.effectiveDurationSeconds,
+      };
+      expect(
+        MethodArchetypeMapper.classify(fakeColdRecipe).archetype,
+        BrewExecutionArchetype.longHorizonPersistentAlarm,
+      );
+      for (final st in coldSteps) {
+        st.dispose();
+      }
+
+      final espBp = MethodBrewBlueprint.forMethodId(
+        'espresso',
+        espressoSubPresetId: 'kopi_susu_aren',
+      );
+      expect(espBp.recommendedGrindPreset, 'Fine');
+      expect(espBp.defaultExtraIngredients.length, 3);
+    });
+
+    testWidgets(
+        'Selecting Espresso -> Es Kopi Susu Aren switches to 9-Bar workflow & ingredients at 360x780',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(const MaterialApp(home: AddRecipeScreen()));
+      await tester.pumpAndSettle();
+
+      Future<void> scrollTo(Finder finder) async {
+        await tester.scrollUntilVisible(
+          finder,
+          260,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await scrollTo(find.byKey(const Key('editor_method_more_btn')));
+      await tester.tap(find.byKey(const Key('editor_method_more_btn')));
+      await tester.pumpAndSettle();
+
+      final espFinder = find.byKey(const Key('editor_modal_method_espresso'));
+      await tester.scrollUntilVisible(
+        espFinder,
+        220,
+        scrollable: find.descendant(
+          of: find.byType(GridView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(espFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Espresso Barista (9-Bar)'), findsOneWidget);
+      await scrollTo(find.byKey(const Key('espresso_preset_kopi_susu_aren')));
+      await tester.tap(find.byKey(const Key('espresso_preset_kopi_susu_aren')));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Fresh Milk Dingin'), findsOneWidget);
+      expect(find.textContaining('Sirup Gula Aren Organik'), findsOneWidget);
+      expect(find.textContaining('Es Batu Kristal'), findsOneWidget);
+
+      await scrollTo(find.text('5. Tahapan Barista Espresso'));
+      expect(find.text('5. Tahapan Barista Espresso'), findsOneWidget);
+      expect(find.textContaining('Dosing, WDT & Tamping'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'Selecting Cold Brew switches to Coarse+, 16 Jam Alarm step & -1/+1 Jam stepper at 360x780',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(const MaterialApp(home: AddRecipeScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('editor_method_more_btn')));
+      await tester.pumpAndSettle();
+
+      final coldFinder = find.byKey(const Key('editor_modal_method_cold_brew'));
+      await tester.scrollUntilVisible(
+        coldFinder,
+        220,
+        scrollable: find.descendant(
+          of: find.byType(GridView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(coldFinder);
+      await tester.pumpAndSettle();
+
+      expect(find.text('16j 3m'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Cold Brew & Alarm OS'),
+        260,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Cold Brew & Alarm OS'), findsOneWidget);
+      expect(find.text('16 Jam'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('5. Tahapan Cold Brew'),
+        260,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('5. Tahapan Cold Brew'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('16 Jam (Alarm)'),
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('16 Jam (Alarm)'), findsOneWidget);
+
+      // Step hour up (+1) on Cold Brew steep step (index 1)
+      final coldPlusBtn = find.byKey(const Key('step_1_time_plus5'));
+      await tester.scrollUntilVisible(
+        coldPlusBtn,
+        220,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(coldPlusBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(coldPlusBtn);
+      await tester.pumpAndSettle();
+
+      final coldInstr = tester.widget<TextFormField>(
+        find.byKey(const Key('step_1_instruction_field')),
+      );
+      expect(coldInstr.controller?.text, contains('17 jam'));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'Selecting Syphon switches to Syphon Vacuum steps without Bloom text at 360x780',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(const MaterialApp(home: AddRecipeScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('editor_method_more_btn')));
+      await tester.pumpAndSettle();
+
+      final syphonFinder = find.byKey(const Key('editor_modal_method_syphon'));
+      await tester.scrollUntilVisible(
+        syphonFinder,
+        220,
+        scrollable: find.descendant(
+          of: find.byType(GridView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(syphonFinder);
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Syphon Vacuum Pot'),
+        260,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Syphon Vacuum Pot'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('5. Tahapan Syphon Vakum'),
+        260,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('5. Tahapan Syphon Vakum'), findsOneWidget);
+      expect(find.textContaining('Cross-Paddle Stir'), findsWidgets);
       expect(tester.takeException(), isNull);
     });
   });

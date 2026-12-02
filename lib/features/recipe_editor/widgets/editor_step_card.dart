@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../theme/app_theme.dart';
+import '../data/method_brew_blueprint.dart';
 import '../models/recipe_step_draft.dart';
 
 class EditorStepCard extends StatelessWidget {
@@ -10,6 +11,7 @@ class EditorStepCard extends StatelessWidget {
   final int stepWater;
   final int currentTarget;
   final VoidCallback onRemove;
+  final MethodBrewBlueprint? blueprint;
   final VoidCallback? onWaterOrDurationChanged;
   final VoidCallback? onInstructionManualEdit;
   final VoidCallback? onResetSmartInstruction;
@@ -21,6 +23,7 @@ class EditorStepCard extends StatelessWidget {
     required this.stepWater,
     required this.currentTarget,
     required this.onRemove,
+    this.blueprint,
     this.onWaterOrDurationChanged,
     this.onInstructionManualEdit,
     this.onResetSmartInstruction,
@@ -40,8 +43,49 @@ class EditorStepCard extends StatelessWidget {
     onWaterOrDurationChanged?.call();
   }
 
+  String _resolveBadgeText(MethodBrewBlueprint bp) {
+    if (step.durationInHours) {
+      final h = int.tryParse(step.durationCtrl.text.trim()) ?? 16;
+      return '$h Jam (Alarm)';
+    }
+    if (bp.style == EditorBrewStyle.espresso) {
+      if (step.phaseType == 'extraction' && stepWater > 0) {
+        return 'Yield: $stepWater g';
+      }
+      if (step.phaseType == 'steam_milk' && stepWater > 0) {
+        return 'Susu: $stepWater ml';
+      }
+      if (stepWater > 0) {
+        return '+$stepWater ml';
+      }
+      return '9-Bar Prep';
+    }
+    if (bp.autoSyncWaterFromSteps && stepWater > 0) {
+      return 'Target: $currentTarget ml';
+    }
+    if (stepWater > 0) {
+      return '$stepWater ${bp.liquidUnit}';
+    }
+    return '';
+  }
+
+  String _volumeLabel(MethodBrewBlueprint bp) {
+    if (bp.style == EditorBrewStyle.espresso) {
+      if (step.phaseType == 'extraction') return 'Target Yield (g)';
+      if (step.phaseType == 'steam_milk') return 'Susu (ml)';
+      return 'Bahan Cair (ml)';
+    }
+    if (bp.autoSyncWaterFromSteps) return 'Air (ml)';
+    return 'Cairan (${bp.liquidUnit})';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bp = blueprint ?? MethodBrewBlueprint.forMethodId('hario_v60');
+    final badgeText = _resolveBadgeText(bp);
+    final isHours = step.durationInHours;
+    final timeDelta = isHours ? 1 : 5;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(14),
@@ -62,7 +106,7 @@ class EditorStepCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header: Number badge + Step Title + Target Water + Remove button
+          // Header: Number badge + Step Title + Contextual Badge + Remove button
           Row(
             children: [
               Container(
@@ -86,7 +130,7 @@ class EditorStepCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   step.titleCtrl.text.trim().isEmpty
-                      ? 'Tuangan ${index + 1}'
+                      ? 'Langkah ${index + 1}'
                       : step.titleCtrl.text.trim(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -97,7 +141,7 @@ class EditorStepCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (stepWater > 0) ...[
+              if (badgeText.isNotEmpty) ...[
                 const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -109,7 +153,7 @@ class EditorStepCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
-                    'Target: $currentTarget ml',
+                    badgeText,
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
@@ -140,7 +184,7 @@ class EditorStepCard extends StatelessWidget {
             },
             onChanged: (_) => onWaterOrDurationChanged?.call(),
             decoration: InputDecoration(
-              labelText: 'Nama Tahapan (contoh: Bloom, Second Pour)',
+              labelText: 'Nama Tahapan',
               labelStyle: const TextStyle(fontSize: 12.5),
               prefixIcon: const Icon(
                 CupertinoIcons.pen,
@@ -169,30 +213,35 @@ class EditorStepCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
 
-          // +/- 5 ml & +/- 5 detik Stepper Row
+          // +/- 5 ml & +/- 5 detik (or -1 / +1 Jam for Cold Brew Steep) Stepper Row
           Row(
             children: [
               Expanded(
                 child: _QuickStepFiveTile(
-                  label: 'Air (ml)',
-                  unit: 'ml',
+                  label: _volumeLabel(bp),
+                  unit: bp.style == EditorBrewStyle.espresso &&
+                          step.phaseType == 'extraction'
+                      ? 'g'
+                      : 'ml',
                   icon: CupertinoIcons.drop_fill,
                   controller: step.waterCtrl,
                   minusKey: Key('step_${index}_water_minus5'),
                   plusKey: Key('step_${index}_water_plus5'),
+                  minusLabel: '-5',
+                  plusLabel: '+5',
                   allowZero: true,
                   onMinus: () => _stepNumericValue(
                     step.waterCtrl,
                     delta: -5,
                     min: 0,
-                    max: 2000,
+                    max: 3000,
                     fallback: 50,
                   ),
                   onPlus: () => _stepNumericValue(
                     step.waterCtrl,
                     delta: 5,
                     min: 0,
-                    max: 2000,
+                    max: 3000,
                     fallback: 50,
                   ),
                   onTyped: onWaterOrDurationChanged,
@@ -201,26 +250,30 @@ class EditorStepCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _QuickStepFiveTile(
-                  label: 'Waktu (dtk)',
-                  unit: 'dtk',
-                  icon: CupertinoIcons.timer,
+                  label: isHours ? 'Durasi (Jam)' : 'Waktu (dtk)',
+                  unit: isHours ? 'jam' : 'dtk',
+                  icon: isHours
+                      ? CupertinoIcons.moon_stars_fill
+                      : CupertinoIcons.timer,
                   controller: step.durationCtrl,
                   minusKey: Key('step_${index}_time_minus5'),
                   plusKey: Key('step_${index}_time_plus5'),
+                  minusLabel: isHours ? '-1' : '-5',
+                  plusLabel: isHours ? '+1' : '+5',
                   allowZero: false,
                   onMinus: () => _stepNumericValue(
                     step.durationCtrl,
-                    delta: -5,
-                    min: 5,
-                    max: 3600,
-                    fallback: 30,
+                    delta: -timeDelta,
+                    min: isHours ? 1 : 5,
+                    max: isHours ? 72 : 3600,
+                    fallback: isHours ? 16 : 30,
                   ),
                   onPlus: () => _stepNumericValue(
                     step.durationCtrl,
-                    delta: 5,
-                    min: 5,
-                    max: 3600,
-                    fallback: 30,
+                    delta: timeDelta,
+                    min: isHours ? 1 : 5,
+                    max: isHours ? 72 : 3600,
+                    fallback: isHours ? 16 : 30,
                   ),
                   onTyped: onWaterOrDurationChanged,
                 ),
@@ -314,7 +367,7 @@ class EditorStepCard extends StatelessWidget {
             ),
             onChanged: (_) => onInstructionManualEdit?.call(),
             decoration: InputDecoration(
-              hintText: 'Instruksi otomatis menyesuaikan air & waktu...',
+              hintText: 'Instruksi otomatis menyesuaikan metode, bahan & waktu...',
               hintStyle: const TextStyle(fontSize: 12),
               filled: true,
               fillColor: AppTheme.bgCream.withValues(alpha: 0.55),
@@ -349,6 +402,8 @@ class _QuickStepFiveTile extends StatelessWidget {
   final TextEditingController controller;
   final Key minusKey;
   final Key plusKey;
+  final String minusLabel;
+  final String plusLabel;
   final bool allowZero;
   final VoidCallback onMinus;
   final VoidCallback onPlus;
@@ -361,6 +416,8 @@ class _QuickStepFiveTile extends StatelessWidget {
     required this.controller,
     required this.minusKey,
     required this.plusKey,
+    required this.minusLabel,
+    required this.plusLabel,
     required this.allowZero,
     required this.onMinus,
     required this.onPlus,
@@ -409,13 +466,13 @@ class _QuickStepFiveTile extends StatelessWidget {
                   key: minusKey,
                   borderRadius: BorderRadius.circular(9),
                   onTap: onMinus,
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 30,
                     height: 32,
                     child: Center(
                       child: Text(
-                        '-5',
-                        style: TextStyle(
+                        minusLabel,
+                        style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
@@ -466,13 +523,13 @@ class _QuickStepFiveTile extends StatelessWidget {
                   key: plusKey,
                   borderRadius: BorderRadius.circular(9),
                   onTap: onPlus,
-                  child: const SizedBox(
+                  child: SizedBox(
                     width: 30,
                     height: 32,
                     child: Center(
                       child: Text(
-                        '+5',
-                        style: TextStyle(
+                        plusLabel,
+                        style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
