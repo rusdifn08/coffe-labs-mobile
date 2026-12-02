@@ -148,11 +148,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Stiker & QR Google Review'), findsOneWidget);
+        expect(find.text('QR Google Review'), findsOneWidget);
         expect(find.text('Live Brew & QR Meja'), findsOneWidget);
         expect(find.text('Pengaturan Marketplace'), findsOneWidget);
-        expect(find.text('Pengaturan Beans Radar'), findsOneWidget);
-        expect(find.text('Pengaturan Cafe Radar'), findsOneWidget);
+        expect(find.text('Pengaturan Beans Radar'), findsNothing);
+        expect(find.text('Pengaturan Cafe Radar'), findsNothing);
+        expect(find.text('Pengaturan Radar'), findsOneWidget);
         expect(find.text('POS Kasir & AOD Display'), findsOneWidget);
 
         await tester.pumpWidget(
@@ -188,7 +189,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Stiker QR Google Review'), findsOneWidget);
+        expect(find.text('QR Google Review'), findsOneWidget);
         expect(find.byKey(const Key('review_maps_url_field')), findsOneWidget);
 
         // Enter direct review URL and resolve
@@ -203,7 +204,10 @@ void main() {
           findsOneWidget,
         );
 
-        // Select NFC template & flip side
+        // Switch to Design Card navbar tab, select NFC template & flip side
+        await tester.tap(find.byKey(const Key('review_nav_design')));
+        await tester.pumpAndSettle();
+
         final listScrollable = find.byType(Scrollable).first;
         final nfcTpl = find.byKey(const Key('tpl_MINIMALIST_NFC_CARD'));
         await tester.scrollUntilVisible(nfcTpl, 250, scrollable: listScrollable);
@@ -219,18 +223,9 @@ void main() {
         await tester.tap(flipBtn);
         await tester.pumpAndSettle();
 
-        // Switch tabs: Ukuran -> Teks -> Mode QR
-        final tabSize = find.byKey(const Key('studio_tab_size'));
-        await tester.scrollUntilVisible(tabSize, 200,
-            scrollable: listScrollable);
-        await tester.tap(tabSize);
+        // Switch to Pengaturan navbar tab & open PDF Export Options modal
+        await tester.tap(find.byKey(const Key('review_nav_settings')));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('studio_tab_text')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('studio_tab_mode')));
-        await tester.pumpAndSettle();
-
-        // Open PDF Export Options modal
         await tester.tap(find.byKey(const Key('export_pdf_btn')));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('pdf_mode_multi_sheet_card')),

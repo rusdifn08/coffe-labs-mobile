@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../theme/app_theme.dart';
+import '../../../business_pos/widgets/business_module_bottom_nav_bar.dart';
 import '../controllers/waiter_call_controller.dart';
 import '../widgets/waiter_active_calls_tab.dart';
 import '../widgets/waiter_qr_stickers_tab.dart';
@@ -16,24 +17,16 @@ class WaiterCallStudioScreen extends ConsumerStatefulWidget {
       _WaiterCallStudioScreenState();
 }
 
-class _WaiterCallStudioScreenState extends ConsumerState<WaiterCallStudioScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabCtrl;
+class _WaiterCallStudioScreenState extends ConsumerState<WaiterCallStudioScreen> {
+  int _currentIndex = 0;
 
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 3, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.previewOnly) return;
       ref.read(waiterCallControllerProvider.notifier).connectAndLoad();
     });
-  }
-
-  @override
-  void dispose() {
-    _tabCtrl.dispose();
-    super.dispose();
   }
 
   @override
@@ -157,21 +150,9 @@ class _WaiterCallStudioScreenState extends ConsumerState<WaiterCallStudioScreen>
               ),
             ),
           ),
-          TabBar(
-            controller: _tabCtrl,
-            labelColor: AppTheme.primaryBrown,
-            unselectedLabelColor: AppTheme.textMuted,
-            indicatorColor: AppTheme.primaryBrown,
-            labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-            tabs: [
-              Tab(text: 'Panggilan (${state.activeCalls.length})'),
-              const Tab(text: 'Stiker QR Meja'),
-              const Tab(text: 'Pengaturan'),
-            ],
-          ),
           Expanded(
-            child: TabBarView(
-              controller: _tabCtrl,
+            child: IndexedStack(
+              index: _currentIndex,
               children: [
                 WaiterActiveCallsTab(
                   activeCalls: state.activeCalls,
@@ -199,6 +180,31 @@ class _WaiterCallStudioScreenState extends ConsumerState<WaiterCallStudioScreen>
             ),
           ),
         ],
+      ),
+      bottomNavigationBar: BusinessModuleBottomNavBar(
+        currentIndex: _currentIndex,
+        items: [
+          BusinessModuleNavItem(
+            key: const Key('waiter_nav_calls'),
+            icon: Icons.notifications_none_rounded,
+            activeIcon: Icons.notifications_active_rounded,
+            label: 'Panggilan',
+            badgeCount: state.activeCalls.length,
+          ),
+          const BusinessModuleNavItem(
+            key: Key('waiter_nav_qr'),
+            icon: Icons.qr_code_2_outlined,
+            activeIcon: Icons.qr_code_2_rounded,
+            label: 'Sticker QR',
+          ),
+          const BusinessModuleNavItem(
+            key: Key('waiter_nav_settings'),
+            icon: Icons.tune_outlined,
+            activeIcon: Icons.tune_rounded,
+            label: 'Pengaturan',
+          ),
+        ],
+        onTap: (idx) => setState(() => _currentIndex = idx),
       ),
     );
   }

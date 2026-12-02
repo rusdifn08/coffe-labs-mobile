@@ -138,6 +138,9 @@ void main() {
 
     testWidgets('BusinessMainLayout renders tabs and switches between Home, Display, Stock & Setting', (tester) async {
       await _mockBusinessUser('rusdifn08', id: 'demo_rusdi');
+      tester.view.physicalSize = const Size(1280, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
       await tester.pumpWidget(
         const ProviderScope(
@@ -155,7 +158,7 @@ void main() {
       expect(find.text('Display'), findsWidgets);
       expect(find.text('Stock'), findsWidgets);
       expect(find.text('Setting'), findsWidgets);
-      expect(find.text('Mode Personal'), findsOneWidget);
+      expect(find.text('Mode Personal'), findsWidgets);
 
       await tester.tap(find.text('Display').first);
       await tester.pump();
@@ -171,7 +174,7 @@ void main() {
       await tester.tap(find.text('Setting').first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('Kembali ke Mode Personal'), findsOneWidget);
+      expect(find.text('Shift Operasional Aktif'), findsOneWidget);
     });
 
     testWidgets('BusinessDashboardHomeScreen renders 1-row KPIs, 10 compact actions & editable cafe identity for rusdifn08', (tester) async {

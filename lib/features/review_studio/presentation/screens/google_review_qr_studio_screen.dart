@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/external_url_launcher.dart';
 import '../../../../models/subscription_plan.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../business_pos/widgets/business_module_bottom_nav_bar.dart';
 import '../../../profile/widgets/subscription_checkout_sheet.dart';
 import '../../../table_qr_suite/presentation/screens/all_in_one_table_qr_studio_screen.dart';
 import '../../data/services/review_card_image_exporter.dart';
@@ -31,9 +32,8 @@ class GoogleReviewQrStudioScreen extends ConsumerStatefulWidget {
 }
 
 class _GoogleReviewQrStudioScreenState
-    extends ConsumerState<GoogleReviewQrStudioScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+    extends ConsumerState<GoogleReviewQrStudioScreen> {
+  int _navIndex = 0;
   final TextEditingController _mapsUrlCtrl = TextEditingController();
   final TextEditingController _cafeNameCtrl = TextEditingController();
   final TextEditingController _headlineCtrl = TextEditingController();
@@ -51,14 +51,12 @@ class _GoogleReviewQrStudioScreenState
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
     final draft = ref.read(reviewStudioProvider).draft;
     _syncTextControllers(draft);
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
     _mapsUrlCtrl.dispose();
     _cafeNameCtrl.dispose();
     _headlineCtrl.dispose();
@@ -163,28 +161,66 @@ class _GoogleReviewQrStudioScreenState
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
               children: [
                 if (widget.previewOnly) _buildPreviewOnlyBanner(),
-                _buildAllInOneShortcutBanner(),
-                _buildMapsLinkStepCard(studioState, ctrl),
                 if (studioState.errorMessage != null ||
                     studioState.statusMessage != null)
                   _buildStatusAlert(studioState, ctrl),
-                const SizedBox(height: 12),
-                _buildLivePreviewStage(
-                  draft: draft,
-                  activeSide: studioState.activeSide,
-                  a4Plan: a4Plan,
-                  qrSmallWarn: qrSmallWarn,
-                  ctrl: ctrl,
-                ),
-                const SizedBox(height: 12),
-                _buildStudioTabBar(),
-                const SizedBox(height: 10),
-                _buildActiveTabPanel(draft, studioState, ctrl),
+                if (_navIndex == 0) ...[
+                  _buildAllInOneShortcutBanner(),
+                  _buildMapsLinkStepCard(studioState, ctrl),
+                  const SizedBox(height: 12),
+                  _buildLivePreviewStage(
+                    draft: draft,
+                    activeSide: studioState.activeSide,
+                    a4Plan: a4Plan,
+                    qrSmallWarn: qrSmallWarn,
+                    ctrl: ctrl,
+                  ),
+                ] else if (_navIndex == 1) ...[
+                  _buildLivePreviewStage(
+                    draft: draft,
+                    activeSide: studioState.activeSide,
+                    a4Plan: a4Plan,
+                    qrSmallWarn: qrSmallWarn,
+                    ctrl: ctrl,
+                  ),
+                  const SizedBox(height: 12),
+                  _buildDesignPanel(draft, ctrl),
+                  const SizedBox(height: 12),
+                  _buildSizePanel(draft, ctrl),
+                ] else ...[
+                  _buildTextPanel(draft, ctrl),
+                  const SizedBox(height: 12),
+                  _buildRoutingModePanel(draft, studioState, ctrl),
+                ],
               ],
             ),
           ),
           _buildStickyActionBar(draft),
         ],
+      ),
+      bottomNavigationBar: BusinessModuleBottomNavBar(
+        currentIndex: _navIndex,
+        items: const [
+          BusinessModuleNavItem(
+            key: Key('review_nav_qr'),
+            icon: Icons.qr_code_2_outlined,
+            activeIcon: Icons.qr_code_2_rounded,
+            label: 'QR Review',
+          ),
+          BusinessModuleNavItem(
+            key: Key('review_nav_design'),
+            icon: Icons.palette_outlined,
+            activeIcon: Icons.palette_rounded,
+            label: 'Design Card',
+          ),
+          BusinessModuleNavItem(
+            key: Key('review_nav_settings'),
+            icon: Icons.tune_outlined,
+            activeIcon: Icons.tune_rounded,
+            label: 'Pengaturan',
+          ),
+        ],
+        onTap: (idx) => setState(() => _navIndex = idx),
       ),
     );
   }
@@ -613,69 +649,6 @@ class _GoogleReviewQrStudioScreenState
         ],
       ),
     );
-  }
-
-  Widget _buildStudioTabBar() {
-    return Container(
-      height: 38,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEEE5DA),
-        borderRadius: BorderRadius.circular(11),
-      ),
-      child: TabBar(
-        controller: _tabController,
-        dividerColor: Colors.transparent,
-        indicatorSize: TabBarIndicatorSize.tab,
-        labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-        indicator: BoxDecoration(
-          color: AppTheme.primaryBrown,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        labelColor: Colors.white,
-        unselectedLabelColor: AppTheme.textDark,
-        labelStyle:
-            const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-        onTap: (_) => setState(() {}),
-        tabs: const [
-          Tab(
-            key: Key('studio_tab_design'),
-            child: Text('Desain', maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          Tab(
-            key: Key('studio_tab_size'),
-            child: Text('Ukuran', maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          Tab(
-            key: Key('studio_tab_text'),
-            child: Text('Teks', maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          Tab(
-            key: Key('studio_tab_mode'),
-            child:
-                Text('Mode QR', maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActiveTabPanel(
-    ReviewStudioCardConfig draft,
-    ReviewStudioState studioState,
-    ReviewStudioController ctrl,
-  ) {
-    switch (_tabController.index) {
-      case 0:
-        return _buildDesignPanel(draft, ctrl);
-      case 1:
-        return _buildSizePanel(draft, ctrl);
-      case 2:
-        return _buildTextPanel(draft, ctrl);
-      case 3:
-      default:
-        return _buildRoutingModePanel(draft, studioState, ctrl);
-    }
   }
 
   Widget _buildDesignPanel(

@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../models/subscription_plan.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../business_pos/widgets/business_module_bottom_nav_bar.dart';
 import '../../../profile/widgets/subscription_checkout_sheet.dart';
 import '../../../review_studio/domain/print_imposition_math.dart';
 import '../../data/table_qr_suite_pdf_exporter.dart';
@@ -28,10 +29,9 @@ class AllInOneTableQrStudioScreen extends ConsumerStatefulWidget {
 }
 
 class _AllInOneTableQrStudioScreenState
-    extends ConsumerState<AllInOneTableQrStudioScreen>
-    with SingleTickerProviderStateMixin {
+    extends ConsumerState<AllInOneTableQrStudioScreen> {
   final GlobalKey _cardBoundaryKey = GlobalKey();
-  late final TabController _tabController;
+  int _navIndex = 0;
 
   final _cafeNameCtrl = TextEditingController();
   final _cafeSlugCtrl = TextEditingController();
@@ -72,16 +72,11 @@ class _AllInOneTableQrStudioScreenState
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
-    _tabController.addListener(() {
-      if (mounted) setState(() {});
-    });
     _syncControllers(ref.read(tableQrSuiteProvider).config, force: true);
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
     _cafeNameCtrl.dispose();
     _cafeSlugCtrl.dispose();
     _taglineCtrl.dispose();
@@ -431,24 +426,67 @@ class _AllInOneTableQrStudioScreenState
                   if (studioState.errorMessage != null ||
                       studioState.statusMessage != null)
                     _buildStatusAlert(studioState, ctrl),
-                  _buildSeatSwitcherBar(cfg, studioState, ctrl),
-                  const SizedBox(height: 10),
-                  _buildLivePreviewCardStage(
-                    cfg: cfg,
-                    minQrMm: minQrMm,
-                    lowScanWarn: lowScanWarn,
-                    a4PerSheet: a4.totalCount,
-                  ),
-                  const SizedBox(height: 12),
-                  _buildTabBar(),
-                  const SizedBox(height: 12),
-                  _buildActiveTabPanel(cfg, ctrl),
+                  if (_navIndex == 0) ...[
+                    _buildSeatSwitcherBar(cfg, studioState, ctrl),
+                    const SizedBox(height: 10),
+                    _buildLivePreviewCardStage(
+                      cfg: cfg,
+                      minQrMm: minQrMm,
+                      lowScanWarn: lowScanWarn,
+                      a4PerSheet: a4.totalCount,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildQrAndLinksTab(cfg, ctrl),
+                  ] else if (_navIndex == 1) ...[
+                    _buildLivePreviewCardStage(
+                      cfg: cfg,
+                      minQrMm: minQrMm,
+                      lowScanWarn: lowScanWarn,
+                      a4PerSheet: a4.totalCount,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildThemeAndLayoutTab(cfg, ctrl),
+                    const SizedBox(height: 12),
+                    _buildSizeAndPrintTab(cfg, ctrl),
+                  ] else ...[
+                    _buildBrandingAndSeatsTab(cfg, ctrl),
+                    const SizedBox(height: 12),
+                    _buildSizeAndPrintTab(cfg, ctrl),
+                  ],
                 ],
               ),
             ),
           ),
           _buildBottomExportBar(cfg, studioState, ctrl),
         ],
+      ),
+      bottomNavigationBar: BusinessModuleBottomNavBar(
+        currentIndex: _navIndex,
+        items: [
+          BusinessModuleNavItem(
+            key: const Key('table_qr_nav_qrcode'),
+            icon: Icons.qr_code_2_outlined,
+            activeIcon: Icons.qr_code_2_rounded,
+            label: 'QR Code',
+            badgeCount: cfg.activeQrs.length,
+            badgeColor: AppTheme.primaryBrown,
+          ),
+          const BusinessModuleNavItem(
+            key: Key('table_qr_nav_design'),
+            icon: Icons.palette_outlined,
+            activeIcon: Icons.palette_rounded,
+            label: 'Design Card',
+          ),
+          BusinessModuleNavItem(
+            key: const Key('table_qr_nav_settings'),
+            icon: Icons.tune_outlined,
+            activeIcon: Icons.tune_rounded,
+            label: 'Pengaturan',
+            badgeCount: cfg.seats.length,
+            badgeColor: const Color(0xFF0F766E),
+          ),
+        ],
+        onTap: (idx) => setState(() => _navIndex = idx),
       ),
     );
   }
@@ -687,54 +725,6 @@ class _AllInOneTableQrStudioScreenState
         ],
       ),
     );
-  }
-
-  Widget _buildTabBar() {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceWhite,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFECE2D6)),
-      ),
-      child: TabBar(
-        controller: _tabController,
-        isScrollable: false,
-        dividerColor: Colors.transparent,
-        indicatorSize: TabBarIndicatorSize.tab,
-        indicator: BoxDecoration(
-          color: AppTheme.primaryBrown,
-          borderRadius: BorderRadius.circular(11),
-        ),
-        labelColor: Colors.white,
-        unselectedLabelColor: AppTheme.textMuted,
-        labelStyle:
-            const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
-        padding: const EdgeInsets.all(4),
-        tabs: const [
-          Tab(key: Key('table_qr_tab_theme'), text: 'Tema'),
-          Tab(key: Key('table_qr_tab_qrs'), text: '3 QR & Link'),
-          Tab(key: Key('table_qr_tab_brand'), text: 'Branding'),
-          Tab(key: Key('table_qr_tab_size'), text: 'Ukuran'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActiveTabPanel(
-    TableQrSuiteConfig cfg,
-    TableQrSuiteController ctrl,
-  ) {
-    switch (_tabController.index) {
-      case 0:
-        return _buildThemeAndLayoutTab(cfg, ctrl);
-      case 1:
-        return _buildQrAndLinksTab(cfg, ctrl);
-      case 2:
-        return _buildBrandingAndSeatsTab(cfg, ctrl);
-      case 3:
-      default:
-        return _buildSizeAndPrintTab(cfg, ctrl);
-    }
   }
 
   Widget _buildThemeAndLayoutTab(

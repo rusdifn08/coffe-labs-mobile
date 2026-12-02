@@ -7,6 +7,7 @@ import 'package:coffee_hub_mobile/features/business_pos/screens/business_dashboa
 import 'package:coffee_hub_mobile/features/business_pos/screens/business_finance_screen.dart';
 import 'package:coffee_hub_mobile/features/business_pos/screens/business_main_layout.dart';
 import 'package:coffee_hub_mobile/features/business_pos/services/business_stock_service.dart';
+import 'package:coffee_hub_mobile/features/waiter_call/presentation/screens/waiter_call_studio_screen.dart';
 import 'package:coffee_hub_mobile/repositories/auth_repository.dart';
 import 'package:coffee_hub_mobile/services/auth_service.dart';
 import 'package:coffee_hub_mobile/theme/business_theme.dart';
@@ -124,8 +125,33 @@ void main() {
         }
 
         // Peak Hours analytics is NOT cluttering Home by default
+        expect(find.byKey(const Key('biz_home_cards_grid_5col')), findsOneWidget);
         expect(find.text('ANALISIS JAM SIBUK (PEAK HOURS)'), findsNothing);
         expect(tester.takeException(), isNull);
+
+        // Verify sidebar Layanan Meja & Tamu exact order + Google Review entry
+        final liveDy = tester.getTopLeft(find.byKey(const Key('biz_sidebar_item_5'))).dy;
+        final waiterDy = tester.getTopLeft(find.byKey(const Key('biz_sidebar_item_6'))).dy;
+        final reviewDy = tester.getTopLeft(find.byKey(const Key('biz_sidebar_item_13'))).dy;
+        final qr3Dy = tester.getTopLeft(find.byKey(const Key('biz_sidebar_item_9'))).dy;
+        final recipesDy = tester.getTopLeft(find.byKey(const Key('biz_sidebar_item_12'))).dy;
+        expect(liveDy, lessThan(waiterDy));
+        expect(waiterDy, lessThan(reviewDy));
+        expect(reviewDy, lessThan(qr3Dy));
+        expect(qr3Dy, lessThan(recipesDy));
+
+        // Tapping Google Review opens studio with radiant bottom navbar
+        await tester.tap(find.byKey(const Key('biz_sidebar_item_13')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byKey(const Key('review_nav_qr')), findsOneWidget);
+        expect(find.byKey(const Key('review_nav_design')), findsOneWidget);
+        expect(find.byKey(const Key('review_nav_settings')), findsOneWidget);
+
+        // Return Home cleanly
+        await tester.tap(find.byKey(const Key('biz_sidebar_item_0')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
 
         // Switch to Keuangan and open Analitik & Jam Sibuk tab
         await tester.tap(find.byKey(const Key('biz_sidebar_item_7')));
@@ -294,6 +320,46 @@ void main() {
             .buildOwnerReportText('Coffee Labs Test');
         expect(report, contains('LAPORAN OPERASIONAL KEDAI'));
         expect(report, contains('Coffee Labs Test'));
+      },
+    );
+
+    testWidgets(
+      'Small tablet viewport (1024x768) adapts Home grid to 4x3 with zero overflow & WaiterCallStudioScreen uses 3-tab bottom navbar',
+      (tester) async {
+        await _seedAuthUser('cafe_real', id: 'biz_owner_1');
+        tester.view.physicalSize = const Size(1024, 768);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(home: BusinessMainLayout(initialTabIndex: 0)),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.byKey(const Key('biz_home_cards_grid_4col')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(
+          const ProviderScope(
+            child: MaterialApp(
+              home: WaiterCallStudioScreen(previewOnly: true),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('waiter_nav_calls')), findsOneWidget);
+        expect(find.byKey(const Key('waiter_nav_qr')), findsOneWidget);
+        expect(find.byKey(const Key('waiter_nav_settings')), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('waiter_nav_qr')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('waiter_nav_settings')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
       },
     );
   });

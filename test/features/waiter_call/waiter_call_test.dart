@@ -190,11 +190,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.textContaining('Selesai Dilayani'), findsOneWidget);
 
-        await tester.tap(find.text('Stiker QR Meja'));
+        await tester.tap(find.byKey(const Key('waiter_nav_qr')));
         await tester.pumpAndSettle();
         expect(find.text('BUTUH WAITERS?'), findsOneWidget);
 
-        await tester.tap(find.text('Pengaturan'));
+        await tester.tap(find.byKey(const Key('waiter_nav_settings')));
         await tester.pumpAndSettle();
         expect(find.textContaining('Anti-Iseng Geofence'), findsOneWidget);
         expect(errors, isEmpty);

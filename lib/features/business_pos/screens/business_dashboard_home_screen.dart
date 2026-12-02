@@ -42,12 +42,16 @@ class _BusinessDashboardHomeScreenState
   void initState() {
     super.initState();
     AuthService.changeNotifier.addListener(_onAuthChanged);
+    BusinessPosApiService.storeConfigChangeNotifier.addListener(_onAuthChanged);
+    BusinessPosApiService.menuChangeNotifier.addListener(_onAuthChanged);
     _loadDashboardData();
   }
 
   @override
   void dispose() {
     AuthService.changeNotifier.removeListener(_onAuthChanged);
+    BusinessPosApiService.storeConfigChangeNotifier.removeListener(_onAuthChanged);
+    BusinessPosApiService.menuChangeNotifier.removeListener(_onAuthChanged);
     super.dispose();
   }
 
@@ -905,23 +909,26 @@ class _BusinessDashboardHomeScreenState
         final double extent;
         switch (preset) {
           case BusinessGridPreset.compact5x2:
-            if (w >= 860) {
+            if (w >= 920) {
               cols = 5;
               extent = 152;
-            } else if (w >= 600) {
+            } else if (w >= 680) {
+              cols = 4;
+              extent = 158;
+            } else if (w >= 540) {
               cols = 3;
-              extent = 156;
+              extent = 158;
             } else {
               cols = 2;
-              extent = 160;
+              extent = 162;
             }
           case BusinessGridPreset.balanced4x3:
-            if (w >= 860) {
+            if (w >= 760) {
               cols = 4;
-              extent = 166;
-            } else if (w >= 580) {
+              extent = 164;
+            } else if (w >= 560) {
               cols = 3;
-              extent = 168;
+              extent = 166;
             } else {
               cols = 2;
               extent = 168;
@@ -940,6 +947,7 @@ class _BusinessDashboardHomeScreenState
         }
 
         return GridView.builder(
+          key: Key('biz_home_cards_grid_${cols}col'),
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(

@@ -2,8 +2,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../core/router/app_router.dart';
 import '../../../models/business_pos_models.dart';
 import '../../../providers/workspace_mode_provider.dart';
+import '../../../screens/recipe_feed_screen.dart';
 import '../../../services/app_update_service.dart';
 import '../../../services/audio_service.dart';
 import '../../../services/business_pos_api_service.dart';
@@ -11,6 +14,7 @@ import '../../../theme/business_theme.dart';
 import '../../../widgets/notched_nav_bar_painter.dart';
 import '../../business_radar/presentation/screens/business_radar_manager_screen.dart';
 import '../../live_brew/presentation/screens/customer_live_brew_tracker_screen.dart';
+import '../../review_studio/presentation/screens/google_review_qr_studio_screen.dart';
 import '../../seller_store/presentation/screens/seller_store_hub_screen.dart';
 import '../../table_qr_suite/presentation/screens/all_in_one_table_qr_studio_screen.dart';
 import '../../waiter_call/presentation/controllers/waiter_call_controller.dart';
@@ -22,8 +26,13 @@ import 'business_cashier_screen.dart';
 import 'business_dashboard_home_screen.dart';
 import 'business_display_hub_screen.dart';
 import 'business_finance_screen.dart';
+import 'business_menu_management_screen.dart';
 import 'business_settings_screen.dart';
 import 'business_stock_opname_screen.dart';
+
+class _TabRebuildNotifier extends ChangeNotifier {
+  void trigger() => notifyListeners();
+}
 
 class BusinessMainLayout extends ConsumerStatefulWidget {
   final int initialTabIndex;
@@ -43,16 +52,35 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
   bool _sidebarExpanded = true;
   int _lowStockCount = 0;
   BusinessStoreConfig _config = BusinessStoreConfig.defaultBarConfig();
+  final _TabRebuildNotifier _tabRebuildNotifier = _TabRebuildNotifier();
+  final GlobalKey<NavigatorState> _embeddedNavKey = GlobalKey<NavigatorState>();
+  bool _isNarrowViewport = false;
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialTabIndex.clamp(0, 10);
+    _currentIndex = widget.initialTabIndex.clamp(0, 13);
     _visitedTabs = {0, _currentIndex};
+    BusinessPosApiService.storeConfigChangeNotifier.addListener(_onStoreConfigUpdated);
     _loadConfigAndStock();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref
+          .read(workspaceModeProvider.notifier)
+          .forceSetMode(WorkspaceMode.business);
       AppUpdateService.checkForUpdate(context: context, isManual: false);
     });
+  }
+
+  @override
+  void dispose() {
+    BusinessPosApiService.storeConfigChangeNotifier.removeListener(_onStoreConfigUpdated);
+    _tabRebuildNotifier.dispose();
+    super.dispose();
+  }
+
+  void _onStoreConfigUpdated() {
+    _loadConfigAndStock();
   }
 
   Future<void> _loadConfigAndStock() async {
@@ -63,6 +91,7 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
       if (conf != null) _config = conf;
       _lowStockCount = BusinessStockService.getLowStockAlertCount(stock);
     });
+    _tabRebuildNotifier.trigger();
   }
 
   Widget _buildTabPage(int index) {
@@ -95,6 +124,12 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
         return const AllInOneTableQrStudioScreen();
       case 10:
         return const SellerStoreHubScreen();
+      case 11:
+        return const BusinessMenuManagementScreen();
+      case 12:
+        return const RecipeFeedScreen(isEmbeddedInTab: true);
+      case 13:
+        return const GoogleReviewQrStudioScreen();
       default:
         return const SizedBox.shrink();
     }
@@ -111,6 +146,7 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
       _visitedTabs.add(index);
       _currentIndex = index;
     });
+    _tabRebuildNotifier.trigger();
   }
 
   void _navigateToModuleTab(int index) {
@@ -143,17 +179,58 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
       case 10:
         page = const SellerStoreHubScreen();
         break;
+      case 11:
+        page = const BusinessMenuManagementScreen();
+        break;
+      case 12:
+        page = const RecipeFeedScreen();
+        break;
+      case 13:
+        page = const GoogleReviewQrStudioScreen();
+        break;
       default:
         return;
     }
-    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    final innerNav = _embeddedNavKey.currentState;
+    if (innerNav != null) {
+      innerNav.push(MaterialPageRoute(builder: (_) => page));
+    } else {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    }
   }
 
   void _switchToPersonal() {
-    ref.read(workspaceModeProvider.notifier).forceSetMode(WorkspaceMode.personalBrewer);
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context);
+    ref
+        .read(workspaceModeProvider.notifier)
+        .forceSetMode(WorkspaceMode.personalBrewer);
+    final rootNav = Navigator.of(context, rootNavigator: true);
+    if (rootNav.canPop()) {
+      rootNav.pop();
+      return;
     }
+    GoRouter.maybeOf(context)?.go(AppRoutes.home);
+  }
+
+  Widget _buildEmbeddedNavigator() {
+    return Navigator(
+      key: _embeddedNavKey,
+      onGenerateRoute: (_) => MaterialPageRoute<void>(
+        builder: (_) => ListenableBuilder(
+          listenable: _tabRebuildNotifier,
+          builder: (_, _) {
+            final allPages = List<Widget>.generate(14, _buildTabPage);
+            final visiblePages = _isNarrowViewport ? allPages.take(5).toList() : allPages;
+            final safeIndex = _isNarrowViewport
+                ? _currentIndex.clamp(0, 4)
+                : _currentIndex.clamp(0, visiblePages.length - 1);
+            return IndexedStack(
+              index: safeIndex,
+              children: visiblePages,
+            );
+          },
+        ),
+      ),
+    );
   }
 
   @override
@@ -162,40 +239,38 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
     final isLandscape = mediaQuery.orientation == Orientation.landscape;
     final isWide = mediaQuery.size.width >= 750;
     final useSideNav = isLandscape || isWide;
+    _isNarrowViewport = !useSideNav;
 
-    final pages = List<Widget>.generate(11, _buildTabPage);
+    final canExpand = mediaQuery.size.width >= 900;
+    final isExpanded = canExpand && _sidebarExpanded;
+    final embeddedContent = _buildEmbeddedNavigator();
 
-    if (useSideNav) {
-      final canExpand = mediaQuery.size.width >= 900;
-      final isExpanded = canExpand && _sidebarExpanded;
-      return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        final innerNav = _embeddedNavKey.currentState;
+        if (innerNav != null && innerNav.canPop()) {
+          innerNav.pop();
+        }
+      },
+      child: Scaffold(
         backgroundColor: BusinessTheme.bgDark,
-        body: Row(
-          children: [
-            _buildLandscapeSideNav(isExpanded: isExpanded, canToggle: canExpand),
-            const VerticalDivider(
-              width: 1,
-              thickness: 1,
-              color: BusinessTheme.borderSubtle,
-            ),
-            Expanded(
-              child: IndexedStack(
-                index: _currentIndex,
-                children: pages,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: BusinessTheme.bgDark,
-      body: IndexedStack(
-        index: _currentIndex.clamp(0, 4),
-        children: pages.take(5).toList(),
+        body: useSideNav
+            ? Row(
+                children: [
+                  _buildLandscapeSideNav(isExpanded: isExpanded, canToggle: canExpand),
+                  const VerticalDivider(
+                    width: 1,
+                    thickness: 1,
+                    color: BusinessTheme.borderSubtle,
+                  ),
+                  Expanded(child: embeddedContent),
+                ],
+              )
+            : embeddedContent,
+        bottomNavigationBar: useSideNav ? null : _buildCustomElevatedNavBar(),
       ),
-      bottomNavigationBar: _buildCustomElevatedNavBar(),
     );
   }
 
@@ -330,6 +405,13 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
                     isExpanded: isExpanded,
                   ),
                   _buildSidebarItem(
+                    index: 11,
+                    icon: CupertinoIcons.square_list,
+                    activeIcon: CupertinoIcons.square_list_fill,
+                    label: 'Menu',
+                    isExpanded: isExpanded,
+                  ),
+                  _buildSidebarItem(
                     index: 2,
                     icon: CupertinoIcons.tv,
                     activeIcon: CupertinoIcons.tv_fill,
@@ -358,16 +440,30 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
                     index: 6,
                     icon: CupertinoIcons.bell,
                     activeIcon: CupertinoIcons.bell_fill,
-                    label: 'Customer Call',
+                    label: 'Waiters Call',
                     badgeCount: waiterCalls,
                     badgeColor: BusinessTheme.statusDanger,
+                    isExpanded: isExpanded,
+                  ),
+                  _buildSidebarItem(
+                    index: 13,
+                    icon: Icons.star_outline_rounded,
+                    activeIcon: Icons.star_rounded,
+                    label: 'Google Review',
                     isExpanded: isExpanded,
                   ),
                   _buildSidebarItem(
                     index: 9,
                     icon: Icons.qr_code_2_outlined,
                     activeIcon: Icons.qr_code_2_rounded,
-                    label: 'QR 3-in-1',
+                    label: 'QR Code 3 in 1',
+                    isExpanded: isExpanded,
+                  ),
+                  _buildSidebarItem(
+                    index: 12,
+                    icon: CupertinoIcons.book,
+                    activeIcon: CupertinoIcons.book_fill,
+                    label: 'World Recipes',
                     isExpanded: isExpanded,
                   ),
                   const SizedBox(height: 8),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../theme/app_theme.dart';
+import '../../../business_pos/widgets/business_module_bottom_nav_bar.dart';
 import '../../data/live_brew_v2_api_service.dart';
 import '../../domain/live_brew_mirror_models.dart';
 import '../controllers/live_brew_mirror_controller.dart';
@@ -256,9 +257,36 @@ class _CustomerLiveBrewTrackerScreenState
           _buildScanAndTrackTab(mirrorState),
         ],
       ),
-      bottomNavigationBar: _WorkspaceBottomNavBar(
+      bottomNavigationBar: BusinessModuleBottomNavBar(
         currentIndex: _currentIndex,
-        processingOrderBadge: activeOrderCount,
+        items: [
+          const BusinessModuleNavItem(
+            key: Key('live_brew_nav_0'),
+            icon: Icons.coffee_maker_outlined,
+            activeIcon: Icons.coffee_maker_rounded,
+            label: 'Live Brew',
+          ),
+          BusinessModuleNavItem(
+            key: const Key('live_brew_nav_1'),
+            icon: Icons.restaurant_menu_outlined,
+            activeIcon: Icons.restaurant_menu_rounded,
+            label: 'Meja & Pesanan',
+            badgeCount: activeOrderCount,
+            badgeColor: const Color(0xFFEA580C),
+          ),
+          const BusinessModuleNavItem(
+            key: Key('live_brew_nav_2'),
+            icon: Icons.qr_code_2_outlined,
+            activeIcon: Icons.qr_code_2_rounded,
+            label: 'QR Meja',
+          ),
+          const BusinessModuleNavItem(
+            key: Key('live_brew_nav_3'),
+            icon: Icons.qr_code_scanner_outlined,
+            activeIcon: Icons.qr_code_scanner_rounded,
+            label: 'Pindai',
+          ),
+        ],
         onTap: (idx) {
           setState(() => _currentIndex = idx);
           if (idx == 1) {
@@ -439,125 +467,6 @@ class _CustomerLiveBrewTrackerScreenState
           ),
         ],
       ],
-    );
-  }
-}
-
-class _WorkspaceBottomNavBar extends StatelessWidget {
-  final int currentIndex;
-  final int processingOrderBadge;
-  final ValueChanged<int> onTap;
-
-  const _WorkspaceBottomNavBar({
-    required this.currentIndex,
-    required this.processingOrderBadge,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const items = [
-      (icon: Icons.coffee_maker_rounded, label: 'Live Brew'),
-      (icon: Icons.restaurant_menu_rounded, label: 'Meja & Pesanan'),
-      (icon: Icons.qr_code_2_rounded, label: 'QR Meja'),
-      (icon: Icons.qr_code_scanner_rounded, label: 'Pindai'),
-    ];
-
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppTheme.borderWarm)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 62,
-          child: Row(
-            children: List.generate(items.length, (idx) {
-              final it = items[idx];
-              final selected = currentIndex == idx;
-              return Expanded(
-                child: InkWell(
-                  onTap: () => onTap(idx),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? AppTheme.primaryBrown.withValues(alpha: 0.14)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(
-                                it.icon,
-                                size: 20,
-                                color: selected
-                                    ? AppTheme.primaryBrown
-                                    : AppTheme.textMuted,
-                              ),
-                            ),
-                            if (idx == 1 && processingOrderBadge > 0)
-                              Positioned(
-                                right: 2,
-                                top: -2,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4.5,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFEA580C),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    processingOrderBadge > 9
-                                        ? '9+'
-                                        : '$processingOrderBadge',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 8.5,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            it.label,
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight:
-                                  selected ? FontWeight.w800 : FontWeight.w600,
-                              color: selected
-                                  ? AppTheme.primaryBrown
-                                  : AppTheme.textMuted,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
-      ),
     );
   }
 }

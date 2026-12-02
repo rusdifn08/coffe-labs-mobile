@@ -231,29 +231,38 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      // Test switching themes
+      // 1. Default tab QR Code: toggles & links
+      await scrollAndTap('table_qr_nav_qrcode');
+      await tester.ensureVisible(
+        find.text('Aktifkan & Kustomisasi 3 QR Sekaligus'),
+      );
+      expect(find.text('Aktifkan & Kustomisasi 3 QR Sekaligus'), findsOneWidget);
+
+      // 2. Design Card tab: switch themes, arrangements & view size presets
+      await tester.tap(find.byKey(const Key('table_qr_nav_design')));
+      await tester.pumpAndSettle();
+
       await scrollAndTap('table_qr_theme_walnut_wood');
       await scrollAndTap('table_qr_theme_clean_white_mono');
 
-      // Test switching to 1 Featured + 2 Secondary and Vertical Stack
       await scrollAndTap('table_qr_arr_featured_plus_two');
       expect(find.byType(QrImageView), findsNWidgets(3));
 
       await scrollAndTap('table_qr_arr_vertical_stack');
       expect(find.byType(QrImageView), findsNWidgets(3));
 
-      // Navigate across studio tabs cleanly
-      await scrollAndTap('table_qr_tab_qrs');
-      expect(find.text('Aktifkan & Kustomisasi 3 QR Sekaligus'), findsOneWidget);
-
-      await scrollAndTap('table_qr_tab_brand');
-      expect(find.text('Logo & Identitas Kafe'), findsOneWidget);
-
-      await scrollAndTap('table_qr_tab_size');
+      await tester.ensureVisible(
+        find.text('1. Preset Ukuran Fisik Kartu / Tent'),
+      );
       expect(
         find.text('1. Preset Ukuran Fisik Kartu / Tent'),
         findsOneWidget,
       );
+
+      // 3. Pengaturan tab: Branding, Wi-Fi & Seats
+      await tester.tap(find.byKey(const Key('table_qr_nav_settings')));
+      await tester.pumpAndSettle();
+      expect(find.text('Logo & Identitas Kafe'), findsOneWidget);
 
       expect(tester.takeException(), isNull);
     });
