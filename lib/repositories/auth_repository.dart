@@ -30,6 +30,7 @@ abstract class AuthRepository {
 class AuthRepositoryImpl implements AuthRepository {
   static const String _userSessionKey = 'coffeehub_auth_session_user';
   static const String _authTokenKey = 'coffeehub_auth_token_v1';
+  static const String _refreshTokenKey = 'coffeehub_refresh_token_v1';
   static const String _legacyUserKey = 'coffeehub_auth_user_json';
   static const String _legacyTokenKey = 'coffeehub_auth_jwt_token';
 
@@ -54,9 +55,18 @@ class AuthRepositoryImpl implements AuthRepository {
     return resolved;
   }
 
-  Future<void> _persistUnifiedSession(AuthUser user, String token) async {
+  Future<void> _persistUnifiedSession(
+    AuthUser user,
+    String token, {
+    String? refreshToken,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
-    await AuthService.persistSessionMirrors(prefs, user: user, token: token);
+    await AuthService.persistSessionMirrors(
+      prefs,
+      user: user,
+      token: token,
+      refreshToken: refreshToken,
+    );
     UserScopedStorage.setActiveUserId(user.id);
     ApiService.clearMemoryCache();
     await ProfileService.applyCloudProfile(
@@ -92,7 +102,13 @@ class AuthRepositoryImpl implements AuthRepository {
         final userMap = response['user'] as Map<String, dynamic>? ?? response as Map<String, dynamic>;
         final user = AuthUser.fromJson(userMap);
         final token = response['token']?.toString() ?? 'session_token_${user.id}';
-        await _persistUnifiedSession(user, token);
+        final refreshToken = (response['refresh_token'] ??
+                (response['data'] is Map
+                    ? (response['data'] as Map)['refresh_token']
+                    : null))
+            ?.toString()
+            .trim();
+        await _persistUnifiedSession(user, token, refreshToken: refreshToken);
 
         return AuthResult(success: true, message: 'Login berhasil', user: user, token: token);
       }
@@ -125,7 +141,13 @@ class AuthRepositoryImpl implements AuthRepository {
         final userMap = response['user'] as Map<String, dynamic>? ?? response as Map<String, dynamic>;
         final user = AuthUser.fromJson(userMap);
         final token = response['token']?.toString() ?? 'session_token_${user.id}';
-        await _persistUnifiedSession(user, token);
+        final refreshToken = (response['refresh_token'] ??
+                (response['data'] is Map
+                    ? (response['data'] as Map)['refresh_token']
+                    : null))
+            ?.toString()
+            .trim();
+        await _persistUnifiedSession(user, token, refreshToken: refreshToken);
 
         return AuthResult(success: true, message: 'Registrasi berhasil', user: user, token: token);
       }
@@ -142,6 +164,7 @@ class AuthRepositoryImpl implements AuthRepository {
     await Future.wait([
       prefs.remove(_userSessionKey),
       prefs.remove(_authTokenKey),
+      prefs.remove(_refreshTokenKey),
       prefs.remove(_legacyUserKey),
       prefs.remove(_legacyTokenKey),
     ]);

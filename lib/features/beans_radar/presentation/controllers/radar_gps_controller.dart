@@ -5,6 +5,7 @@ import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/beans_radar_repository.dart';
 import '../../data/radar_routing_service.dart';
@@ -215,9 +216,14 @@ class RadarGpsState {
 }
 
 class RadarGpsController extends Notifier<RadarGpsState> {
+  static const String _prefLastLatKey = 'radar_last_gps_lat_v1';
+  static const String _prefLastLngKey = 'radar_last_gps_lng_v1';
+  static const String _prefLastLabelKey = 'radar_last_gps_label_v1';
+
   StreamSubscription<Position>? _posSub;
   StreamSubscription<CompassEvent>? _compassSub;
   Timer? _searchDebounce;
+  int _querySeq = 0;
 
   static const Map<String, List<double>> indonesiaCityHubs = {
     'Bandung (Dago/Braga)': [-6.9175, 107.6191],
@@ -313,16 +319,65 @@ class RadarGpsController extends Notifier<RadarGpsState> {
   /// 2. Jika GPS perangkat MATI / ditolak (umum pada Windows Desktop) -> JANGAN palsukan Jakarta!
   ///    Deteksi lokasi IP/Wi-Fi NYATA pengguna via `ipwho.is` / `geojs.io` & tampilkan status transparan.
   /// 3. Jika GPS mati DAN offline -> tampilkan prompt "GPS Tidak Aktif — Aktifkan GPS atau Pilih Kota".
+  Future<bool> _restoreCachedLocationIfAny() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final lat = prefs.getDouble(_prefLastLatKey);
+      final lng = prefs.getDouble(_prefLastLngKey);
+      if (lat == null || lng == null) return false;
+      final label = prefs.getString(_prefLastLabelKey) ?? 'Area Sekitar Anda';
+      state = state.copyWith(
+        userLat: lat,
+        userLng: lng,
+        queryLat: lat,
+        queryLng: lng,
+        locationLabel: label,
+        locationSource: RadarLocationSource.realGps,
+        hasRealGpsFix: true,
+        isLocating: false,
+        cameraRevision: state.cameraRevision + 1,
+      );
+      unawaited(_loadNearbyForCurrentQuery());
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _persistLastLocation(double lat, double lng, String? label) {
+    unawaited(() async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setDouble(_prefLastLatKey, lat);
+        await prefs.setDouble(_prefLastLngKey, lng);
+        if (label != null &&
+            label.trim().isNotEmpty &&
+            !label.startsWith('Memuat') &&
+            !label.startsWith('Mendeteksi')) {
+          await prefs.setString(_prefLastLabelKey, label.trim());
+        }
+      } catch (_) {}
+    }());
+  }
+
   Future<bool> acquireLiveGps({bool requestPermissionIfNeeded = true}) async {
     if (_isTestEnv) {
       await _loadNearbyForCurrentQuery();
       return false;
     }
 
-    state = state.copyWith(isLocating: true, clearStatusBanner: true);
+    // Step 0: Instan (<50ms) tampilkan lokasi & data dari cache terakhir sambil GPS lock di background!
+    final hadCachedLoc = !state.hasUsableLocation && await _restoreCachedLocationIfAny();
+
+    state = state.copyWith(isLocating: !hadCachedLoc, clearStatusBanner: true);
+    var snappedToFastFix = hadCachedLoc;
     try {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled();
       if (!serviceEnabled) {
+        if (snappedToFastFix) {
+          state = state.copyWith(isLocating: false);
+          return false;
+        }
         return _handleGpsUnavailableFallback(
           gpsServiceDisabled: true,
           permissionDenied: false,
@@ -337,6 +392,10 @@ class RadarGpsController extends Notifier<RadarGpsState> {
       }
 
       if (permission == LocationPermission.denied) {
+        if (snappedToFastFix) {
+          state = state.copyWith(isLocating: false);
+          return false;
+        }
         return _handleGpsUnavailableFallback(
           gpsServiceDisabled: false,
           permissionDenied: true,
@@ -345,6 +404,10 @@ class RadarGpsController extends Notifier<RadarGpsState> {
         );
       }
       if (permission == LocationPermission.deniedForever) {
+        if (snappedToFastFix) {
+          state = state.copyWith(isLocating: false);
+          return false;
+        }
         return _handleGpsUnavailableFallback(
           gpsServiceDisabled: false,
           permissionDenied: true,
@@ -353,11 +416,19 @@ class RadarGpsController extends Notifier<RadarGpsState> {
         );
       }
 
-      // Step 1: snap ke last known position (khusus mobile; Windows tidak selalu mendukung)
+      // Step 1: snap ke last known position instan (~20ms) & langsung fetch radar!
       if (!Platform.isWindows) {
         try {
           final lastKnown = await Geolocator.getLastKnownPosition();
           if (lastKnown != null) {
+            final distFromCached = snappedToFastFix
+                ? RadarPlaceCard.haversineMeters(
+                    state.queryLat,
+                    state.queryLng,
+                    lastKnown.latitude,
+                    lastKnown.longitude,
+                  )
+                : double.infinity;
             state = state.copyWith(
               userLat: lastKnown.latitude,
               userLng: lastKnown.longitude,
@@ -365,24 +436,39 @@ class RadarGpsController extends Notifier<RadarGpsState> {
               queryLng: lastKnown.longitude,
               locationSource: RadarLocationSource.realGps,
               hasRealGpsFix: true,
+              isLocating: false,
               permissionDenied: false,
               permissionDeniedForever: false,
               gpsServiceDisabled: false,
               cameraRevision: state.cameraRevision + 1,
             );
-            unawaited(_loadNearbyForCurrentQuery());
+            snappedToFastFix = true;
+            _persistLastLocation(
+              lastKnown.latitude,
+              lastKnown.longitude,
+              state.locationLabel,
+            );
+            if (distFromCached > 150 || state.places.isEmpty) {
+              unawaited(_loadNearbyForCurrentQuery());
+              unawaited(
+                resolveReverseGeocodeLabel(
+                  lastKnown.latitude,
+                  lastKnown.longitude,
+                ),
+              );
+            }
           }
         } catch (_) {}
       }
 
-      // Step 2: lock GPS presisi tinggi
+      // Step 2: lock GPS fused cepat (medium accuracy, max 3 detik -> ~0.3-1.2s indoor!)
       final current = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 7),
+          accuracy: LocationAccuracy.medium,
+          timeLimit: Duration(seconds: 3),
         ),
       );
-      await _applyGpsFix(current, forceReload: true);
+      await _applyGpsFix(current, forceReload: !snappedToFastFix);
 
       // Step 3: Live stream hemat baterai (25m)
       await _posSub?.cancel();
@@ -396,6 +482,10 @@ class RadarGpsController extends Notifier<RadarGpsState> {
       });
       return true;
     } catch (_) {
+      if (snappedToFastFix) {
+        state = state.copyWith(isLocating: false);
+        return true;
+      }
       return _handleGpsUnavailableFallback(
         gpsServiceDisabled: true,
         permissionDenied: false,
@@ -458,7 +548,7 @@ class RadarGpsController extends Notifier<RadarGpsState> {
       pos.longitude,
     );
     final shouldRecenter =
-        forceReload || !state.hasRealGpsFix || movedMeters > 80;
+        forceReload || !state.hasRealGpsFix || movedMeters > 150 || state.places.isEmpty;
     final movedFarFromOldLabel =
         !state.hasRealGpsFix || movedMeters > 500;
     state = state.copyWith(
@@ -479,9 +569,10 @@ class RadarGpsController extends Notifier<RadarGpsState> {
       cameraRevision:
           shouldRecenter ? state.cameraRevision + 1 : state.cameraRevision,
     );
+    _persistLastLocation(pos.latitude, pos.longitude, state.locationLabel);
     if (shouldRecenter) {
+      unawaited(resolveReverseGeocodeLabel(pos.latitude, pos.longitude));
       await _loadNearbyForCurrentQuery();
-      await resolveReverseGeocodeLabel(pos.latitude, pos.longitude);
     }
   }
 
@@ -759,8 +850,16 @@ class RadarGpsController extends Notifier<RadarGpsState> {
     );
   }
 
-  Future<void> _loadNearbyForCurrentQuery() async {
-    state = state.copyWith(isLoadingPlaces: true);
+  Future<void> invalidateAndReload() async {
+    BeansRadarRepository.invalidateCache();
+    if (state.hasUsableLocation) {
+      await _loadNearbyForCurrentQuery(forceRefresh: true);
+    }
+  }
+
+  Future<void> _loadNearbyForCurrentQuery({bool forceRefresh = false}) async {
+    final seq = ++_querySeq;
+    state = state.copyWith(isLoadingPlaces: state.places.isEmpty);
     final res = await _repo.fetchNearbyStrict(
       lat: state.queryLat,
       lng: state.queryLng,
@@ -772,7 +871,9 @@ class RadarGpsController extends Notifier<RadarGpsState> {
       sellsBeansOnly: state.sellsBeansOnly,
       sort: state.sortMode,
       search: state.searchQuery,
+      forceRefresh: forceRefresh,
     );
+    if (seq != _querySeq) return;
     state = state.copyWith(
       places: res.items,
       meta: res.meta,

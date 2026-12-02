@@ -170,6 +170,7 @@ class AuthResult {
 class AuthService {
   static const String _tokenKey = 'coffeehub_auth_jwt_token';
   static const String _v1TokenKey = 'coffeehub_auth_token_v1';
+  static const String _refreshTokenKey = 'coffeehub_refresh_token_v1';
   static const String _userKey = 'coffeehub_auth_user_json';
   static const String _sessionUserKey = 'coffeehub_auth_session_user';
   static const String defaultProductionUrl =
@@ -296,6 +297,7 @@ class AuthService {
     SharedPreferences prefs, {
     required AuthUser user,
     String? token,
+    String? refreshToken,
   }) async {
     final userJson = json.encode(user.toJson());
     await Future.wait([
@@ -305,6 +307,8 @@ class AuthService {
         prefs.setString(_tokenKey, token.trim()),
         prefs.setString(_v1TokenKey, token.trim()),
       ],
+      if (refreshToken != null && refreshToken.trim().isNotEmpty)
+        prefs.setString(_refreshTokenKey, refreshToken.trim()),
     ]);
   }
 
@@ -507,6 +511,8 @@ class AuthService {
       if (response.statusCode == 200) {
         final payload = (data['data'] as Map<String, dynamic>?) ?? data;
         final token = payload['token'] as String;
+        final refreshToken =
+            (payload['refresh_token'] ?? data['refresh_token'])?.toString().trim();
         final user = AuthUser.fromJson(payload['user'] as Map<String, dynamic>);
 
         final prefs = await SharedPreferences.getInstance();
@@ -536,7 +542,12 @@ class AuthService {
           await TrialService.setTrialMode(true);
         }
 
-        await persistSessionMirrors(prefs, user: user, token: token);
+        await persistSessionMirrors(
+          prefs,
+          user: user,
+          token: token,
+          refreshToken: refreshToken,
+        );
         UserScopedStorage.setActiveUserId(user.id);
         ApiService.clearMemoryCache();
         await ProfileService.applyCloudProfile(
@@ -875,6 +886,7 @@ class AuthService {
     await Future.wait([
       prefs.remove(_tokenKey),
       prefs.remove(_v1TokenKey),
+      prefs.remove(_refreshTokenKey),
       prefs.remove(_userKey),
       prefs.remove(_sessionUserKey),
     ]);

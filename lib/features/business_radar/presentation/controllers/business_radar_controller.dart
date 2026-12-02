@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../beans_radar/data/beans_radar_repository.dart';
+import '../../../beans_radar/presentation/controllers/radar_gps_controller.dart';
 import '../../../seller_store/domain/seller_store_models.dart';
 import '../../data/business_radar_api_service.dart';
 import '../../domain/business_radar_models.dart';
@@ -113,8 +117,13 @@ class BusinessRadarNotifier extends Notifier<BusinessRadarState> {
         roi: dash.roi,
         suggestedMenus: dash.suggestedMenus,
       );
-    } catch (_) {
-      state = state.copyWith(isLoading: false);
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        lastNotice: e is DioException && e.response?.statusCode == 401
+            ? 'Sesi login Anda telah berakhir. Silakan logout lalu login ulang di menu Profil.'
+            : null,
+      );
     }
   }
 
@@ -164,6 +173,12 @@ class BusinessRadarNotifier extends Notifier<BusinessRadarState> {
       final dash = await ref
           .read(businessRadarApiServiceProvider)
           .upsertListing(next);
+      BeansRadarRepository.invalidateCache();
+      if (!_isTestEnv) {
+        unawaited(
+          ref.read(beansRadarGpsProvider.notifier).invalidateAndReload(),
+        );
+      }
       state = state.copyWith(
         isSaving: false,
         hasListing: dash.hasListing,
@@ -177,13 +192,17 @@ class BusinessRadarNotifier extends Notifier<BusinessRadarState> {
     } catch (e) {
       state = state.copyWith(
         isSaving: false,
-        lastNotice: 'Gagal menyimpan konfigurasi radar: $e',
+        lastNotice: _formatRadarError(
+          e,
+          fallback: 'Gagal menyimpan konfigurasi radar. Silakan coba lagi.',
+        ),
       );
       return false;
     }
   }
 
   Future<void> toggleActive(bool active) async {
+    final prevActive = state.isPriorityActive;
     state = state.copyWith(isPriorityActive: active);
     if (state.previewOnly || _isTestEnv || !state.hasListing) {
       if (state.listing != null) {
@@ -196,6 +215,12 @@ class BusinessRadarNotifier extends Notifier<BusinessRadarState> {
     try {
       final dash =
           await ref.read(businessRadarApiServiceProvider).toggleActive(active);
+      BeansRadarRepository.invalidateCache();
+      if (!_isTestEnv) {
+        unawaited(
+          ref.read(beansRadarGpsProvider.notifier).invalidateAndReload(),
+        );
+      }
       state = state.copyWith(
         isPriorityActive: dash.isPriorityActive,
         listing: dash.listing,
@@ -203,7 +228,47 @@ class BusinessRadarNotifier extends Notifier<BusinessRadarState> {
             ? 'Prioritas Radar diaktifkan kembali.'
             : 'Prioritas Radar dijeda sementara.',
       );
-    } catch (_) {}
+    } catch (e) {
+      state = state.copyWith(
+        isPriorityActive: prevActive,
+        lastNotice: _formatRadarError(
+          e,
+          fallback: 'Gagal memperbarui status Prioritas Radar.',
+        ),
+      );
+    }
+  }
+
+  @visibleForTesting
+  String formatRadarErrorForTest(Object e, {required String fallback}) =>
+      _formatRadarError(e, fallback: fallback);
+
+  String _formatRadarError(Object e, {required String fallback}) {
+    if (e is DioException) {
+      final code = e.response?.statusCode;
+      final raw = e.response?.data;
+      final serverMsg =
+          (raw is Map ? raw['message'] : null)?.toString().trim();
+      if (code == 401) {
+        return 'Sesi login Anda telah berakhir. Silakan logout lalu login ulang di menu Profil, kemudian simpan kembali.';
+      }
+      if (code == 403) {
+        return (serverMsg != null && serverMsg.isNotEmpty)
+            ? serverMsg
+            : 'Fitur Prioritas Radar khusus untuk akun Business atau Admin.';
+      }
+      if (code == 400 || code == 422) {
+        return (serverMsg != null && serverMsg.isNotEmpty)
+            ? serverMsg
+            : fallback;
+      }
+      if (e.type == DioExceptionType.connectionTimeout ||
+          e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionError) {
+        return 'Koneksi ke server sedang sibuk. Silakan coba simpan beberapa saat lagi.';
+      }
+    }
+    return fallback;
   }
 
   void clearNotice() {

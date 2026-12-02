@@ -254,10 +254,24 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
   Future<void> _connectWebSocket() async {
     if (_disposed || _isTestEnv || !state.isShiftOnline) return;
     _teardownWs();
+    WebSocketChannel? pendingChannel;
     try {
       final uri = await ref.read(waiterCallApiServiceProvider).resolveWsUri();
-      if (uri == null || _disposed) return;
+      if (uri == null || _disposed) {
+        state = state.copyWith(isWsConnected: false);
+        return;
+      }
       final channel = WebSocketChannel.connect(uri);
+      pendingChannel = channel;
+      // Await handshake inside try/catch so HTTP 401 or socket errors never leak
+      // as unhandled zone exceptions into Dart VM logs.
+      await channel.ready;
+      if (_disposed || !state.isShiftOnline) {
+        try {
+          await channel.sink.close();
+        } catch (_) {}
+        return;
+      }
       _channel = channel;
       _wsSub = channel.stream.listen(
         _handleWsMessage,
@@ -267,6 +281,7 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
         onDone: () {
           if (identical(_channel, channel)) _scheduleReconnect();
         },
+        cancelOnError: false,
       );
       _reconnectAttempt = 0;
       _lastWsActivityAt = DateTime.now();
@@ -278,6 +293,9 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
         } catch (_) {}
       });
     } catch (_) {
+      try {
+        await pendingChannel?.sink.close();
+      } catch (_) {}
       _scheduleReconnect();
     }
   }

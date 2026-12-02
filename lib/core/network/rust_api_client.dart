@@ -30,12 +30,26 @@ class RustApiClient {
   }
 
   /// Eksekusi HTTP GET via Dio dengan penanganan interceptor dan pemetaan error.
-  Future<dynamic> get(String endpoint, {Map<String, String>? headers, Map<String, dynamic>? queryParameters}) async {
+  Future<dynamic> get(
+    String endpoint, {
+    Map<String, String>? headers,
+    Map<String, dynamic>? queryParameters,
+    Duration? receiveTimeout,
+    Duration? sendTimeout,
+  }) async {
     try {
+      final hasOpts =
+          headers != null || receiveTimeout != null || sendTimeout != null;
       final response = await _dio.get<dynamic>(
         endpoint,
         queryParameters: queryParameters,
-        options: headers != null ? Options(headers: headers) : null,
+        options: hasOpts
+            ? Options(
+                headers: headers,
+                receiveTimeout: receiveTimeout,
+                sendTimeout: sendTimeout,
+              )
+            : null,
       );
       return _normalizeResponseData(response.data);
     } on DioException catch (e) {

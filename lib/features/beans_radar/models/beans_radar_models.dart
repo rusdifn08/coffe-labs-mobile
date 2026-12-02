@@ -378,6 +378,8 @@ class RadarPlaceCard {
   final String? thumbnailUrl;
   final bool isVerifiedPartner;
   final bool isBusinessPriority;
+  final bool enableCafeRadarPriority;
+  final bool enableBeansRadarPriority;
   final String? priorityBadgeLabel;
   final double? priorityBoostRadiusKm;
   final String? logoUrl;
@@ -418,6 +420,8 @@ class RadarPlaceCard {
     this.thumbnailUrl,
     required this.isVerifiedPartner,
     this.isBusinessPriority = false,
+    this.enableCafeRadarPriority = false,
+    this.enableBeansRadarPriority = false,
     this.priorityBadgeLabel,
     this.priorityBoostRadiusKm,
     this.logoUrl,
@@ -432,11 +436,13 @@ class RadarPlaceCard {
       case RadarAppMode.all:
         return true;
       case RadarAppMode.cafe:
+        if (isBusinessPriority && enableCafeRadarPriority) return true;
         if (category == CoffeePlaceCategory.beanSeller && !servesCafe) {
           return false;
         }
         return servesCafe || radarKind == 'CAFE' || radarKind == 'ROASTERY_AND_CAFE';
       case RadarAppMode.beans:
+        if (isBusinessPriority && enableBeansRadarPriority) return true;
         return sellsRoastBeans ||
             category == CoffeePlaceCategory.roastery ||
             category == CoffeePlaceCategory.beanSeller ||
@@ -467,15 +473,21 @@ class RadarPlaceCard {
 
   factory RadarPlaceCard.fromJson(Map<String, dynamic> json) {
     final distM = ((json['distance_meters'] as num?) ?? 0).toDouble();
-    final kind = (json['kind'] ??
+    final kind = (json['radar_kind'] ??
+            json['kind'] ??
             (json['sells_roast_beans'] == true ? 'ROASTERY_AND_CAFE' : 'CAFE'))
         .toString()
         .toUpperCase();
+    final isPrio = json['is_business_priority'] == true;
+    final enableCafePrio = json['enable_cafe_radar_priority'] == true;
+    final enableBeansPrio = json['enable_beans_radar_priority'] == true;
     final sellsBeans = json['sells_beans'] == true ||
         json['sells_roast_beans'] == true ||
+        (isPrio && enableBeansPrio) ||
         kind == 'BEAN_SELLER' ||
         kind == 'ROASTERY_AND_CAFE';
-    final serves = json['serves_cafe'] != false && kind != 'BEAN_SELLER';
+    final serves = (json['serves_cafe'] != false && kind != 'BEAN_SELLER') ||
+        (isPrio && enableCafePrio);
 
     final featuredList = json['featured_beans'] is List
         ? (json['featured_beans'] as List).map((e) => e.toString()).toList()
@@ -541,7 +553,9 @@ class RadarPlaceCard {
       thumbnailUrl: (json['thumbnail_url'] ?? json['image_url'])?.toString(),
       isVerifiedPartner:
           json['is_verified_partner'] == true || json['is_verified'] == true,
-      isBusinessPriority: json['is_business_priority'] == true,
+      isBusinessPriority: isPrio,
+      enableCafeRadarPriority: enableCafePrio,
+      enableBeansRadarPriority: enableBeansPrio,
       priorityBadgeLabel: json['priority_badge_label']?.toString(),
       priorityBoostRadiusKm:
           (json['priority_boost_radius_km'] as num?)?.toDouble(),

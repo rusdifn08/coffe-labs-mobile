@@ -101,33 +101,41 @@ class WaiterCallApiService {
   Future<String?> _ensureFreshAccessToken(String baseUrl) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      var token = prefs.getString('coffeehub_auth_token_v1') ??
+      final token = prefs.getString('coffeehub_auth_token_v1') ??
           prefs.getString('coffeehub_auth_jwt_token');
       if (token == null || token.trim().isEmpty) return null;
 
       if (_isJwtExpiringSoon(token)) {
-        final refreshToken = prefs.getString('coffeehub_refresh_token_v1');
-        if (refreshToken != null && refreshToken.trim().isNotEmpty) {
-          try {
-            final refreshDio = Dio(BaseOptions(baseUrl: baseUrl));
-            final resp = await refreshDio.post<dynamic>(
-              '/api/auth/refresh',
-              data: {'refresh_token': refreshToken},
-            );
-            if (resp.statusCode == 200 && resp.data is Map) {
-              final nextToken = (resp.data as Map)['token']?.toString();
-              if (nextToken != null && nextToken.trim().isNotEmpty) {
-                token = nextToken.trim();
-                await prefs.setString('coffeehub_auth_token_v1', token);
-                await prefs.setString('coffeehub_auth_jwt_token', token);
-              }
-            }
-          } catch (_) {}
+        final refreshed = await AuthAndRefreshInterceptor.refreshAccessToken(
+          baseUrlOverride: baseUrl,
+        );
+        if (refreshed != null && refreshed.isNotEmpty) {
+          return refreshed;
+        }
+        // If token is already past hard expiry and cannot be refreshed, avoid spamming WS 401.
+        if (isTokenExpired(token)) {
+          return null;
         }
       }
-      return token;
+      return token.trim();
     } catch (_) {
       return null;
+    }
+  }
+
+  static bool isTokenExpired(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return false;
+      final normalized = base64Url.normalize(parts[1]);
+      final decoded = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+      if (decoded is! Map) return false;
+      final exp = (decoded['exp'] as num?)?.toInt();
+      if (exp == null) return false;
+      final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      return exp <= nowSec;
+    } catch (_) {
+      return false;
     }
   }
 

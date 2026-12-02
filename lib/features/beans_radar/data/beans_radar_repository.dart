@@ -1,6 +1,7 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/assets/cloud_dataset_service.dart';
@@ -10,12 +11,87 @@ import '../../../data/roastery_catalog.dart';
 import '../domain/models/radar_filter_state.dart';
 import '../models/beans_radar_models.dart';
 
+/// Top-level Isolate parser untuk dataset offline 10K tempat agar UI tidak jank.
+Map<String, dynamic> _decodeBundledPlacesJson(String raw) {
+  final parsed = jsonDecode(raw);
+  if (parsed is Map<String, dynamic>) {
+    final total = ((parsed['total_neondb'] as num?) ?? 10000).toInt();
+    final items = (parsed['items'] as List? ?? const [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    return {'total': total, 'items': items};
+  }
+  return {'total': 10000, 'items': const <Map<String, dynamic>>[]};
+}
+
+class _CachedRadarEntry {
+  final RadarNearbyResult result;
+  final DateTime expiresAt;
+  const _CachedRadarEntry(this.result, this.expiresAt);
+}
+
 class BeansRadarRepository {
+  static const Duration _primaryTimeout = Duration(seconds: 10);
+  static const Duration _fallbackTimeout = Duration(seconds: 6);
+  static const Duration _cacheTtl = Duration(seconds: 45);
+  static const int _maxCacheEntries = 32;
+
+  static final LinkedHashMap<String, _CachedRadarEntry> _memoryCache =
+      LinkedHashMap<String, _CachedRadarEntry>();
+
   final RustApiClient? _api;
   List<Map<String, dynamic>>? _bundledPlacesCache;
   int _bundledTotalIndexed = 10000;
 
   BeansRadarRepository({RustApiClient? api}) : _api = api;
+
+  /// Invalidate seluruh cache query lokal (dipanggil saat Pengaturan Radar disimpan/di-toggle).
+  static void invalidateCache() => _memoryCache.clear();
+
+  static String _buildCacheKey({
+    required double lat,
+    required double lng,
+    required double radiusKm,
+    required RadarAppMode radarMode,
+    required StrictRadarCategory strictCategory,
+    required bool openNowOnly,
+    required double minRating,
+    required bool sellsBeansOnly,
+    required RadarSortMode sort,
+    required String search,
+    required int limit,
+  }) {
+    // Kuantisasi ~220m (0.002°) agar pergerakan GPS mikro tetap cache-hit instan (<1ms).
+    final qLat = (lat * 500).round();
+    final qLng = (lng * 500).round();
+    return '$qLat:$qLng:${radiusKm.toStringAsFixed(1)}:${radarMode.apiValue}:'
+        '${strictCategory.apiValue}:$openNowOnly:${minRating.toStringAsFixed(1)}:'
+        '$sellsBeansOnly:${sort.apiValue}:${search.trim().toLowerCase()}:$limit';
+  }
+
+  static RadarNearbyResult? _getCached(String key) {
+    final entry = _memoryCache[key];
+    if (entry == null) return null;
+    if (DateTime.now().isAfter(entry.expiresAt)) {
+      _memoryCache.remove(key);
+      return null;
+    }
+    // Promote LRU
+    _memoryCache.remove(key);
+    _memoryCache[key] = entry;
+    return entry.result;
+  }
+
+  static void _putCached(String key, RadarNearbyResult result) {
+    if (result.isOfflineFallback) return;
+    _memoryCache.remove(key);
+    if (_memoryCache.length >= _maxCacheEntries) {
+      _memoryCache.remove(_memoryCache.keys.first);
+    }
+    _memoryCache[key] =
+        _CachedRadarEntry(result, DateTime.now().add(_cacheTtl));
+  }
 
   Future<List<Map<String, dynamic>>> _loadBundledPlaces() async {
     if (_bundledPlacesCache != null) return _bundledPlacesCache!;
@@ -27,17 +103,13 @@ class BeansRadarRepository {
         _bundledPlacesCache = const [];
         return _bundledPlacesCache!;
       }
-      final parsed = jsonDecode(raw);
-      if (parsed is Map<String, dynamic>) {
-        _bundledTotalIndexed =
-            ((parsed['total_neondb'] as num?) ?? 10000).toInt();
-        final list = (parsed['items'] as List? ?? const [])
-            .whereType<Map>()
-            .map((e) => e.cast<String, dynamic>())
-            .toList();
-        _bundledPlacesCache = list;
-        return list;
-      }
+      final decoded = kIsWeb
+          ? _decodeBundledPlacesJson(raw)
+          : await compute(_decodeBundledPlacesJson, raw);
+      _bundledTotalIndexed = (decoded['total'] as int?) ?? 10000;
+      final list = (decoded['items'] as List<Map<String, dynamic>>?) ?? const [];
+      _bundledPlacesCache = list;
+      return list;
     } catch (_) {}
     _bundledPlacesCache = const [];
     return _bundledPlacesCache!;
@@ -56,6 +128,7 @@ class BeansRadarRepository {
     RadarSortMode sort = RadarSortMode.nearest,
     String search = '',
     int limit = 80,
+    bool forceRefresh = false,
   }) async {
     if (runtimeType == BeansRadarRepository) {
       return _fetchNearbyInternal(
@@ -71,6 +144,7 @@ class BeansRadarRepository {
         sort: sort,
         search: search,
         limit: limit,
+        forceRefresh: forceRefresh,
       );
     }
     final res = await fetchNearby(
@@ -129,6 +203,7 @@ class BeansRadarRepository {
       sort: sort,
       search: search,
       limit: limit,
+      forceRefresh: false,
     );
   }
 
@@ -145,7 +220,26 @@ class BeansRadarRepository {
     required RadarSortMode sort,
     required String search,
     required int limit,
+    required bool forceRefresh,
   }) async {
+    final cacheKey = _buildCacheKey(
+      lat: lat,
+      lng: lng,
+      radiusKm: radiusKm,
+      radarMode: radarMode,
+      strictCategory: strictCategory,
+      openNowOnly: openNowOnly,
+      minRating: minRating,
+      sellsBeansOnly: sellsBeansOnly,
+      sort: sort,
+      search: search,
+      limit: limit,
+    );
+    if (!forceRefresh) {
+      final cached = _getCached(cacheKey);
+      if (cached != null) return cached;
+    }
+
     final filterState = RadarFilterState(
       radarScope: radarMode,
       strictCategory: strictCategory,
@@ -160,6 +254,8 @@ class BeansRadarRepository {
       try {
         final raw = await _api.get(
           '/api/v1/beans-radar/nearby',
+          receiveTimeout: _primaryTimeout,
+          sendTimeout: _fallbackTimeout,
           queryParameters: {
             'lat': lat,
             'lng': lng,
@@ -182,18 +278,22 @@ class BeansRadarRepository {
           final items = (data['items'] as List? ?? const [])
               .whereType<Map>()
               .map((e) => RadarPlaceCard.fromJson(e.cast<String, dynamic>()))
-              .where(filterState.matchesPlace)
+              .where((p) => p.isBusinessPriority || filterState.matchesPlace(p))
               .toList();
           if (items.isNotEmpty || meta.totalIndexedPlaces > 0) {
-            return RadarNearbyResult(meta: meta, items: items);
+            final res = RadarNearbyResult(meta: meta, items: items);
+            _putCached(cacheKey, res);
+            return res;
           }
         }
       } catch (_) {}
 
-      // 2. Fallback ke Endpoint PostGIS Unified (`/api/v1/radar/nearby`)
+      // 2. Fallback cepat ke Endpoint PostGIS Unified (`/api/v1/radar/nearby`)
       try {
         final raw = await _api.get(
           '/api/v1/radar/nearby',
+          receiveTimeout: _fallbackTimeout,
+          sendTimeout: _fallbackTimeout,
           queryParameters: {
             'lat': lat,
             'lng': lng,
@@ -271,9 +371,47 @@ class BeansRadarRepository {
     );
 
     if (_api != null) {
+      // 1. Utamakan `/api/v1/beans-radar/viewport` (R*-Tree + Business Priority!)
+      try {
+        final raw = await _api.get(
+          '/api/v1/beans-radar/viewport',
+          receiveTimeout: _primaryTimeout,
+          sendTimeout: _fallbackTimeout,
+          queryParameters: {
+            'north': north,
+            'south': south,
+            'east': east,
+            'west': west,
+            'radar_scope': radarMode.apiValue,
+            'strict_category': effectiveStrictCat.apiValue,
+            'category': category.apiValue,
+            if (openNowOnly) 'open_now': true,
+            if (minRating > 0) 'min_rating': minRating,
+            if (sellsBeansOnly || radarMode == RadarAppMode.beans)
+              'sells_beans': true,
+            'limit': limit,
+          },
+        );
+        if (raw is Map<String, dynamic> && raw['data'] is Map) {
+          final data = (raw['data'] as Map).cast<String, dynamic>();
+          final meta = RadarSearchMeta.fromJson(data);
+          final items = (data['items'] as List? ?? const [])
+              .whereType<Map>()
+              .map((e) => RadarPlaceCard.fromJson(e.cast<String, dynamic>()))
+              .where((p) => p.isBusinessPriority || filterState.matchesPlace(p))
+              .toList();
+          if (items.isNotEmpty || meta.totalIndexedPlaces > 0) {
+            return RadarNearbyResult(meta: meta, items: items);
+          }
+        }
+      } catch (_) {}
+
+      // 2. Fallback ke `/api/v1/radar/viewport`
       try {
         final raw = await _api.get(
           '/api/v1/radar/viewport',
+          receiveTimeout: _fallbackTimeout,
+          sendTimeout: _fallbackTimeout,
           queryParameters: {
             'north': north,
             'south': south,
@@ -332,6 +470,7 @@ class BeansRadarRepository {
       try {
         final raw = await _api.get(
           '/api/v1/beans-radar/places/$placeId',
+          receiveTimeout: _primaryTimeout,
           queryParameters: {'lat': originLat, 'lng': originLng},
         );
         if (raw is Map<String, dynamic> && raw['data'] is Map) {

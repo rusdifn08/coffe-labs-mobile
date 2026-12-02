@@ -45,6 +45,20 @@ class RadarCategoryBitmask {
     if (place.hasManualBrewV60) {
       flags |= flagSlowBarV60;
     }
+    if (place.isBusinessPriority) {
+      if (place.enableBeansRadarPriority) {
+        flags |= flagBeanSeller;
+      }
+      if (place.enableCafeRadarPriority &&
+          (flags &
+                  (flagSpecialtyCafe |
+                      flagCoffeeShop |
+                      flagCafeResto |
+                      flagRoastery)) ==
+              0) {
+        flags |= flagCoffeeShop;
+      }
+    }
     return flags;
   }
 }

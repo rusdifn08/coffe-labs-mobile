@@ -39,6 +39,8 @@ class AuthAndRefreshInterceptor extends QueuedInterceptor {
 
   AuthAndRefreshInterceptor(this._dio);
 
+  static Future<String?>? _refreshInFlight;
+
   /// Menormalisasi URL server tersimpan via [BackendEndpointManager].
   static String normalizeBaseUrl(String? savedUrl) =>
       BackendEndpointManager.normalizeBaseUrl(savedUrl);
@@ -46,6 +48,60 @@ class AuthAndRefreshInterceptor extends QueuedInterceptor {
   /// Resolusi Base URL aktif dari [BackendEndpointManager] (Multi-CDN + Auto-Failover).
   static Future<String> resolveActiveBaseUrl() =>
       BackendEndpointManager.instance.getActiveBaseUrl();
+
+  /// Serialized single-flight refresh token rotation shared by Dio & WebSocket callers.
+  static Future<String?> refreshAccessToken({String? baseUrlOverride}) {
+    final existing = _refreshInFlight;
+    if (existing != null) return existing;
+    final future = _performRefreshAccessToken(baseUrlOverride: baseUrlOverride);
+    _refreshInFlight = future;
+    future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) {
+        _refreshInFlight = null;
+      }
+    });
+    return future;
+  }
+
+  static Future<String?> _performRefreshAccessToken({
+    String? baseUrlOverride,
+  }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final refreshToken = prefs.getString(_refreshTokenKey)?.trim();
+      if (refreshToken == null || refreshToken.isEmpty) return null;
+
+      final baseUrl = (baseUrlOverride != null && baseUrlOverride.trim().isNotEmpty)
+          ? baseUrlOverride.trim()
+          : await resolveActiveBaseUrl();
+      final refreshDio = Dio(BaseOptions(baseUrl: baseUrl));
+      final refreshResponse = await refreshDio.post<dynamic>(
+        '/api/auth/refresh',
+        data: {'refresh_token': refreshToken},
+      );
+
+      if (refreshResponse.statusCode == 200 && refreshResponse.data is Map) {
+        final raw = refreshResponse.data as Map;
+        final nested = raw['data'] is Map ? raw['data'] as Map : null;
+        final newToken =
+            (raw['token'] ?? nested?['token'])?.toString().trim();
+        final newRefreshToken =
+            (raw['refresh_token'] ?? nested?['refresh_token'])
+                ?.toString()
+                .trim();
+
+        if (newToken != null && newToken.isNotEmpty) {
+          await prefs.setString(_authTokenKey, newToken);
+          await prefs.setString(_legacyJwtKey, newToken);
+          if (newRefreshToken != null && newRefreshToken.isNotEmpty) {
+            await prefs.setString(_refreshTokenKey, newRefreshToken);
+          }
+          return newToken;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
 
   Future<String> _resolveBaseUrl() => resolveActiveBaseUrl();
 
@@ -137,35 +193,20 @@ class AuthAndRefreshInterceptor extends QueuedInterceptor {
       } catch (_) {}
     }
 
-    if (statusCode == 401 && !isAuthEndpoint) {
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        final refreshToken = prefs.getString(_refreshTokenKey);
-
-        if (refreshToken != null && refreshToken.isNotEmpty) {
-          final baseUrl = await _resolveBaseUrl();
-          final refreshDio = Dio(BaseOptions(baseUrl: baseUrl));
-          final refreshResponse = await refreshDio.post(
-            '/api/auth/refresh',
-            data: {'refresh_token': refreshToken},
-          );
-
-          if (refreshResponse.statusCode == 200 && refreshResponse.data is Map) {
-            final newToken = refreshResponse.data['token']?.toString();
-            if (newToken != null && newToken.isNotEmpty) {
-              await prefs.setString(_authTokenKey, newToken);
-              await prefs.setString(_legacyJwtKey, newToken);
-
-              // Ulangi request awal dengan token baru
-              final retryOptions = err.requestOptions;
-              retryOptions.headers['Authorization'] = 'Bearer $newToken';
-              final clonedResponse = await _dio.fetch(retryOptions);
-              return handler.resolve(clonedResponse);
-            }
-          }
+    if (statusCode == 401 &&
+        !isAuthEndpoint &&
+        err.requestOptions.extra['retried_401'] != true) {
+      final newToken = await refreshAccessToken();
+      if (newToken != null && newToken.isNotEmpty) {
+        try {
+          final retryOptions = err.requestOptions;
+          retryOptions.extra['retried_401'] = true;
+          retryOptions.headers['Authorization'] = 'Bearer $newToken';
+          final clonedResponse = await _dio.fetch(retryOptions);
+          return handler.resolve(clonedResponse);
+        } catch (_) {
+          // Lanjutkan ke global error mapper jika retry gagal
         }
-      } catch (_) {
-        // Jika refresh gagal, lanjutkan ke global error mapper
       }
     }
 

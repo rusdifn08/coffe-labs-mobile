@@ -7,12 +7,14 @@ import 'package:coffee_hub_mobile/features/beans_radar/data/beans_radar_reposito
 import 'package:coffee_hub_mobile/features/beans_radar/models/beans_radar_models.dart';
 import 'package:coffee_hub_mobile/features/beans_radar/presentation/widgets/coffee_place_detail_sheet.dart';
 import 'package:coffee_hub_mobile/features/beans_radar/presentation/widgets/coffee_radar_place_card.dart';
+import 'package:coffee_hub_mobile/features/business_radar/presentation/controllers/business_radar_controller.dart';
 import 'package:coffee_hub_mobile/features/business_radar/presentation/screens/business_radar_manager_screen.dart';
 import 'package:coffee_hub_mobile/features/business_radar/presentation/widgets/business_radar_preview_sheet.dart';
 import 'package:coffee_hub_mobile/features/plan_hub/presentation/screens/business_plan_hub_screen.dart';
 import 'package:coffee_hub_mobile/features/seller_store/data/services/adaptive_photo_compressor_service.dart';
 import 'package:coffee_hub_mobile/features/seller_store/domain/seller_store_models.dart';
 import 'package:coffee_hub_mobile/services/auth_service.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -410,6 +412,59 @@ void main() {
       expect(find.text('Menu Unggulan'), findsOneWidget);
       expect(find.text('V60 Malabar Wine'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Session Refresh Token & Radar Error Formatting', () {
+    test('AuthService.persistSessionMirrors stores refresh_token and logout clears it',
+        () async {
+      final prefs = await SharedPreferences.getInstance();
+      const user = AuthUser(
+        id: 'biz-1',
+        username: 'rusdifn08',
+        fullName: 'Admin Rusdi',
+        role: 'admin',
+        status: 'approved',
+        tier: 'business',
+        avatarUrl: '',
+      );
+      await AuthService.persistSessionMirrors(
+        prefs,
+        user: user,
+        token: 'jwt-abc',
+        refreshToken: 'rt-xyz-999',
+      );
+      expect(prefs.getString('coffeehub_auth_token_v1'), 'jwt-abc');
+      expect(prefs.getString('coffeehub_auth_jwt_token'), 'jwt-abc');
+      expect(prefs.getString('coffeehub_refresh_token_v1'), 'rt-xyz-999');
+
+      await AuthService.logout();
+      expect(prefs.getString('coffeehub_refresh_token_v1'), isNull);
+      expect(prefs.getString('coffeehub_auth_token_v1'), isNull);
+    });
+
+    test('BusinessRadarNotifier formats HTTP 401 cleanly without raw DioException trace',
+        () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final ctrl = container.read(businessRadarControllerProvider.notifier);
+      final err401 = DioException(
+        requestOptions: RequestOptions(path: '/api/v1/business-radar/my-listing'),
+        response: Response(
+          requestOptions: RequestOptions(path: '/api/v1/business-radar/my-listing'),
+          statusCode: 401,
+        ),
+        type: DioExceptionType.badResponse,
+      );
+
+      final msg = ctrl.formatRadarErrorForTest(
+        err401,
+        fallback: 'Gagal menyimpan konfigurasi radar.',
+      );
+      expect(msg, contains('Sesi login Anda telah berakhir'));
+      expect(msg, isNot(contains('DioException')));
+      expect(msg, isNot(contains('validateStatus')));
     });
   });
 }

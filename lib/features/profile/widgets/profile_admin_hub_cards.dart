@@ -9,6 +9,7 @@ import '../../admin_control/presentation/screens/admin_control_panel_screen.dart
 import '../../affiliate/presentation/screens/admin_affiliate_payout_queue_screen.dart';
 import '../../monitoring/presentation/screens/platform_monitoring_dashboard_screen.dart';
 import '../../qris_billing/presentation/screens/merchant_qris_bridge_admin_screen.dart';
+import '../../business_radar/presentation/screens/admin_radar_priority_screen.dart';
 import '../../../theme/app_theme.dart';
 
 class ProfileAdminHubCards extends StatelessWidget {
@@ -75,6 +76,8 @@ class ProfileAdminHubCards extends StatelessWidget {
         const SizedBox(height: 8),
         _buildAdminQrisBridgeCard(context),
         const SizedBox(height: 8),
+        _buildAdminRadarPriorityCard(context),
+        const SizedBox(height: 8),
         _buildAdminTrialControlCard(context),
         const SizedBox(height: 8),
         _buildAdminApprovalCard(context),
@@ -83,6 +86,43 @@ class ProfileAdminHubCards extends StatelessWidget {
         const SizedBox(height: 8),
         _buildAdminVersionHubCard(context),
       ],
+    );
+  }
+
+  Widget _buildAdminRadarPriorityCard(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AdminRadarPriorityScreen()),
+        ),
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(CupertinoIcons.location_solid, color: Color(0xFF059669)),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Prioritas Cafe & Beans Radar',
+                        style: TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w800)),
+                    SizedBox(height: 2),
+                    Text('Pantau toko prioritas aktif & masa langganan',
+                        style: TextStyle(fontSize: 11, color: Colors.black54)),
+                  ],
+                ),
+              ),
+              Icon(CupertinoIcons.chevron_right, size: 16),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
