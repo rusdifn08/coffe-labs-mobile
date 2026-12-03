@@ -8,6 +8,8 @@ import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../live_brew/data/live_brew_v2_api_service.dart';
+import '../../../live_brew/domain/live_brew_mirror_models.dart';
+import '../../../live_brew/presentation/controllers/live_brew_mirror_controller.dart';
 import '../../../review_studio/domain/review_studio_models.dart';
 import '../../../review_studio/presentation/controllers/review_studio_controller.dart';
 import '../../../seller_store/data/services/adaptive_photo_compressor_service.dart';
@@ -61,8 +63,117 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
   TableQrSuiteState build() {
     _disposed = false;
     ref.onDispose(() => _disposed = true);
-    Future.microtask(_loadFromPrefs);
+    final isFlutterTest =
+        !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+    if (!isFlutterTest) {
+      ref.listen<ReviewStudioState>(reviewStudioProvider, (prev, next) {
+        if (_disposed) return;
+        final d = next.draft;
+        final pd = prev?.draft;
+        if (pd != null &&
+            d.cafeDisplayName == pd.cafeDisplayName &&
+            d.activeQrUrl == pd.activeQrUrl &&
+            d.wifiSsid == pd.wifiSsid &&
+            d.wifiPassword == pd.wifiPassword &&
+            d.instagramHandle == pd.instagramHandle) {
+          return;
+        }
+        _mergeReviewDraft(d);
+      });
+
+      ref.listen<LiveBrewMirrorState>(liveBrewMirrorProvider, (prev, next) {
+        if (_disposed) return;
+        final changedSeats = prev?.seats != next.seats;
+        final changedBranding = prev?.branding != next.branding;
+        if (!changedSeats && !changedBranding) return;
+        _mergeLiveBrewWorkspace(branding: next.branding, seats: next.seats);
+      });
+    }
+
+    Future.microtask(() async {
+      await _loadFromPrefs();
+      if (_disposed) return;
+      if (!isFlutterTest) {
+        _mergeLocalCafeProviders();
+        await syncFromCafeModules(silent: true);
+      }
+    });
     return TableQrSuiteState(config: TableQrSuiteConfig.defaults());
+  }
+
+  void _mergeReviewDraft(ReviewStudioCardConfig draft) {
+    final current = state.config;
+    final next = current.copyWith(
+      cafeDisplayName: draft.cafeDisplayName.trim().isNotEmpty
+          ? draft.cafeDisplayName.trim()
+          : current.cafeDisplayName,
+      googleReviewUrl: draft.activeQrUrl.trim().isNotEmpty
+          ? draft.activeQrUrl.trim()
+          : current.googleReviewUrl,
+      wifiSsid: draft.wifiSsid.trim().isNotEmpty
+          ? draft.wifiSsid.trim()
+          : current.wifiSsid,
+      wifiPassword: draft.wifiPassword.trim().isNotEmpty
+          ? draft.wifiPassword.trim()
+          : current.wifiPassword,
+      instagramHandle: draft.instagramHandle.trim().isNotEmpty
+          ? draft.instagramHandle.trim()
+          : current.instagramHandle,
+    );
+    if (next.toJsonString() != current.toJsonString()) {
+      state = state.copyWith(config: next);
+      _saveToPrefs(next);
+    }
+  }
+
+  void _mergeLiveBrewWorkspace({
+    BusinessBrandingModel? branding,
+    List<CafeSeatModel>? seats,
+  }) {
+    final current = state.config;
+    final mappedSeats = (seats ?? const [])
+        .map(
+          (s) => TableQrSeatItem(
+            seatLabel: s.seatLabel,
+            seatSlug: s.seatSlug,
+            zoneArea: s.zoneArea,
+          ),
+        )
+        .toList();
+    final safeSeatIdx = mappedSeats.isNotEmpty
+        ? current.selectedSeatIndex.clamp(0, mappedSeats.length - 1)
+        : current.selectedSeatIndex;
+
+    final nextName = (branding != null && branding.cafeDisplayName.trim().isNotEmpty)
+        ? branding.cafeDisplayName.trim()
+        : current.cafeDisplayName;
+    final nextSlug = (branding != null && branding.cafeSlug.trim().isNotEmpty)
+        ? sanitizeTableSlug(branding.cafeSlug)
+        : current.cafeSlug;
+
+    final next = current.copyWith(
+      cafeDisplayName: nextName,
+      cafeSlug: nextSlug,
+      seats: mappedSeats.isNotEmpty ? mappedSeats : current.seats,
+      selectedSeatIndex: safeSeatIdx,
+    );
+    if (next.toJsonString() != current.toJsonString()) {
+      state = state.copyWith(config: next);
+      _saveToPrefs(next);
+    }
+  }
+
+  void _mergeLocalCafeProviders() {
+    try {
+      _mergeReviewDraft(ref.read(reviewStudioProvider).draft);
+    } catch (_) {}
+    try {
+      final lb = ref.read(liveBrewMirrorProvider);
+      if (lb.branding != null || lb.seats.isNotEmpty) {
+        _mergeLiveBrewWorkspace(branding: lb.branding, seats: lb.seats);
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadFromPrefs() async {
@@ -337,10 +448,16 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
   }
 
   /// Pulls cafe branding, Live Brew & Waiter Call seats, and Google Review config
-  /// from the existing Business Suite modules in one click.
-  Future<void> syncFromCafeModules() async {
+  /// from the existing Business Suite modules automatically or on demand.
+  Future<void> syncFromCafeModules({bool silent = false}) async {
     if (_disposed) return;
-    state = state.copyWith(isSyncing: true, clearError: true, clearStatus: true);
+    if (!silent) {
+      state = state.copyWith(
+        isSyncing: true,
+        clearError: true,
+        clearStatus: true,
+      );
+    }
 
     var next = state.config;
     var syncedReview = false;
@@ -370,7 +487,35 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
       // Continue safely if Review Studio provider hasn't resolved yet.
     }
 
-    final isFlutterTest = !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+    try {
+      final lb = ref.read(liveBrewMirrorProvider);
+      if (lb.seats.isNotEmpty || lb.branding != null) {
+        final mappedLocal = lb.seats
+            .map(
+              (s) => TableQrSeatItem(
+                seatLabel: s.seatLabel,
+                seatSlug: s.seatSlug,
+                zoneArea: s.zoneArea,
+              ),
+            )
+            .toList();
+        next = next.copyWith(
+          cafeDisplayName:
+              (lb.branding?.cafeDisplayName.trim().isNotEmpty ?? false)
+                  ? lb.branding!.cafeDisplayName.trim()
+                  : next.cafeDisplayName,
+          cafeSlug: (lb.branding?.cafeSlug.trim().isNotEmpty ?? false)
+              ? sanitizeTableSlug(lb.branding!.cafeSlug)
+              : next.cafeSlug,
+          seats: mappedLocal.isNotEmpty ? mappedLocal : next.seats,
+          selectedSeatIndex: 0,
+        );
+        syncedWorkspace = true;
+      }
+    } catch (_) {}
+
+    final isFlutterTest =
+        !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
     if (!isFlutterTest) {
       try {
         final ws = await ref.read(liveBrewV2ApiProvider).getBusinessWorkspace();
@@ -401,11 +546,13 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
     }
 
     if (_disposed) return;
-    final msg = syncedWorkspace
-        ? 'Sinkronisasi berhasil: branding, ${next.seats.length} meja & link Google Review!'
-        : syncedReview
-            ? 'Data branding & link Google Review disinkronkan (gunakan daftar meja lokal).'
-            : 'Sinkronisasi lokal selesai.';
+    final msg = silent
+        ? state.statusMessage
+        : (syncedWorkspace
+            ? 'Sinkronisasi berhasil: branding, ${next.seats.length} meja Live Brew/Waiter Call & link Google Review!'
+            : syncedReview
+                ? 'Data branding & link Google Review disinkronkan (gunakan daftar meja lokal).'
+                : 'Sinkronisasi lokal selesai.');
 
     state = state.copyWith(
       config: next,

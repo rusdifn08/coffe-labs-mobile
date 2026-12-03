@@ -162,27 +162,22 @@ class _GoogleReviewQrStudioScreenState
                 final isTablet = constraints.maxWidth >= 760;
                 if (isTablet) {
                   return Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
                     child: Row(
                       key: const Key('review_split_layout'),
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
                           flex: 5,
-                          child: SingleChildScrollView(
+                          child: KeyedSubtree(
                             key: const Key('review_left_preview_pane'),
-                            child: Column(
-                              children: [
-                                _buildLivePreviewStage(
-                                  draft: draft,
-                                  activeSide: studioState.activeSide,
-                                  a4Plan: a4Plan,
-                                  qrSmallWarn: qrSmallWarn,
-                                  ctrl: ctrl,
-                                ),
-                                const SizedBox(height: 12),
-                                _buildAllInOneShortcutBanner(),
-                              ],
+                            child: _buildLivePreviewStage(
+                              draft: draft,
+                              activeSide: studioState.activeSide,
+                              a4Plan: a4Plan,
+                              qrSmallWarn: qrSmallWarn,
+                              ctrl: ctrl,
+                              expandToFill: true,
                             ),
                           ),
                         ),
@@ -191,7 +186,7 @@ class _GoogleReviewQrStudioScreenState
                           flex: 6,
                           child: ListView(
                             key: const Key('review_right_settings_pane'),
-                            padding: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.only(bottom: 12),
                             children: [
                               if (widget.previewOnly) _buildPreviewOnlyBanner(),
                               if (studioState.errorMessage != null ||
@@ -199,15 +194,17 @@ class _GoogleReviewQrStudioScreenState
                                 _buildStatusAlert(studioState, ctrl),
                               if (_navIndex == 0) ...[
                                 _buildMapsLinkStepCard(studioState, ctrl),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 10),
                                 _buildSizePanel(draft, ctrl),
+                                const SizedBox(height: 10),
+                                _buildAllInOneShortcutBanner(),
                               ] else if (_navIndex == 1) ...[
                                 _buildDesignPanel(draft, ctrl),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 10),
                                 _buildSizePanel(draft, ctrl),
                               ] else ...[
                                 _buildTextPanel(draft, ctrl),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 10),
                                 _buildRoutingModePanel(draft, studioState, ctrl),
                               ],
                             ],
@@ -620,9 +617,40 @@ class _GoogleReviewQrStudioScreenState
     required GridImpositionPlan a4Plan,
     required bool qrSmallWarn,
     required ReviewStudioController ctrl,
+    bool expandToFill = false,
   }) {
     final isNfcCard =
         draft.templateKind == ReviewCardTemplateKind.minimalistNfcCard;
+
+    Widget buildCardPaint({required double width, required double height}) {
+      return SizedBox(
+        width: width,
+        height: height,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.14),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: RepaintBoundary(
+              child: CustomPaint(
+                painter: GoogleReviewCardPainter(
+                  config: draft,
+                  side: activeSide,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
@@ -632,30 +660,54 @@ class _GoogleReviewQrStudioScreenState
         border: Border.all(color: AppTheme.borderWarm),
       ),
       child: Column(
+        mainAxisSize: expandToFill ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 270, maxWidth: 230),
-              child: AspectRatio(
-                aspectRatio: draft.aspectRatio,
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.14),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
-                    child: RepaintBoundary(
-                      child: CustomPaint(
-                        painter: GoogleReviewCardPainter(
-                          config: draft,
-                          side: activeSide,
+          if (expandToFill)
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final maxW = box.maxWidth.isFinite ? box.maxWidth : 280.0;
+                  final maxH = box.maxHeight.isFinite ? box.maxHeight : 420.0;
+                  var cardW = maxH * draft.aspectRatio;
+                  var cardH = maxH;
+                  if (cardW > maxW) {
+                    cardW = maxW;
+                    cardH = cardW / draft.aspectRatio;
+                  }
+                  return Center(
+                    child: buildCardPaint(
+                      width: cardW.clamp(120.0, maxW),
+                      height: cardH.clamp(120.0, maxH),
+                    ),
+                  );
+                },
+              ),
+            )
+          else
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 270, maxWidth: 230),
+                child: AspectRatio(
+                  aspectRatio: draft.aspectRatio,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.14),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: GoogleReviewCardPainter(
+                            config: draft,
+                            side: activeSide,
+                          ),
                         ),
                       ),
                     ),
@@ -663,7 +715,6 @@ class _GoogleReviewQrStudioScreenState
                 ),
               ),
             ),
-          ),
           const SizedBox(height: 10),
           Wrap(
             alignment: WrapAlignment.center,

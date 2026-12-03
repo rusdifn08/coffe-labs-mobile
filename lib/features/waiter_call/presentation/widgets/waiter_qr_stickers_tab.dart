@@ -285,31 +285,35 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
         final isTablet = constraints.maxWidth >= 700;
         if (isTablet) {
           return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Row(
               key: const Key('waiter_qr_split_layout'),
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
                   flex: 5,
-                  child: SingleChildScrollView(
+                  child: KeyedSubtree(
                     key: const Key('waiter_qr_left_preview_pane'),
-                    child: _buildQrPreviewPanel(seat, callUrl),
+                    child: _buildQrPreviewPanel(
+                      seat,
+                      callUrl,
+                      expandToFill: true,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: 14),
                 Expanded(
                   flex: 6,
                   child: ListView(
                     key: const Key('waiter_qr_right_controls_pane'),
-                    padding: const EdgeInsets.only(bottom: 24),
+                    padding: const EdgeInsets.only(bottom: 12),
                     children: [
                       _buildSeatSelectorSection(seat),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 10),
                       _buildThemeCustomizationCard(),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 10),
                       _buildExportActionsCard(),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 10),
                       _buildStudio3In1Banner(context),
                     ],
                   ),
@@ -337,7 +341,11 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
     );
   }
 
-  Widget _buildQrPreviewPanel(CafeSeatModel seat, String callUrl) {
+  Widget _buildQrPreviewPanel(
+    CafeSeatModel seat,
+    String callUrl, {
+    bool expandToFill = false,
+  }) {
     final activeAccent = _customAccentColor ?? _template.accentColor;
     final cardRadius = switch (_layoutStyle) {
       'mewah' => 28.0,
@@ -345,15 +353,32 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
       _ => 20.0,
     };
 
+    final stickerPreview = RepaintBoundary(
+      key: _stickerBoundaryKey,
+      child: WaiterCallStickerWidget(
+        cafeName: _cafeName,
+        seatLabel: seat.seatLabel,
+        zoneArea: seat.zoneArea,
+        callUrl: callUrl,
+        template: _template,
+        customAccentColor: _customAccentColor,
+        headlineText: _headlinePreset,
+        showZoneBadge: _showZoneBadge,
+        roundedQrModules: _roundedQrModules,
+        cardRadius: cardRadius,
+        showAccentFrame: _layoutStyle == 'tegas',
+      ),
+    );
+
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(expandToFill ? 14 : 16),
       decoration: BoxDecoration(
         color: const Color(0xFFFDFBF8),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xFFE7D9C8)),
       ),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: expandToFill ? MainAxisSize.max : MainAxisSize.min,
         children: [
           Row(
             children: [
@@ -398,26 +423,22 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Center(
-            child: RepaintBoundary(
-              key: _stickerBoundaryKey,
-              child: WaiterCallStickerWidget(
-                cafeName: _cafeName,
-                seatLabel: seat.seatLabel,
-                zoneArea: seat.zoneArea,
-                callUrl: callUrl,
-                template: _template,
-                customAccentColor: _customAccentColor,
-                headlineText: _headlinePreset,
-                showZoneBadge: _showZoneBadge,
-                roundedQrModules: _roundedQrModules,
-                cardRadius: cardRadius,
-                showAccentFrame: _layoutStyle == 'tegas',
+          const SizedBox(height: 12),
+          if (expandToFill)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.contain,
+                    child: stickerPreview,
+                  ),
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 14),
+            )
+          else
+            Center(child: stickerPreview),
+          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(

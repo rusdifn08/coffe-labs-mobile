@@ -387,6 +387,7 @@ class _AllInOneTableQrStudioScreenState
       appBar: AppBar(
         backgroundColor: AppTheme.bgCream,
         surfaceTintColor: Colors.transparent,
+        centerTitle: true,
         title: const Text(
           'Studio QR Meja 3-in-1',
           maxLines: 1,
@@ -417,44 +418,118 @@ class _AllInOneTableQrStudioScreenState
       body: Column(
         children: [
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.previewOnly) _buildPreviewOnlyBanner(),
-                  if (studioState.errorMessage != null ||
-                      studioState.statusMessage != null)
-                    _buildStatusAlert(studioState, ctrl),
-                  if (_navIndex == 0) ...[
-                    _buildSeatSwitcherBar(cfg, studioState, ctrl),
-                    const SizedBox(height: 10),
-                    _buildLivePreviewCardStage(
-                      cfg: cfg,
-                      minQrMm: minQrMm,
-                      lowScanWarn: lowScanWarn,
-                      a4PerSheet: a4.totalCount,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isTablet = constraints.maxWidth >= 760;
+
+                if (_navIndex == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                    child: Column(
+                      key: const Key('table_qr_only_stage'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (widget.previewOnly) _buildPreviewOnlyBanner(),
+                        if (studioState.errorMessage != null ||
+                            studioState.statusMessage != null)
+                          _buildStatusAlert(studioState, ctrl),
+                        _buildSeatSwitcherBar(cfg, studioState, ctrl),
+                        const SizedBox(height: 10),
+                        Expanded(
+                          child: _buildLivePreviewCardStage(
+                            cfg: cfg,
+                            minQrMm: minQrMm,
+                            lowScanWarn: lowScanWarn,
+                            a4PerSheet: a4.totalCount,
+                            expandToFill: true,
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    _buildQrAndLinksTab(cfg, ctrl),
-                  ] else if (_navIndex == 1) ...[
-                    _buildLivePreviewCardStage(
-                      cfg: cfg,
-                      minQrMm: minQrMm,
-                      lowScanWarn: lowScanWarn,
-                      a4PerSheet: a4.totalCount,
+                  );
+                }
+
+                if (isTablet) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                    child: Row(
+                      key: const Key('table_qr_split_layout'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: KeyedSubtree(
+                            key: const Key('table_qr_left_preview_pane'),
+                            child: _buildLivePreviewCardStage(
+                              cfg: cfg,
+                              minQrMm: minQrMm,
+                              lowScanWarn: lowScanWarn,
+                              a4PerSheet: a4.totalCount,
+                              expandToFill: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          flex: 6,
+                          child: ListView(
+                            key: const Key('table_qr_right_controls_pane'),
+                            padding: const EdgeInsets.only(bottom: 16),
+                            children: [
+                              if (widget.previewOnly) _buildPreviewOnlyBanner(),
+                              if (studioState.errorMessage != null ||
+                                  studioState.statusMessage != null)
+                                _buildStatusAlert(studioState, ctrl),
+                              if (_navIndex == 1) ...[
+                                _buildThemeAndLayoutTab(cfg, ctrl),
+                                const SizedBox(height: 12),
+                                _buildSizeAndPrintTab(cfg, ctrl),
+                              ] else ...[
+                                _buildQrAndLinksTab(cfg, ctrl),
+                                const SizedBox(height: 12),
+                                _buildBrandingAndSeatsTab(cfg, ctrl),
+                                const SizedBox(height: 12),
+                                _buildSizeAndPrintTab(cfg, ctrl),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    _buildThemeAndLayoutTab(cfg, ctrl),
-                    const SizedBox(height: 12),
-                    _buildSizeAndPrintTab(cfg, ctrl),
-                  ] else ...[
-                    _buildBrandingAndSeatsTab(cfg, ctrl),
-                    const SizedBox(height: 12),
-                    _buildSizeAndPrintTab(cfg, ctrl),
-                  ],
-                ],
-              ),
+                  );
+                }
+
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.previewOnly) _buildPreviewOnlyBanner(),
+                      if (studioState.errorMessage != null ||
+                          studioState.statusMessage != null)
+                        _buildStatusAlert(studioState, ctrl),
+                      if (_navIndex == 1) ...[
+                        _buildLivePreviewCardStage(
+                          cfg: cfg,
+                          minQrMm: minQrMm,
+                          lowScanWarn: lowScanWarn,
+                          a4PerSheet: a4.totalCount,
+                        ),
+                        const SizedBox(height: 12),
+                        _buildThemeAndLayoutTab(cfg, ctrl),
+                        const SizedBox(height: 12),
+                        _buildSizeAndPrintTab(cfg, ctrl),
+                      ] else ...[
+                        _buildQrAndLinksTab(cfg, ctrl),
+                        const SizedBox(height: 12),
+                        _buildBrandingAndSeatsTab(cfg, ctrl),
+                        const SizedBox(height: 12),
+                        _buildSizeAndPrintTab(cfg, ctrl),
+                      ],
+                    ],
+                  ),
+                );
+              },
             ),
           ),
           _buildBottomExportBar(cfg, studioState, ctrl),
@@ -669,7 +744,13 @@ class _AllInOneTableQrStudioScreenState
     required double minQrMm,
     required bool lowScanWarn,
     required int a4PerSheet,
+    bool expandToFill = false,
   }) {
+    final previewCard = RepaintBoundary(
+      key: _cardBoundaryKey,
+      child: AllInOneTableQrCard(config: cfg),
+    );
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -678,16 +759,40 @@ class _AllInOneTableQrStudioScreenState
         border: Border.all(color: const Color(0xFFE3D5C3)),
       ),
       child: Column(
+        mainAxisSize: expandToFill ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 280),
-              child: RepaintBoundary(
-                key: _cardBoundaryKey,
-                child: AllInOneTableQrCard(config: cfg),
+          if (expandToFill)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final maxW = box.maxWidth.isFinite ? box.maxWidth : 280.0;
+                    final maxH = box.maxHeight.isFinite ? box.maxHeight : 380.0;
+                    var cardW = maxH * cfg.aspectRatio;
+                    var cardH = maxH;
+                    if (cardW > maxW) {
+                      cardW = maxW;
+                      cardH = cardW / cfg.aspectRatio;
+                    }
+                    return Center(
+                      child: SizedBox(
+                        width: cardW.clamp(120.0, maxW),
+                        height: cardH.clamp(120.0, maxH),
+                        child: previewCard,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            )
+          else
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 280),
+                child: previewCard,
               ),
             ),
-          ),
           const SizedBox(height: 10),
           Wrap(
             spacing: 6,

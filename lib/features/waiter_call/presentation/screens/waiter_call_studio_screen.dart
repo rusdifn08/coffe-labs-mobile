@@ -51,6 +51,7 @@ class _WaiterCallStudioScreenState extends ConsumerState<WaiterCallStudioScreen>
       appBar: AppBar(
         backgroundColor: AppTheme.bgCream,
         surfaceTintColor: Colors.transparent,
+        centerTitle: true,
         title: const Text(
           'QR Panggil Waiters',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
@@ -154,6 +155,7 @@ class _WaiterCallStudioScreenState extends ConsumerState<WaiterCallStudioScreen>
             child: IndexedStack(
               index: _currentIndex,
               children: [
+                const WaiterQrStickersTab(),
                 WaiterActiveCallsTab(
                   activeCalls: state.activeCalls,
                   settings: state.settings,
@@ -166,7 +168,6 @@ class _WaiterCallStudioScreenState extends ConsumerState<WaiterCallStudioScreen>
                   onTestRing: () =>
                       ctrl.triggerTestBell(preferServer: !widget.previewOnly),
                 ),
-                const WaiterQrStickersTab(),
                 WaiterSettingsTab(
                   initialSettings: state.settings,
                   isSaving: state.isSavingSettings,
@@ -184,18 +185,18 @@ class _WaiterCallStudioScreenState extends ConsumerState<WaiterCallStudioScreen>
       bottomNavigationBar: BusinessModuleBottomNavBar(
         currentIndex: _currentIndex,
         items: [
+          const BusinessModuleNavItem(
+            key: Key('waiter_nav_qr'),
+            icon: Icons.qr_code_2_outlined,
+            activeIcon: Icons.qr_code_2_rounded,
+            label: 'Sticker QR',
+          ),
           BusinessModuleNavItem(
             key: const Key('waiter_nav_calls'),
             icon: Icons.notifications_none_rounded,
             activeIcon: Icons.notifications_active_rounded,
             label: 'Panggilan',
             badgeCount: state.activeCalls.length,
-          ),
-          const BusinessModuleNavItem(
-            key: Key('waiter_nav_qr'),
-            icon: Icons.qr_code_2_outlined,
-            activeIcon: Icons.qr_code_2_rounded,
-            label: 'Sticker QR',
           ),
           const BusinessModuleNavItem(
             key: Key('waiter_nav_settings'),

@@ -231,12 +231,11 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      // 1. Default tab QR Code: toggles & links
+      // 1. Default tab QR Code: displays ONLY the QR Code card + seat switcher (no editor form clutter)
       await scrollAndTap('table_qr_nav_qrcode');
-      await tester.ensureVisible(
-        find.text('Aktifkan & Kustomisasi 3 QR Sekaligus'),
-      );
-      expect(find.text('Aktifkan & Kustomisasi 3 QR Sekaligus'), findsOneWidget);
+      expect(find.byKey(const Key('table_qr_only_stage')), findsOneWidget);
+      expect(find.byType(AllInOneTableQrCard), findsOneWidget);
+      expect(find.text('Aktifkan & Kustomisasi 3 QR Sekaligus'), findsNothing);
 
       // 2. Design Card tab: switch themes, arrangements & view size presets
       await tester.tap(find.byKey(const Key('table_qr_nav_design')));
@@ -259,11 +258,42 @@ void main() {
         findsOneWidget,
       );
 
-      // 3. Pengaturan tab: Branding, Wi-Fi & Seats
+      // 3. Pengaturan tab: QR links integration, Branding, Wi-Fi & Seats
       await tester.tap(find.byKey(const Key('table_qr_nav_settings')));
       await tester.pumpAndSettle();
+      expect(find.text('Aktifkan & Kustomisasi 3 QR Sekaligus'), findsOneWidget);
+      await tester.ensureVisible(find.text('Logo & Identitas Kafe'));
       expect(find.text('Logo & Identitas Kafe'), findsOneWidget);
 
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'AllInOneTableQrStudioScreen integrates Google Review URL + Live Brew seats & renders full-height QR fit on tablet (1024x768)',
+        (tester) async {
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MaterialApp(home: AllInOneTableQrStudioScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('table_qr_only_stage')), findsOneWidget);
+      final stageRect =
+          tester.getRect(find.byKey(const Key('table_qr_only_stage')));
+      expect(stageRect.height, greaterThan(480));
+
+      await tester.tap(find.byKey(const Key('table_qr_nav_design')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('table_qr_split_layout')), findsOneWidget);
+      expect(
+        tester.getRect(find.byKey(const Key('table_qr_left_preview_pane'))).height,
+        greaterThan(450),
+      );
       expect(tester.takeException(), isNull);
     });
   });

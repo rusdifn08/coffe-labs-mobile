@@ -66,6 +66,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
       _defaultBean = {
         'name': item?.name ?? r.specialties,
         'roastery': r.name,
+        'roastery_image': r.imageUrl,
         'origin': item?.origin ?? r.location,
         'process': item?.process ?? 'Washed',
         'roast_level': item?.roastProfile ?? 'Light-Medium',
@@ -421,6 +422,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
         addBean({
           'name': lineup.name,
           'roastery': roastery.name,
+          'roastery_image': roastery.imageUrl,
           'origin': lineup.origin,
           'process': lineup.process,
           'roast_level': lineup.roastProfile,
@@ -909,7 +911,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                 crossAxisCount: cols,
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
-                mainAxisExtent: 124,
+                mainAxisExtent: 146,
               ),
               itemBuilder: (context, index) {
                 final item = beans[index];
@@ -917,8 +919,8 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                 final itemRoastery = (item['roastery'] ?? '').toString();
                 final isSelected = itemName.toLowerCase() == selectedName &&
                     itemRoastery.toLowerCase() == selectedRoastery;
-                final origin = (item['origin'] ?? 'Single Origin').toString();
-                final process = (item['process'] ?? 'Washed').toString();
+                final roasteryImg = _resolveRoasteryImage(itemRoastery, item);
+                final notes = _extractBeanTastingNotes(item);
 
                 return Material(
                   color: isSelected ? const Color(0xFFECFDF5) : Colors.white,
@@ -943,71 +945,96 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(5),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? const Color(0xFF16A34A)
-                                          .withValues(alpha: 0.14)
-                                      : AppTheme.primaryBrown
-                                          .withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Icon(
-                                  Icons.coffee_rounded,
-                                  size: 14,
-                                  color: isSelected
-                                      ? const Color(0xFF15803D)
-                                      : AppTheme.primaryBrown,
-                                ),
+                              _RoasteryAvatarBadge(
+                                imagePath: roasteryImg,
+                                isSelected: isSelected,
                               ),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 7),
                               Expanded(
                                 child: Text(
-                                  itemRoastery,
-                                  maxLines: 1,
+                                  itemRoastery.isEmpty
+                                      ? 'Specialty Roastery'
+                                      : itemRoastery,
+                                  maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 9.8,
-                                    fontWeight: FontWeight.w700,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.15,
                                     color: isSelected
                                         ? const Color(0xFF15803D)
                                         : AppTheme.textMuted,
                                   ),
                                 ),
                               ),
-                              if (isSelected)
+                              if (isSelected) ...[
+                                const SizedBox(width: 4),
                                 const Icon(
                                   Icons.check_circle_rounded,
-                                  size: 15,
+                                  size: 16,
                                   color: Color(0xFF16A34A),
                                 ),
+                              ],
                             ],
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 7),
                           Text(
                             itemName,
-                            maxLines: 2,
+                            maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: isSelected
                                   ? const Color(0xFF14532D)
                                   : AppTheme.textDark,
-                              fontSize: 12.2,
+                              fontSize: 12.6,
                               fontWeight: FontWeight.w900,
-                              height: 1.2,
                             ),
                           ),
                           const Spacer(),
-                          Text(
-                            '$origin · $process',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textMuted,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
+                          SizedBox(
+                            height: 24,
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: notes.take(3).map((note) {
+                                  final style = _tastingNoteChipStyle(note);
+                                  return Container(
+                                    margin: const EdgeInsets.only(right: 5),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: style.bg,
+                                      borderRadius: BorderRadius.circular(7),
+                                      border: Border.all(
+                                        color: style.fg.withValues(alpha: 0.25),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          style.icon,
+                                          size: 11,
+                                          color: style.fg,
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Text(
+                                          note,
+                                          style: TextStyle(
+                                            fontSize: 9.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: style.fg,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
                             ),
                           ),
                         ],
@@ -1020,6 +1047,161 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
           },
         ),
       ],
+    );
+  }
+
+  String? _resolveRoasteryImage(
+    String roasteryName,
+    Map<String, dynamic> bean,
+  ) {
+    final direct = (bean['roastery_image'] ?? '').toString().trim();
+    if (direct.isNotEmpty) return direct;
+    final lower = roasteryName.trim().toLowerCase();
+    if (lower.isEmpty) return null;
+    for (final r in RoasteryCatalog.list) {
+      if (r.name.toLowerCase() == lower ||
+          r.name.toLowerCase().contains(lower) ||
+          lower.contains(r.name.toLowerCase())) {
+        if (r.imageUrl.trim().isNotEmpty) return r.imageUrl.trim();
+      }
+    }
+    return null;
+  }
+
+  List<String> _extractBeanTastingNotes(Map<String, dynamic> bean) {
+    final raw = bean['tasting_notes'] ?? bean['tastingNotes'];
+    List<String> notes;
+    if (raw is List) {
+      notes = raw
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    } else {
+      notes = (raw ?? '')
+          .toString()
+          .split(RegExp(r'[,•|]'))
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+    }
+    if (notes.isEmpty) {
+      return const ['Floral', 'Caramel', 'Citrus'];
+    }
+    return notes;
+  }
+
+  ({Color bg, Color fg, IconData icon}) _tastingNoteChipStyle(String note) {
+    final n = note.toLowerCase();
+    if (n.contains('floral') ||
+        n.contains('jasmine') ||
+        n.contains('rose') ||
+        n.contains('blossom') ||
+        n.contains('chamomile') ||
+        n.contains('lavender') ||
+        n.contains('violet')) {
+      return (
+        bg: const Color(0xFFFDF2F8),
+        fg: const Color(0xFFBE185D),
+        icon: Icons.local_florist_rounded,
+      );
+    }
+    if (n.contains('berry') ||
+        n.contains('straw') ||
+        n.contains('cherry') ||
+        n.contains('grape') ||
+        n.contains('wine') ||
+        n.contains('raspb') ||
+        n.contains('blueb') ||
+        n.contains('cranber') ||
+        n.contains('pomegran') ||
+        n.contains('hibisc') ||
+        n.contains('currant')) {
+      return (
+        bg: const Color(0xFFFFF1F2),
+        fg: const Color(0xFFE11D48),
+        icon: Icons.wine_bar_rounded,
+      );
+    }
+    if (n.contains('citrus') ||
+        n.contains('lime') ||
+        n.contains('lemon') ||
+        n.contains('orange') ||
+        n.contains('bergamot') ||
+        n.contains('yuzu') ||
+        n.contains('mandarin') ||
+        n.contains('grapefruit')) {
+      return (
+        bg: const Color(0xFFFFFBEB),
+        fg: const Color(0xFFD97706),
+        icon: Icons.wb_sunny_rounded,
+      );
+    }
+    if (n.contains('peach') ||
+        n.contains('mango') ||
+        n.contains('tropical') ||
+        n.contains('passion') ||
+        n.contains('lychee') ||
+        n.contains('pear') ||
+        n.contains('apple') ||
+        n.contains('salak') ||
+        n.contains('fruit') ||
+        n.contains('pineapple') ||
+        n.contains('apricot') ||
+        n.contains('plum') ||
+        n.contains('melon')) {
+      return (
+        bg: const Color(0xFFFFF7ED),
+        fg: const Color(0xFFEA580C),
+        icon: Icons.eco_rounded,
+      );
+    }
+    if (n.contains('choc') ||
+        n.contains('cacao') ||
+        n.contains('cocoa') ||
+        n.contains('caramel') ||
+        n.contains('toffee') ||
+        n.contains('honey') ||
+        n.contains('sugar') ||
+        n.contains('palm') ||
+        n.contains('vanil') ||
+        n.contains('butter') ||
+        n.contains('sweet')) {
+      return (
+        bg: const Color(0xFFFEF3C7),
+        fg: const Color(0xFF92400E),
+        icon: Icons.cookie_rounded,
+      );
+    }
+    if (n.contains('tea') ||
+        n.contains('herb') ||
+        n.contains('mint') ||
+        n.contains('spice') ||
+        n.contains('pepper') ||
+        n.contains('clove') ||
+        n.contains('cardamom') ||
+        n.contains('cinnamon')) {
+      return (
+        bg: const Color(0xFFECFDF5),
+        fg: const Color(0xFF047857),
+        icon: Icons.spa_rounded,
+      );
+    }
+    if (n.contains('nut') ||
+        n.contains('peanut') ||
+        n.contains('almond') ||
+        n.contains('hazelnut') ||
+        n.contains('malt') ||
+        n.contains('roast')) {
+      return (
+        bg: const Color(0xFFFFF3E0),
+        fg: const Color(0xFFB45309),
+        icon: Icons.grain_rounded,
+      );
+    }
+    return (
+      bg: const Color(0xFFEEF2FF),
+      fg: const Color(0xFF4338CA),
+      icon: Icons.auto_awesome_rounded,
     );
   }
 
@@ -1442,6 +1624,61 @@ class _ActiveBroadcastBannerCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _RoasteryAvatarBadge extends StatelessWidget {
+  final String? imagePath;
+  final bool isSelected;
+
+  const _RoasteryAvatarBadge({
+    required this.imagePath,
+    required this.isSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final path = imagePath?.trim() ?? '';
+    final fallback = Icon(
+      Icons.storefront_rounded,
+      size: 16,
+      color: isSelected ? const Color(0xFF15803D) : AppTheme.primaryBrown,
+    );
+
+    Widget inner = fallback;
+    if (path.isNotEmpty) {
+      if (path.startsWith('http://') || path.startsWith('https://')) {
+        inner = Image.network(
+          path,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        );
+      } else {
+        inner = Image.asset(
+          path,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => fallback,
+        );
+      }
+    }
+
+    return Container(
+      width: 32,
+      height: 32,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: isSelected
+            ? const Color(0xFF16A34A).withValues(alpha: 0.14)
+            : AppTheme.primaryBrown.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(
+          color: isSelected
+              ? const Color(0xFF16A34A).withValues(alpha: 0.45)
+              : AppTheme.borderWarm,
+        ),
+      ),
+      child: inner,
     );
   }
 }

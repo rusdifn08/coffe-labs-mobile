@@ -45,9 +45,9 @@ class CustomerLiveBrewTrackerScreen extends ConsumerStatefulWidget {
 class _CustomerLiveBrewTrackerScreenState
     extends ConsumerState<CustomerLiveBrewTrackerScreen> {
   static const List<String> _tabTitles = [
+    'QR Meja',
     'Live Brew',
     'Meja & Pesanan',
-    'QR Meja',
     'Pindai',
   ];
 
@@ -133,6 +133,7 @@ class _CustomerLiveBrewTrackerScreenState
         backgroundColor: AppTheme.bgCream,
         foregroundColor: AppTheme.textDark,
         surfaceTintColor: Colors.transparent,
+        centerTitle: true,
         elevation: 0,
         leading: Navigator.canPop(context)
             ? IconButton(
@@ -146,6 +147,7 @@ class _CustomerLiveBrewTrackerScreenState
               )
             : null,
         title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               padding: const EdgeInsets.all(6),
@@ -160,12 +162,12 @@ class _CustomerLiveBrewTrackerScreenState
               ),
             ),
             const SizedBox(width: 9),
-            Flexible(
+            const Flexible(
               child: Text(
-                _tabTitles[_currentIndex],
+                'Live Brew',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   color: AppTheme.textDark,
                   fontSize: 16.5,
                   fontWeight: FontWeight.w800,
@@ -200,6 +202,30 @@ class _CustomerLiveBrewTrackerScreenState
       body: IndexedStack(
         index: _currentIndex,
         children: [
+          BusinessSeatStudioTab(
+            onStartBrewForSeat: (seat) {
+              final ordMatches = mirrorState.tableOrders
+                  .where((o) => o.seatId == seat.id)
+                  .toList();
+              final guest = ordMatches.isNotEmpty
+                  ? ordMatches.first.customerName
+                  : 'Tamu ${seat.seatLabel}';
+              ref.read(liveBrewMirrorProvider.notifier).selectSeatAndOrderItem(
+                    seatId: seat.id,
+                    customerName: guest,
+                  );
+              setState(() => _currentIndex = 1);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  content: Text(
+                    '${seat.seatLabel} dipilih — siap mulai siaran Live Brew!',
+                  ),
+                ),
+              );
+            },
+            onManageOrderForSeat: (_) => setState(() => _currentIndex = 2),
+          ),
           const BrewerLiveStudioTab(),
           TableOrdersKdsTab(
             onLaunchBrewForOrderItem: (item) {
@@ -214,7 +240,7 @@ class _CustomerLiveBrewTrackerScreenState
                     orderItemId: item.id,
                     customerName: guest,
                   );
-              setState(() => _currentIndex = 0);
+              setState(() => _currentIndex = 1);
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   behavior: SnackBarBehavior.floating,
@@ -230,66 +256,42 @@ class _CustomerLiveBrewTrackerScreenState
               ),
             ),
           ),
-          BusinessSeatStudioTab(
-            onStartBrewForSeat: (seat) {
-              final ordMatches = mirrorState.tableOrders
-                  .where((o) => o.seatId == seat.id)
-                  .toList();
-              final guest = ordMatches.isNotEmpty
-                  ? ordMatches.first.customerName
-                  : 'Tamu ${seat.seatLabel}';
-              ref.read(liveBrewMirrorProvider.notifier).selectSeatAndOrderItem(
-                    seatId: seat.id,
-                    customerName: guest,
-                  );
-              setState(() => _currentIndex = 0);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  behavior: SnackBarBehavior.floating,
-                  content: Text(
-                    '${seat.seatLabel} dipilih — siap mulai siaran Live Brew!',
-                  ),
-                ),
-              );
-            },
-            onManageOrderForSeat: (_) => setState(() => _currentIndex = 1),
-          ),
           _buildScanAndTrackTab(mirrorState),
         ],
       ),
       bottomNavigationBar: BusinessModuleBottomNavBar(
         currentIndex: _currentIndex,
         items: [
-          const BusinessModuleNavItem(
-            key: Key('live_brew_nav_0'),
-            icon: Icons.coffee_maker_outlined,
-            activeIcon: Icons.coffee_maker_rounded,
-            label: 'Live Brew',
+          BusinessModuleNavItem(
+            key: const Key('live_brew_nav_0'),
+            icon: Icons.qr_code_2_outlined,
+            activeIcon: Icons.qr_code_2_rounded,
+            label: _tabTitles[0],
           ),
           BusinessModuleNavItem(
             key: const Key('live_brew_nav_1'),
+            icon: Icons.coffee_maker_outlined,
+            activeIcon: Icons.coffee_maker_rounded,
+            label: _tabTitles[1],
+          ),
+          BusinessModuleNavItem(
+            key: const Key('live_brew_nav_2'),
             icon: Icons.restaurant_menu_outlined,
             activeIcon: Icons.restaurant_menu_rounded,
-            label: 'Meja & Pesanan',
+            label: _tabTitles[2],
             badgeCount: activeOrderCount,
             badgeColor: const Color(0xFFEA580C),
           ),
-          const BusinessModuleNavItem(
-            key: Key('live_brew_nav_2'),
-            icon: Icons.qr_code_2_outlined,
-            activeIcon: Icons.qr_code_2_rounded,
-            label: 'QR Meja',
-          ),
-          const BusinessModuleNavItem(
-            key: Key('live_brew_nav_3'),
+          BusinessModuleNavItem(
+            key: const Key('live_brew_nav_3'),
             icon: Icons.qr_code_scanner_outlined,
             activeIcon: Icons.qr_code_scanner_rounded,
-            label: 'Pindai',
+            label: _tabTitles[3],
           ),
         ],
         onTap: (idx) {
           setState(() => _currentIndex = idx);
-          if (idx == 1) {
+          if (idx == 2) {
             ref.read(liveBrewMirrorProvider.notifier).refreshTableOrders();
           }
         },

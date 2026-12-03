@@ -182,6 +182,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        // Tab 0 defaults to Sticker QR first; switch to Panggilan tab to trigger empty-state Test Bell
+        expect(find.text('BUTUH WAITERS?'), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('waiter_nav_calls')));
+        await tester.pumpAndSettle();
+
         await tester.tap(find.byKey(const Key('waiter_empty_test_bell_btn')));
         await tester.pumpAndSettle();
         expect(find.textContaining('Baik, Ditunggu!'), findsWidgets);
@@ -368,9 +374,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const Key('waiter_nav_qr')));
-        await tester.pumpAndSettle();
-
         expect(find.byKey(const Key('waiter_qr_split_layout')), findsOneWidget);
         expect(find.byKey(const Key('waiter_qr_left_preview_pane')),
             findsOneWidget);
@@ -382,6 +385,8 @@ void main() {
         final rightRect = tester
             .getRect(find.byKey(const Key('waiter_qr_right_controls_pane')));
         expect(leftRect.right, lessThanOrEqualTo(rightRect.left));
+        // Full height fit check: left preview pane uses the available body height without vertical scroll
+        expect(leftRect.height, greaterThan(450));
         expect(find.text('BUTUH WAITERS?'), findsWidgets);
         expect(find.text('Warna Aksen Stiker'), findsOneWidget);
         expect(errors, isEmpty);
