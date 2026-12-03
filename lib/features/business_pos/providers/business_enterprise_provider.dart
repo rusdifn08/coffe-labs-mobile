@@ -41,8 +41,128 @@ class BusinessEnterpriseState {
   int get _baseCogs => baselineActive ? 590400 : 0;
   int get _baseOpex => baselineActive ? 185000 : 0;
 
-  Iterable<BusinessFinanceEntry> get _incomeEntries => entries.where((e) => e.isIncome);
-  Iterable<BusinessFinanceEntry> get _expenseEntries => entries.where((e) => !e.isIncome);
+  static bool isSameLocalDate(DateTime a, DateTime b) {
+    final la = a.toLocal();
+    final lb = b.toLocal();
+    return la.year == lb.year && la.month == lb.month && la.day == lb.day;
+  }
+
+  /// Seluruh pemasukan dan pengeluaran **Hari Ini** (reset otomatis saat ganti tanggal).
+  Iterable<BusinessFinanceEntry> get _incomeEntries {
+    final now = DateTime.now();
+    return entries.where((e) => e.isIncome && isSameLocalDate(e.timestamp, now));
+  }
+
+  Iterable<BusinessFinanceEntry> get _expenseEntries {
+    final now = DateTime.now();
+    return entries.where((e) => !e.isIncome && isSameLocalDate(e.timestamp, now));
+  }
+
+  List<BusinessFinanceEntry> entriesForPeriod(
+    String period, {
+    DateTime? specificDate,
+    DateTime? referenceNow,
+  }) {
+    final now = (referenceNow ?? DateTime.now()).toLocal();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final list = entries.where((e) {
+      final ts = e.timestamp.toLocal();
+      switch (period) {
+        case 'Hari Ini':
+          return isSameLocalDate(ts, now);
+        case 'Kemarin':
+          final yesterday = todayStart.subtract(const Duration(days: 1));
+          return isSameLocalDate(ts, yesterday);
+        case '7 Hari':
+          final cutoff = todayStart.subtract(const Duration(days: 6));
+          return !ts.isBefore(cutoff);
+        case '30 Hari':
+          final cutoff = todayStart.subtract(const Duration(days: 29));
+          return !ts.isBefore(cutoff);
+        case 'Tanggal':
+          final target = (specificDate ?? now).toLocal();
+          return isSameLocalDate(ts, target);
+        case 'Semua':
+        default:
+          return true;
+      }
+    }).toList()
+      ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    return list;
+  }
+
+  ({
+    int salesRp,
+    int ordersCount,
+    int cupsCount,
+    int cogsRp,
+    int opexRp,
+    int cashRp,
+    int qrisRp,
+    int cardRp,
+    int discountRp,
+    int grossProfitRp,
+    int netProfitRp,
+    double marginPercent,
+  }) summaryForPeriod(
+    String period, {
+    DateTime? specificDate,
+    DateTime? referenceNow,
+  }) {
+    final now = (referenceNow ?? DateTime.now()).toLocal();
+    final filtered = entriesForPeriod(
+      period,
+      specificDate: specificDate,
+      referenceNow: now,
+    );
+    final includeDemoBaseline =
+        baselineActive && isDemoUser && period == 'Hari Ini';
+    final incomes = filtered.where((e) => e.isIncome).toList();
+    final expenses = filtered.where((e) => !e.isIncome).toList();
+
+    final salesRp = (includeDemoBaseline ? _baseSales : 0) +
+        incomes.fold<int>(0, (s, e) => s + e.amountRp);
+    final ordersCount = (includeDemoBaseline ? _baseOrders : 0) + incomes.length;
+    final cupsCount = (includeDemoBaseline ? _baseCups : 0) +
+        incomes.fold<int>(0, (s, e) => s + e.cupsCount);
+    final cogsRp = (includeDemoBaseline ? _baseCogs : 0) +
+        incomes.fold<int>(0, (s, e) => s + e.cogsRp);
+    final opexRp = (includeDemoBaseline ? _baseOpex : 0) +
+        expenses.fold<int>(0, (s, e) => s + e.amountRp);
+    final cashRp = (includeDemoBaseline ? _baseCash : 0) +
+        incomes
+            .where((e) => e.paymentMethod.toLowerCase() == 'cash')
+            .fold<int>(0, (s, e) => s + e.amountRp);
+    final qrisRp = (includeDemoBaseline ? _baseQris : 0) +
+        incomes
+            .where((e) => e.paymentMethod.toLowerCase() == 'qris')
+            .fold<int>(0, (s, e) => s + e.amountRp);
+    final cardRp = (includeDemoBaseline ? _baseCard : 0) +
+        incomes.where((e) {
+          final pm = e.paymentMethod.toLowerCase();
+          return pm != 'cash' && pm != 'qris';
+        }).fold<int>(0, (s, e) => s + e.amountRp);
+    final discountRp = (includeDemoBaseline ? _baseDiscount : 0) +
+        incomes.fold<int>(0, (s, e) => s + e.discountRp);
+    final gross = salesRp - cogsRp;
+    final net = gross - opexRp;
+    final margin = salesRp > 0 ? ((net / salesRp) * 100).clamp(-100.0, 100.0) : 0.0;
+
+    return (
+      salesRp: salesRp,
+      ordersCount: ordersCount,
+      cupsCount: cupsCount,
+      cogsRp: cogsRp,
+      opexRp: opexRp,
+      cashRp: cashRp,
+      qrisRp: qrisRp,
+      cardRp: cardRp,
+      discountRp: discountRp,
+      grossProfitRp: gross,
+      netProfitRp: net,
+      marginPercent: margin.toDouble(),
+    );
+  }
 
   int get totalSalesRp =>
       _baseSales + _incomeEntries.fold<int>(0, (s, e) => s + e.amountRp);
@@ -388,6 +508,133 @@ class BusinessEnterpriseNotifier extends Notifier<BusinessEnterpriseState> {
   Future<void> updateSettings(BusinessEnterpriseSettings next) async {
     await _ensureHydrated();
     state = state.copyWith(settings: next);
+    await _persist();
+  }
+
+  Future<void> addBaristaToRoster(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    await _ensureHydrated();
+    final roster = List<String>.from(state.settings.baristaRoster);
+    final exists = roster.any((e) => e.toLowerCase() == trimmed.toLowerCase());
+    if (!exists) {
+      roster.add(trimmed);
+    }
+    state = state.copyWith(
+      settings: state.settings.copyWith(
+        baristaRoster: roster,
+        activeBaristaName: trimmed,
+      ),
+    );
+    await _persist();
+  }
+
+  Future<void> removeBaristaFromRoster(String name) async {
+    await _ensureHydrated();
+    final roster = List<String>.from(state.settings.baristaRoster);
+    if (roster.length <= 1) return;
+    roster.remove(name);
+    final active = state.settings.activeBaristaName == name
+        ? roster.first
+        : state.settings.activeBaristaName;
+    state = state.copyWith(
+      settings: state.settings.copyWith(
+        baristaRoster: roster,
+        activeBaristaName: active,
+      ),
+    );
+    await _persist();
+  }
+
+  Future<void> addCustomShift(String shiftName) async {
+    final trimmed = shiftName.trim();
+    if (trimmed.isEmpty) return;
+    await _ensureHydrated();
+    final shifts = List<String>.from(state.settings.shiftOptions);
+    final exists = shifts.any((e) => e.toLowerCase() == trimmed.toLowerCase());
+    if (!exists) {
+      shifts.add(trimmed);
+    }
+    state = state.copyWith(
+      settings: state.settings.copyWith(
+        shiftOptions: shifts,
+        activeShiftName: trimmed,
+      ),
+    );
+    await _persist();
+  }
+
+  Future<void> setPosLayout({int? menuColumns, double? cartWidthPercent}) async {
+    await _ensureHydrated();
+    state = state.copyWith(
+      settings: state.settings.copyWith(
+        posMenuColumns: menuColumns ?? state.settings.posMenuColumns,
+        posCartWidthPercent: cartWidthPercent ?? state.settings.posCartWidthPercent,
+      ),
+    );
+    await _persist();
+  }
+
+  Future<void> toggleMenuCategory(String category) async {
+    final trimmed = category.trim();
+    if (trimmed.isEmpty) return;
+    await _ensureHydrated();
+    final enabled = List<String>.from(state.settings.enabledMenuCategories);
+    final idx = enabled.indexWhere(
+      (c) => c.toLowerCase() == trimmed.toLowerCase(),
+    );
+    if (idx >= 0) {
+      if (enabled.length <= 1 && state.settings.customMenuCategories.isEmpty) {
+        return; // sisakan minimal 1 kategori aktif
+      }
+      enabled.removeAt(idx);
+    } else {
+      enabled.add(trimmed);
+    }
+    state = state.copyWith(
+      settings: state.settings.copyWith(enabledMenuCategories: enabled),
+    );
+    await _persist();
+  }
+
+  Future<void> addCustomMenuCategory(String category) async {
+    final trimmed = category.trim();
+    if (trimmed.length < 2) return;
+    await _ensureHydrated();
+    final custom = List<String>.from(state.settings.customMenuCategories);
+    final enabled = List<String>.from(state.settings.enabledMenuCategories);
+    final inCustom = custom.any((c) => c.toLowerCase() == trimmed.toLowerCase());
+    final inEnabled = enabled.any((c) => c.toLowerCase() == trimmed.toLowerCase());
+    if (!inCustom &&
+        !BusinessEnterpriseSettings.allBuiltInMenuCategories
+            .any((c) => c.toLowerCase() == trimmed.toLowerCase())) {
+      custom.add(trimmed);
+    } else if (!inEnabled) {
+      enabled.add(trimmed);
+    }
+    state = state.copyWith(
+      settings: state.settings.copyWith(
+        enabledMenuCategories: enabled,
+        customMenuCategories: custom,
+      ),
+    );
+    await _persist();
+  }
+
+  Future<void> removeCustomMenuCategory(String category) async {
+    await _ensureHydrated();
+    final custom = List<String>.from(state.settings.customMenuCategories)
+      ..removeWhere((c) => c.toLowerCase() == category.toLowerCase());
+    final enabled = List<String>.from(state.settings.enabledMenuCategories)
+      ..removeWhere((c) => c.toLowerCase() == category.toLowerCase());
+    state = state.copyWith(
+      settings: state.settings.copyWith(
+        enabledMenuCategories: enabled.isEmpty
+            ? BusinessEnterpriseSettings.defaultEnabledMenuCategories
+            : enabled,
+        customMenuCategories: custom,
+      ),
+    );
     await _persist();
   }
 

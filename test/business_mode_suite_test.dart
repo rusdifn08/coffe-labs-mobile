@@ -163,7 +163,7 @@ void main() {
       await tester.tap(find.text('Display').first);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
-      expect(find.text('Luncurkan Layar Penuh Kiosk AOD'), findsOneWidget);
+      expect(find.text('Buka Layar Penuh'), findsOneWidget);
 
       await tester.tap(find.text('Stock').first);
       await tester.pump();
@@ -213,8 +213,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.text('Ubah Identitas Kafe / Resto'), findsOneWidget);
-      expect(find.text('PILIH LOGO EMBLEM SPESIAL KAFE'), findsOneWidget);
+      expect(find.text('Ubah Foto, Profil & Alamat Toko'), findsOneWidget);
+      expect(find.text('ATAU PILIH EMBLEM VEKTOR KAFE'), findsOneWidget);
     });
   });
 }

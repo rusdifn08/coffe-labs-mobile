@@ -69,6 +69,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
         'roastery_image': r.imageUrl,
         'origin': item?.origin ?? r.location,
         'process': item?.process ?? 'Washed',
+        'variety': item?.variety ?? '',
         'roast_level': item?.roastProfile ?? 'Light-Medium',
         'tasting_notes': (item?.tastingNotes ?? 'Floral, Sweet Citrus, Cocoa')
             .split(',')
@@ -82,6 +83,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
         'roastery': 'Coffee Labs Slow Bar',
         'origin': 'Jawa Barat',
         'process': 'Washed',
+        'variety': 'Arabika',
         'tasting_notes': const ['Floral', 'Caramel', 'Citrus'],
       };
     }
@@ -425,6 +427,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
           'roastery_image': roastery.imageUrl,
           'origin': lineup.origin,
           'process': lineup.process,
+          'variety': lineup.variety,
           'roast_level': lineup.roastProfile,
           'tasting_notes': lineup.tastingNotes
               .split(',')
@@ -688,7 +691,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                   ? 5
                   : (constraints.maxWidth >= 560 ? 3 : 2);
               return ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 266),
+                constraints: const BoxConstraints(maxHeight: 332),
                 child: GridView.builder(
                   key: const Key('live_brew_seat_card_grid'),
                   shrinkWrap: true,
@@ -697,7 +700,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                     crossAxisCount: cols,
                     mainAxisSpacing: 8,
                     crossAxisSpacing: 8,
-                    mainAxisExtent: 82,
+                    mainAxisExtent: 104,
                   ),
                   itemBuilder: (context, index) {
                     final CafeSeatModel? seat =
@@ -710,19 +713,40 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                     final subtitle =
                         seat == null ? 'Kode 13-Digit' : seat.zoneArea;
                     final isLive = seat?.isLiveBrewingActive ?? false;
+                    final occupancy =
+                        seat?.effectiveOccupancy ?? CafeSeatOccupancy.tersedia;
+                    final parsed = seat?.parsedDisplayLabel;
+                    final Color statusColor = seat == null
+                        ? AppTheme.primaryBrown
+                        : (isLive
+                            ? const Color(0xFFDC2626)
+                            : (seat.activeItemsCount > 0
+                                ? const Color(0xFFEA580C)
+                                : (occupancy == CafeSeatOccupancy.dipesan
+                                    ? const Color(0xFFD97706)
+                                    : (occupancy == CafeSeatOccupancy.terisi
+                                        ? const Color(0xFF2563EB)
+                                        : const Color(0xFF16A34A)))));
+                    final String statusText = seat == null
+                        ? 'Publik'
+                        : (isLive
+                            ? 'Live'
+                            : (seat.activeItemsCount > 0
+                                ? '${seat.activeItemsCount} Order'
+                                : occupancy.labelId));
 
                     return Material(
                       color: isSelected
                           ? const Color(0xFFECFDF5)
-                          : const Color(0xFFFAF7F2),
-                      borderRadius: BorderRadius.circular(13),
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
                       child: InkWell(
                         key: Key(
                           seat == null
                               ? 'live_brew_seat_card_personal'
                               : 'live_brew_seat_card_${seat.id}',
                         ),
-                        borderRadius: BorderRadius.circular(13),
+                        borderRadius: BorderRadius.circular(14),
                         hoverColor: const Color(0xFFD1FAE5),
                         splashColor: const Color(0xFFA7F3D0),
                         onTap: () {
@@ -735,17 +759,23 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                             );
                           }
                         },
+                        onLongPress: seat == null
+                            ? null
+                            : () => _openSeatStatusQuickSheet(seat, ctrl),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
+                            horizontal: 9,
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(13),
+                            borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: isSelected
                                   ? const Color(0xFF16A34A)
-                                  : AppTheme.borderWarm,
+                                  : (isLive
+                                      ? const Color(0xFFDC2626)
+                                          .withValues(alpha: 0.45)
+                                      : AppTheme.borderWarm),
                               width: isSelected ? 2 : 1,
                             ),
                           ),
@@ -761,58 +791,134 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                                         : (seat.seatKind == CafeSeatKind.meja
                                             ? Icons.table_restaurant_rounded
                                             : Icons.chair_rounded),
-                                    size: 16,
+                                    size: 14,
                                     color: isSelected
                                         ? const Color(0xFF15803D)
                                         : AppTheme.primaryBrown,
                                   ),
-                                  const Spacer(),
-                                  if (isSelected)
-                                    const Icon(
-                                      Icons.check_circle_rounded,
-                                      size: 16,
-                                      color: Color(0xFF16A34A),
-                                    )
-                                  else if (isLive)
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: const BoxDecoration(
-                                        color: Color(0xFFDC2626),
-                                        shape: BoxShape.circle,
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5.5,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: statusColor.withValues(
+                                          alpha: 0.12,
+                                        ),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 5,
+                                            height: 5,
+                                            decoration: BoxDecoration(
+                                              color: statusColor,
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 3),
+                                          Flexible(
+                                            child: Text(
+                                              statusText,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: statusColor,
+                                                fontSize: 9,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
+                                  ),
+                                  if (isSelected) ...[
+                                    const SizedBox(width: 3),
+                                    const Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 15,
+                                      color: Color(0xFF16A34A),
+                                    ),
+                                  ],
                                 ],
                               ),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: isSelected
-                                          ? const Color(0xFF14532D)
-                                          : AppTheme.textDark,
-                                      fontSize: 12.2,
-                                      fontWeight: FontWeight.w900,
+                              if (seat != null &&
+                                  parsed != null &&
+                                  parsed.hasNumber)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 1.5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? const Color(0xFFD1FAE5)
+                                            : const Color(0xFFF3ECE1),
+                                        borderRadius: BorderRadius.circular(5),
+                                      ),
+                                      child: Text(
+                                        parsed.prefix,
+                                        style: TextStyle(
+                                          color: isSelected
+                                              ? const Color(0xFF15803D)
+                                              : AppTheme.primaryBrown,
+                                          fontSize: 8.8,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 0.5,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    subtitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: isSelected
-                                          ? const Color(0xFF15803D)
-                                          : AppTheme.textMuted,
-                                      fontSize: 10.2,
-                                      fontWeight: FontWeight.w600,
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        parsed.number,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: isSelected
+                                              ? const Color(0xFF14532D)
+                                              : AppTheme.textDark,
+                                          fontSize: 19,
+                                          fontWeight: FontWeight.w900,
+                                          height: 1.0,
+                                        ),
+                                      ),
                                     ),
+                                  ],
+                                )
+                              else
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? const Color(0xFF14532D)
+                                        : AppTheme.textDark,
+                                    fontSize: 12.6,
+                                    fontWeight: FontWeight.w900,
                                   ),
-                                ],
+                                ),
+                              Text(
+                                subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: isSelected
+                                      ? const Color(0xFF15803D)
+                                      : AppTheme.textMuted,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ],
                           ),
@@ -825,6 +931,92 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _openSeatStatusQuickSheet(
+    CafeSeatModel seat,
+    LiveBrewMirrorController ctrl,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Status Okupansi • ${seat.seatLabel}',
+              style: const TextStyle(
+                color: AppTheme.textDark,
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: CafeSeatOccupancy.values.map((occ) {
+                final selected = seat.effectiveOccupancy == occ;
+                final color = occ == CafeSeatOccupancy.tersedia
+                    ? const Color(0xFF16A34A)
+                    : (occ == CafeSeatOccupancy.dipesan
+                        ? const Color(0xFFD97706)
+                        : const Color(0xFF2563EB));
+                return Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: OutlinedButton(
+                      onPressed: () {
+                        ctrl.setSeatOccupancy(
+                          seatId: seat.id,
+                          occupancy:
+                              occ == CafeSeatOccupancy.tersedia ? null : occ,
+                        );
+                        Navigator.pop(ctx);
+                      },
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: selected
+                            ? color.withValues(alpha: 0.14)
+                            : Colors.white,
+                        foregroundColor: selected ? color : AppTheme.textDark,
+                        side: BorderSide(
+                          color: selected ? color : AppTheme.borderWarm,
+                        ),
+                      ),
+                      child: Text(
+                        occ.labelId,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            if (seat.isLiveBrewingActive || seat.activeItemsCount > 0) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    ctrl.clearSeatWorkspace(seat.id);
+                  },
+                  icon: const Icon(Icons.cleaning_services_rounded, size: 16),
+                  label: const Text('Kosongkan Meja & Reset Live'),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -911,12 +1103,25 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                 crossAxisCount: cols,
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
-                mainAxisExtent: 146,
+                mainAxisExtent: 156,
               ),
               itemBuilder: (context, index) {
                 final item = beans[index];
                 final itemName = (item['name'] ?? '').toString();
                 final itemRoastery = (item['roastery'] ?? '').toString();
+                final itemProcess = (item['process'] ?? '').toString().trim();
+                final itemVariety = (item['variety'] ?? '').toString().trim();
+                final itemOrigin = (item['origin'] ?? '').toString().trim();
+                final footerParts = <String>[
+                  if (itemProcess.isNotEmpty) itemProcess,
+                  if (itemVariety.isNotEmpty)
+                    itemVariety
+                  else if (itemOrigin.isNotEmpty)
+                    itemOrigin,
+                ];
+                final footerLabel = footerParts.isEmpty
+                    ? 'Single Origin'
+                    : footerParts.join(' • ');
                 final isSelected = itemName.toLowerCase() == selectedName &&
                     itemRoastery.toLowerCase() == selectedRoastery;
                 final roasteryImg = _resolveRoasteryImage(itemRoastery, item);
@@ -931,7 +1136,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                     hoverColor: const Color(0xFFD1FAE5),
                     onTap: () => ctrl.setDraftBean(item),
                     child: Container(
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(9.5),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(15),
                         border: Border.all(
@@ -960,7 +1165,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 10,
+                                    fontSize: 9.8,
                                     fontWeight: FontWeight.w800,
                                     height: 1.15,
                                     color: isSelected
@@ -979,61 +1184,72 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                               ],
                             ],
                           ),
-                          const SizedBox(height: 7),
+                          const SizedBox(height: 6),
                           Text(
                             itemName,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: isSelected
                                   ? const Color(0xFF14532D)
                                   : AppTheme.textDark,
-                              fontSize: 12.6,
+                              fontSize: 12.2,
+                              height: 1.15,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
                           const Spacer(),
-                          SizedBox(
-                            height: 24,
-                            child: SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: notes.take(3).map((note) {
-                                  final style = _tastingNoteChipStyle(note);
-                                  return Container(
-                                    margin: const EdgeInsets.only(right: 5),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 3,
-                                    ),
+                          Row(
+                            children: notes.take(4).map((note) {
+                              final style = _tastingNoteChipStyle(note);
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 5),
+                                child: Tooltip(
+                                  message: note,
+                                  child: Container(
+                                    width: 24,
+                                    height: 24,
+                                    alignment: Alignment.center,
                                     decoration: BoxDecoration(
                                       color: style.bg,
-                                      borderRadius: BorderRadius.circular(7),
+                                      borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                         color: style.fg.withValues(alpha: 0.25),
                                       ),
                                     ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          style.icon,
-                                          size: 11,
-                                          color: style.fg,
-                                        ),
-                                        const SizedBox(width: 3),
-                                        Text(
-                                          note,
-                                          style: TextStyle(
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: style.fg,
-                                          ),
-                                        ),
-                                      ],
+                                    child: Text(
+                                      style.emoji,
+                                      style: const TextStyle(fontSize: 12.5),
                                     ),
-                                  );
-                                }).toList(),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? const Color(0xFFD1FAE5)
+                                      .withValues(alpha: 0.55)
+                                  : const Color(0xFFFDF8F2),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: Text(
+                              footerLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 9.8,
+                                fontWeight: FontWeight.w800,
+                                color: isSelected
+                                    ? const Color(0xFF15803D)
+                                    : AppTheme.primaryBrown,
                               ),
                             ),
                           ),
@@ -1090,8 +1306,52 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
     return notes;
   }
 
-  ({Color bg, Color fg, IconData icon}) _tastingNoteChipStyle(String note) {
+  ({Color bg, Color fg, IconData icon, String emoji}) _tastingNoteChipStyle(
+    String note,
+  ) {
     final n = note.toLowerCase();
+    if (n.contains('banana') || n.contains('pisang')) {
+      return (
+        bg: const Color(0xFFFEF9C3),
+        fg: const Color(0xFFA16207),
+        icon: Icons.eco_rounded,
+        emoji: '🍌',
+      );
+    }
+    if (n.contains('grape') ||
+        n.contains('anggur') ||
+        n.contains('wine') ||
+        n.contains('raisin') ||
+        n.contains('currant')) {
+      return (
+        bg: const Color(0xFFF3E8FF),
+        fg: const Color(0xFF7E22CE),
+        icon: Icons.wine_bar_rounded,
+        emoji: '🍇',
+      );
+    }
+    if (n.contains('cherry') || n.contains('ceri')) {
+      return (
+        bg: const Color(0xFFFFE4E6),
+        fg: const Color(0xFFBE123C),
+        icon: Icons.wine_bar_rounded,
+        emoji: '🍒',
+      );
+    }
+    if (n.contains('berry') ||
+        n.contains('straw') ||
+        n.contains('raspb') ||
+        n.contains('blueb') ||
+        n.contains('cranber') ||
+        n.contains('pomegran') ||
+        n.contains('hibisc')) {
+      return (
+        bg: const Color(0xFFFFF1F2),
+        fg: const Color(0xFFE11D48),
+        icon: Icons.wine_bar_rounded,
+        emoji: '🍓',
+      );
+    }
     if (n.contains('floral') ||
         n.contains('jasmine') ||
         n.contains('rose') ||
@@ -1103,87 +1363,113 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
         bg: const Color(0xFFFDF2F8),
         fg: const Color(0xFFBE185D),
         icon: Icons.local_florist_rounded,
+        emoji: '🌸',
       );
     }
-    if (n.contains('berry') ||
-        n.contains('straw') ||
-        n.contains('cherry') ||
-        n.contains('grape') ||
-        n.contains('wine') ||
-        n.contains('raspb') ||
-        n.contains('blueb') ||
-        n.contains('cranber') ||
-        n.contains('pomegran') ||
-        n.contains('hibisc') ||
-        n.contains('currant')) {
+    if (n.contains('orange') || n.contains('mandarin') || n.contains('jeruk')) {
       return (
-        bg: const Color(0xFFFFF1F2),
-        fg: const Color(0xFFE11D48),
-        icon: Icons.wine_bar_rounded,
+        bg: const Color(0xFFFFEDD5),
+        fg: const Color(0xFFC2410C),
+        icon: Icons.wb_sunny_rounded,
+        emoji: '🍊',
       );
     }
     if (n.contains('citrus') ||
         n.contains('lime') ||
         n.contains('lemon') ||
-        n.contains('orange') ||
         n.contains('bergamot') ||
         n.contains('yuzu') ||
-        n.contains('mandarin') ||
         n.contains('grapefruit')) {
       return (
         bg: const Color(0xFFFFFBEB),
         fg: const Color(0xFFD97706),
         icon: Icons.wb_sunny_rounded,
+        emoji: '🍋',
       );
     }
-    if (n.contains('peach') ||
-        n.contains('mango') ||
-        n.contains('tropical') ||
-        n.contains('passion') ||
-        n.contains('lychee') ||
-        n.contains('pear') ||
-        n.contains('apple') ||
-        n.contains('salak') ||
-        n.contains('fruit') ||
-        n.contains('pineapple') ||
-        n.contains('apricot') ||
-        n.contains('plum') ||
-        n.contains('melon')) {
+    if (n.contains('peach') || n.contains('apricot') || n.contains('plum')) {
       return (
         bg: const Color(0xFFFFF7ED),
         fg: const Color(0xFFEA580C),
         icon: Icons.eco_rounded,
+        emoji: '🍑',
       );
     }
-    if (n.contains('choc') ||
-        n.contains('cacao') ||
-        n.contains('cocoa') ||
-        n.contains('caramel') ||
+    if (n.contains('mango') ||
+        n.contains('tropical') ||
+        n.contains('passion') ||
+        n.contains('pineapple')) {
+      return (
+        bg: const Color(0xFFFEF3C7),
+        fg: const Color(0xFFD97706),
+        icon: Icons.eco_rounded,
+        emoji: '🥭',
+      );
+    }
+    if (n.contains('lychee') ||
+        n.contains('pear') ||
+        n.contains('apple') ||
+        n.contains('salak') ||
+        n.contains('fruit') ||
+        n.contains('melon')) {
+      return (
+        bg: const Color(0xFFECFCCB),
+        fg: const Color(0xFF4D7C0F),
+        icon: Icons.eco_rounded,
+        emoji: '🍐',
+      );
+    }
+    if (n.contains('choc') || n.contains('cacao') || n.contains('cocoa')) {
+      return (
+        bg: const Color(0xFFEFE6DD),
+        fg: const Color(0xFF5D4037),
+        icon: Icons.cookie_rounded,
+        emoji: '🍫',
+      );
+    }
+    if (n.contains('vanil') || n.contains('butter') || n.contains('cream') || n.contains('milk')) {
+      return (
+        bg: const Color(0xFFFFF8E1),
+        fg: const Color(0xFF8D6E63),
+        icon: Icons.cookie_rounded,
+        emoji: '🍦',
+      );
+    }
+    if (n.contains('caramel') ||
         n.contains('toffee') ||
         n.contains('honey') ||
         n.contains('sugar') ||
         n.contains('palm') ||
-        n.contains('vanil') ||
-        n.contains('butter') ||
         n.contains('sweet')) {
       return (
         bg: const Color(0xFFFEF3C7),
         fg: const Color(0xFF92400E),
         icon: Icons.cookie_rounded,
+        emoji: '🍯',
       );
     }
     if (n.contains('tea') ||
         n.contains('herb') ||
         n.contains('mint') ||
-        n.contains('spice') ||
+        n.contains('matcha') ||
+        n.contains('oolong')) {
+      return (
+        bg: const Color(0xFFECFDF5),
+        fg: const Color(0xFF047857),
+        icon: Icons.spa_rounded,
+        emoji: '🍵',
+      );
+    }
+    if (n.contains('spice') ||
         n.contains('pepper') ||
         n.contains('clove') ||
         n.contains('cardamom') ||
         n.contains('cinnamon')) {
       return (
-        bg: const Color(0xFFECFDF5),
-        fg: const Color(0xFF047857),
+        bg: const Color(0xFFFFF1E6),
+        fg: const Color(0xFF9A3412),
         icon: Icons.spa_rounded,
+        emoji: '🫚',
       );
     }
     if (n.contains('nut') ||
@@ -1196,12 +1482,14 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
         bg: const Color(0xFFFFF3E0),
         fg: const Color(0xFFB45309),
         icon: Icons.grain_rounded,
+        emoji: '🥜',
       );
     }
     return (
       bg: const Color(0xFFEEF2FF),
       fg: const Color(0xFF4338CA),
       icon: Icons.auto_awesome_rounded,
+      emoji: '✨',
     );
   }
 

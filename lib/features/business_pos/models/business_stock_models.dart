@@ -78,6 +78,7 @@ class StockItem {
   final double usagePerServing; // misal 18g kopi / cup, 150ml susu / cup
   final DateTime lastUpdated;
   final String notes;
+  final String? customCategoryName;
 
   const StockItem({
     required this.id,
@@ -91,7 +92,13 @@ class StockItem {
     this.usagePerServing = 18.0,
     required this.lastUpdated,
     this.notes = '',
+    this.customCategoryName,
   });
+
+  String get displayCategoryLabel =>
+      (customCategoryName != null && customCategoryName!.trim().isNotEmpty)
+          ? customCategoryName!.trim()
+          : category.label;
 
   StockStatus get status {
     if (currentQty <= 0) return StockStatus.outOfStock;
@@ -111,6 +118,8 @@ class StockItem {
     return ratio.clamp(0.0, 1.0);
   }
 
+  int get totalAssetValueRp => (currentQty * costPerUnit).round();
+
   String get formattedQty {
     if (currentQty == currentQty.roundToDouble()) {
       return '${currentQty.toInt()} $unit';
@@ -129,6 +138,8 @@ class StockItem {
     double? usagePerServing,
     DateTime? lastUpdated,
     String? notes,
+    String? customCategoryName,
+    bool clearCustomCategory = false,
   }) {
     return StockItem(
       id: id,
@@ -142,6 +153,9 @@ class StockItem {
       usagePerServing: usagePerServing ?? this.usagePerServing,
       lastUpdated: lastUpdated ?? this.lastUpdated,
       notes: notes ?? this.notes,
+      customCategoryName: clearCustomCategory
+          ? null
+          : (customCategoryName ?? this.customCategoryName),
     );
   }
 
@@ -158,6 +172,7 @@ class StockItem {
       'usagePerServing': usagePerServing,
       'lastUpdated': lastUpdated.toIso8601String(),
       'notes': notes,
+      if (customCategoryName != null) 'customCategoryName': customCategoryName,
     };
   }
 
@@ -179,6 +194,7 @@ class StockItem {
           ? DateTime.tryParse(json['lastUpdated'].toString()) ?? DateTime.now()
           : DateTime.now(),
       notes: json['notes']?.toString() ?? '',
+      customCategoryName: json['customCategoryName']?.toString(),
     );
   }
 }

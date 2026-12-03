@@ -71,6 +71,41 @@ enum WaiterStickerTemplate {
     Color(0xFF064E3B),
     Color(0xFFFFFFFF),
     Color(0xFF6EE7B7),
+  ),
+  matchaEditorial(
+    'MATCHA_EDITORIAL',
+    'Matcha Soft',
+    Color(0xFFF1F7F2),
+    Color(0xFF1B3B2B),
+    Color(0xFF2D6A4F),
+  ),
+  terracottaRoast(
+    'TERRACOTTA_ROAST',
+    'Terracotta',
+    Color(0xFFFCF3EC),
+    Color(0xFF3E1F13),
+    Color(0xFFC2410C),
+  ),
+  midnightBrass(
+    'MIDNIGHT_BRASS',
+    'Midnight Navy',
+    Color(0xFF0F172A),
+    Color(0xFFF8FAFC),
+    Color(0xFFF59E0B),
+  ),
+  berryVelvet(
+    'BERRY_VELVET',
+    'Berry Rose',
+    Color(0xFFFDF2F8),
+    Color(0xFF4A1942),
+    Color(0xFFBE185D),
+  ),
+  porcelainNoir(
+    'PORCELAIN_NOIR',
+    'Minimalist Mono',
+    Color(0xFFFFFFFF),
+    Color(0xFF111827),
+    Color(0xFF111827),
   );
 
   final String id;
@@ -196,6 +231,8 @@ class WaiterCallSettings {
   final bool isEnabled;
   final String defaultQuickReplyMessage;
   final String secondaryQuickReplyMessage;
+  /// Custom name shown to guests as "Direspons oleh …" (not account username).
+  final String staffDisplayName;
   final int escalationTimeoutSec;
   final int cooldownAfterResolveSec;
   final bool enforceOperatingHours;
@@ -214,6 +251,7 @@ class WaiterCallSettings {
     this.isEnabled = true,
     this.defaultQuickReplyMessage = 'Baik, Ditunggu!',
     this.secondaryQuickReplyMessage = 'Mohon tunggu 2 menit, kami segera datang!',
+    this.staffDisplayName = '',
     this.escalationTimeoutSec = 45,
     this.cooldownAfterResolveSec = 90,
     this.enforceOperatingHours = false,
@@ -228,10 +266,19 @@ class WaiterCallSettings {
     this.muteWhenAodKioskActive = false,
   });
 
+  String resolvedStaffDisplayName({String? fallback}) {
+    final custom = staffDisplayName.trim();
+    if (custom.isNotEmpty) return custom;
+    final fb = (fallback ?? '').trim();
+    if (fb.isNotEmpty) return fb;
+    return 'Barista';
+  }
+
   WaiterCallSettings copyWith({
     bool? isEnabled,
     String? defaultQuickReplyMessage,
     String? secondaryQuickReplyMessage,
+    String? staffDisplayName,
     int? escalationTimeoutSec,
     int? cooldownAfterResolveSec,
     bool? enforceOperatingHours,
@@ -250,6 +297,7 @@ class WaiterCallSettings {
           defaultQuickReplyMessage ?? this.defaultQuickReplyMessage,
       secondaryQuickReplyMessage:
           secondaryQuickReplyMessage ?? this.secondaryQuickReplyMessage,
+      staffDisplayName: staffDisplayName ?? this.staffDisplayName,
       escalationTimeoutSec: escalationTimeoutSec ?? this.escalationTimeoutSec,
       cooldownAfterResolveSec:
           cooldownAfterResolveSec ?? this.cooldownAfterResolveSec,
@@ -276,6 +324,11 @@ class WaiterCallSettings {
       secondaryQuickReplyMessage: (j['secondary_quick_reply_message'] ??
               'Mohon tunggu 2 menit, kami segera datang!')
           .toString(),
+      staffDisplayName: (j['staff_display_name'] ??
+              j['responder_display_name'] ??
+              j['staff_name'] ??
+              '')
+          .toString(),
       escalationTimeoutSec:
           ((j['escalation_timeout_sec'] as num?) ?? 45).toInt(),
       cooldownAfterResolveSec:
@@ -297,6 +350,7 @@ class WaiterCallSettings {
         'is_enabled': isEnabled,
         'default_quick_reply_message': defaultQuickReplyMessage,
         'secondary_quick_reply_message': secondaryQuickReplyMessage,
+        'staff_display_name': staffDisplayName,
         'escalation_timeout_sec': escalationTimeoutSec,
         'cooldown_after_resolve_sec': cooldownAfterResolveSec,
         'enforce_operating_hours': enforceOperatingHours,

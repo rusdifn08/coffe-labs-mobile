@@ -6,6 +6,7 @@ import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
 import '../widgets/add_menu_item_modal.dart';
 import '../widgets/business_menu_asset_image.dart';
+import '../widgets/menu_category_manager_dialog.dart';
 import '../widgets/menu_grid_configurator_modal.dart';
 
 /// Halaman Manajemen Menu terdedikasi di Sidebar Business Mode.
@@ -275,6 +276,24 @@ class _BusinessMenuManagementScreenState
                     },
                     icon: const Icon(Icons.grid_view_rounded, size: 16),
                     label: const Text('Grid Kasir'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: BusinessTheme.espressoPrimary,
+                      side: const BorderSide(
+                        color: BusinessTheme.borderHighlighted,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => showMenuCategoryManagerDialog(context),
+                    icon: const Icon(Icons.category_rounded, size: 15),
+                    label: const Text(
+                      'Kategori',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: BusinessTheme.espressoPrimary,
                       side: const BorderSide(
@@ -655,16 +674,18 @@ class _MenuSettingCard extends StatelessWidget {
                   Row(
                     children: [
                       _MiniToggleChip(
-                        label: 'Kasir',
+                        icon: CupertinoIcons.bag_fill,
+                        label: 'Kasir ${item.showInPos ? 'ON' : 'OFF'}',
                         active: item.showInPos,
                         activeColor: const Color(0xFF16A34A),
                         onTap: onTogglePos,
                       ),
                       const SizedBox(width: 6),
                       _MiniToggleChip(
-                        label: 'Display AOD',
+                        icon: CupertinoIcons.tv_fill,
+                        label: 'AOD ${item.showInAod ? 'ON' : 'OFF'}',
                         active: item.showInAod,
-                        activeColor: BusinessTheme.goldAccent,
+                        activeColor: BusinessTheme.espressoPrimary,
                         onTap: onToggleAod,
                       ),
                     ],
@@ -690,12 +711,14 @@ class _MenuSettingCard extends StatelessWidget {
 }
 
 class _MiniToggleChip extends StatelessWidget {
+  final IconData icon;
   final String label;
   final bool active;
   final Color activeColor;
   final VoidCallback onTap;
 
   const _MiniToggleChip({
+    required this.icon,
     required this.label,
     required this.active,
     required this.activeColor,
@@ -724,7 +747,7 @@ class _MiniToggleChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              active ? Icons.check_circle_rounded : Icons.circle_outlined,
+              icon,
               size: 12,
               color: active ? activeColor : BusinessTheme.textMutedDark,
             ),

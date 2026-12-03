@@ -5,13 +5,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import '../core/entitlements/entitlement_matrix.dart';
 import '../core/router/app_router.dart';
 import '../features/bean_scanner/controllers/selected_brew_bean_controller.dart';
 import '../features/bean_scanner/models/resolved_coffee_bean.dart';
 import '../features/creator_recipes/presentation/controllers/creator_recipe_controller.dart';
-import '../features/pro_studio/domain/pro_studio_models.dart';
-import '../features/pro_studio/presentation/controllers/pro_studio_controller.dart';
 import '../features/recipes/controllers/recipe_list_controller.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
@@ -34,11 +31,13 @@ import '../features/voice_recipe/presentation/screens/voice_recipe_creator_sheet
 class RecipeFeedScreen extends ConsumerStatefulWidget {
   final String? initialMethodFilter;
   final String? initialMethodTitle;
+  final bool isEmbeddedInTab;
 
   const RecipeFeedScreen({
     super.key,
     this.initialMethodFilter,
     this.initialMethodTitle,
+    this.isEmbeddedInTab = false,
   });
 
   @override
@@ -325,7 +324,6 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
       data: (allRecipes) {
         final scannedBean = ref.watch(selectedBrewBeanProvider);
         final creatorState = ref.watch(creatorRecipeControllerProvider);
-        ref.watch(proStudioControllerProvider);
         final policy = TrialService.currentPolicySync;
         final filterSig =
             '$_searchQuery|$_selectedMethodFilter|$_selectedCategory|$_selectedPourFilter|$_selectedDripperFilter|$_selectedBaristaFilter|$_selectedNoteFilter|$_selectedOriginFilter|$_creatorSourceFilter|${creatorState.worldRecipes.length}|${_selectedSort.name}|${scannedBean?.fullDisplayName ?? ''}|${policy.maxFreeRecipes}|${policy.unlockAllRecipes}';
@@ -480,7 +478,9 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
         final Set<int> canonicalFreeIds = _cachedCanonicalFreeIds;
         final List<dynamic> filteredRecipes = _cachedFilteredRecipes;
 
-        final showBackButton = Navigator.canPop(context) || _selectedMethodFilter != 'All';
+        final showBackButton =
+            (!widget.isEmbeddedInTab && Navigator.canPop(context)) ||
+                _selectedMethodFilter != 'All';
 
         return PopScope(
           canPop: !showBackButton,
@@ -939,31 +939,9 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
         _selectedInspectionRecipe != null &&
         _selectedInspectionRecipe['id'] == recipe['id'];
 
-    String? translatedGrind;
-    final tier = EntitlementMatrix.fromAuthUser(
-      _currentUser,
-      localSubActive: !_isTrial,
+    final String canonicalGrind = BaristaUtils.shortGrindLabel(
+      recipe['grindSize']?.toString(),
     );
-    final proLab = ref.read(proStudioControllerProvider);
-    if (tier >= AccountTier.pro && proLab.lab.autoScaleWorldRecipes) {
-      final microns = (rawRecipe is Map
-              ? (rawRecipe['target_grind_microns'] as num?)?.toInt()
-              : null) ??
-          650;
-      final activeGrinder = ProLabMath.resolveGrinder(
-        proLab.lab,
-        proLab.grinders,
-      );
-      final translated = ProLabMath.translateMicrons(
-        targetMicrons: microns,
-        grinder: activeGrinder,
-        userZeroOffset: proLab.lab.userZeroClickOffset,
-      );
-      final shortBrand = activeGrinder.brandName;
-      final unit = translated.displayUnit == 'Clicks' ? 'Klik' : translated.displayUnit;
-      translatedGrind =
-          '$shortBrand ${translated.settingValue.round()} $unit';
-    }
 
     return RecipeFeedGridCard(
       rawRecipe: rawRecipe,
@@ -971,7 +949,7 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
       isTrial: _isTrial,
       isLockedOverride: isLocked,
       isSelected: isSelected,
-      translatedGrindLabel: translatedGrind,
+      translatedGrindLabel: canonicalGrind,
       onTap: () {
         if (isLocked) {
           _showTrialLockDialog();

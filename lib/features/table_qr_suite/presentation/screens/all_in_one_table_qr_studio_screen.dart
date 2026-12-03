@@ -7,9 +7,12 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../../models/subscription_plan.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../business_pos/services/brand_logo_palette_service.dart';
 import '../../../business_pos/widgets/business_module_bottom_nav_bar.dart';
 import '../../../profile/widgets/subscription_checkout_sheet.dart';
 import '../../../review_studio/domain/print_imposition_math.dart';
+import '../../../review_studio/presentation/controllers/review_studio_controller.dart';
+import '../../../review_studio/presentation/widgets/radar_cafe_picker_sheet.dart';
 import '../../data/table_qr_suite_pdf_exporter.dart';
 import '../../domain/table_qr_suite_models.dart';
 import '../controllers/table_qr_suite_controller.dart';
@@ -53,6 +56,7 @@ class _AllInOneTableQrStudioScreenState
   final _reviewTitleCtrl = TextEditingController();
   final _reviewCaptionCtrl = TextEditingController();
   final _reviewUrlCtrl = TextEditingController();
+  final _mapsUrlCtrl = TextEditingController();
 
   final _widthMmCtrl = TextEditingController();
   final _heightMmCtrl = TextEditingController();
@@ -94,6 +98,7 @@ class _AllInOneTableQrStudioScreenState
     _reviewTitleCtrl.dispose();
     _reviewCaptionCtrl.dispose();
     _reviewUrlCtrl.dispose();
+    _mapsUrlCtrl.dispose();
     _widthMmCtrl.dispose();
     _heightMmCtrl.dispose();
     super.dispose();
@@ -838,7 +843,9 @@ class _AllInOneTableQrStudioScreenState
   ) {
     return _SectionPanel(
       children: [
-        const _PanelHeading('1. Pilih Tema Kartu (6 Desain Premium)'),
+        _PanelHeading(
+          '1. Pilih Tema Kartu (${TableQrSuiteTheme.values.length} Desain Premium)',
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -1031,6 +1038,43 @@ class _AllInOneTableQrStudioScreenState
             ),
           ],
         ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          key: const Key('table_qr_auto_brand_palette_btn'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppTheme.primaryBrown,
+            side: const BorderSide(color: AppTheme.borderWarm),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(11),
+            ),
+          ),
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            final palette =
+                await BrandLogoPaletteService.resolveFromStoreConfig(
+              base64Override: cfg.logoBase64,
+            );
+            ctrl.updateConfig(
+              cfg.copyWith(customAccentHex: palette.accentHex),
+              status: 'Warna ${palette.accentHex} diselaraskan dari logo brand!',
+            );
+            if (!mounted) return;
+            messenger.showSnackBar(
+              SnackBar(
+                behavior: SnackBarBehavior.floating,
+                content: Text(
+                  'Warna aksen ${palette.accentHex} diterapkan dari logo brand!',
+                ),
+              ),
+            );
+          },
+          icon: const Icon(Icons.palette_outlined, size: 17),
+          label: const Text(
+            'Auto Warna Logo Brand',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+          ),
+        ),
       ],
     );
   }
@@ -1039,6 +1083,9 @@ class _AllInOneTableQrStudioScreenState
     TableQrSuiteConfig cfg,
     TableQrSuiteController ctrl,
   ) {
+    final reviewState = ref.watch(reviewStudioProvider);
+    final reviewCtrl = ref.read(reviewStudioProvider.notifier);
+
     return _SectionPanel(
       children: [
         const _PanelHeading('Aktifkan & Kustomisasi 3 QR Sekaligus'),
@@ -1101,6 +1148,198 @@ class _AllInOneTableQrStudioScreenState
               googleReviewCaption: _reviewCaptionCtrl.text,
               googleReviewUrl: _reviewUrlCtrl.text,
             ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFAF6F0),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppTheme.borderWarm),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.map_outlined,
+                    size: 16,
+                    color: AppTheme.primaryBrown,
+                  ),
+                  const SizedBox(width: 6),
+                  const Expanded(
+                    child: Text(
+                      'KONVERSI LINK GOOGLE MAPS / RADAR',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                        color: AppTheme.textMuted,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const Key('table_qr_radar_picker_btn'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () async {
+                      final picked = await RadarCafePickerSheet.show(context);
+                      if (picked == null) return;
+                      await reviewCtrl.applyRadarPlace(picked);
+                      await ctrl.syncFromCafeModules(silent: true);
+                      final resolved =
+                          ref.read(reviewStudioProvider).draft.activeQrUrl;
+                      if (resolved.isNotEmpty) {
+                        _reviewUrlCtrl.text = resolved;
+                      }
+                    },
+                    icon: const Icon(Icons.radar_rounded, size: 15),
+                    label: const Text(
+                      'Cari Radar',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const Key('table_qr_maps_url_field'),
+                controller: _mapsUrlCtrl,
+                style: const TextStyle(fontSize: 12, color: AppTheme.textDark),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText:
+                      'https://maps.app.goo.gl/... atau google.com/maps/place/...',
+                  hintStyle: const TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.textMuted,
+                  ),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 9,
+                  ),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: AppTheme.borderWarm),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('table_qr_maps_paste_btn'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.primaryBrown,
+                      side: const BorderSide(color: AppTheme.borderWarm),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () async {
+                      final clip =
+                          await Clipboard.getData(Clipboard.kTextPlain);
+                      final txt = clip?.text?.trim() ?? '';
+                      if (txt.isEmpty) return;
+                      _mapsUrlCtrl.text = txt;
+                      await reviewCtrl.resolveMapsUrl(txt);
+                      await ctrl.syncFromCafeModules(silent: true);
+                      final resolved =
+                          ref.read(reviewStudioProvider).draft.activeQrUrl;
+                      if (resolved.isNotEmpty) {
+                        _reviewUrlCtrl.text = resolved;
+                      }
+                    },
+                    icon: const Icon(Icons.content_paste_rounded, size: 14),
+                    label: const Text(
+                      'Paste',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const Key('table_qr_maps_resolve_btn'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primaryBrown,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                      onPressed: reviewState.isResolving
+                          ? null
+                          : () async {
+                              await reviewCtrl
+                                  .resolveMapsUrl(_mapsUrlCtrl.text);
+                              await ctrl.syncFromCafeModules(silent: true);
+                              final resolved = ref
+                                  .read(reviewStudioProvider)
+                                  .draft
+                                  .activeQrUrl;
+                              if (resolved.isNotEmpty) {
+                                _reviewUrlCtrl.text = resolved;
+                              }
+                            },
+                      icon: reviewState.isResolving
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.auto_fix_high_rounded, size: 15),
+                      label: Text(
+                        reviewState.isResolving
+                            ? 'Mengonversi...'
+                            : 'Konversi Link Maps',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (reviewState.draft.resolvedPlaceId.trim().isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Terhubung: ${reviewState.draft.cafeDisplayName} (${reviewState.draft.resolvedPlaceId})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF15803D),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       ],

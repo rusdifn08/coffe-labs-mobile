@@ -966,12 +966,22 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
     );
     final isLive = seat.isLiveBrewingActive;
     final hasItems = seat.activeItemsCount > 0;
-    final badgeColor = isLive
+    final occupancy = seat.effectiveOccupancy;
+    final parsed = seat.parsedDisplayLabel;
+    final Color badgeColor = isLive
         ? const Color(0xFFDC2626)
-        : (hasItems ? const Color(0xFFEA580C) : const Color(0xFF16A34A));
-    final badgeLabel = isLive
+        : (hasItems
+            ? const Color(0xFFEA580C)
+            : (occupancy == CafeSeatOccupancy.dipesan
+                ? const Color(0xFFD97706)
+                : (occupancy == CafeSeatOccupancy.terisi
+                    ? const Color(0xFF2563EB)
+                    : const Color(0xFF16A34A))));
+    final String badgeLabel = isLive
         ? 'Live'
-        : (hasItems ? '${seat.activeItemsCount} Item' : 'Kosong');
+        : (hasItems
+            ? '${seat.activeItemsCount} Item'
+            : occupancy.labelId);
 
     void openSheet() {
       TableQrControlSheet.show(
@@ -994,6 +1004,8 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
         onPrintQr: () => _openPrintDialog(branding, [seat]),
         onClearTable: () => ctrl.clearSeatWorkspace(seat.id),
         onDeleteTable: () => ctrl.deleteSeat(seat.id),
+        onChangeOccupancy: (next) =>
+            ctrl.setSeatOccupancy(seatId: seat.id, occupancy: next),
       );
     }
 
@@ -1012,8 +1024,12 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
             border: Border.all(
               color: isLive
                   ? const Color(0xFFDC2626).withValues(alpha: 0.45)
-                  : AppTheme.borderWarm,
-              width: isLive ? 1.5 : 1,
+                  : (occupancy == CafeSeatOccupancy.dipesan
+                      ? const Color(0xFFD97706).withValues(alpha: 0.45)
+                      : AppTheme.borderWarm),
+              width: (isLive || occupancy != CafeSeatOccupancy.tersedia)
+                  ? 1.5
+                  : 1,
             ),
           ),
           child: Column(
@@ -1068,38 +1084,82 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
                 ],
               ),
               const SizedBox(height: 6),
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.all(5),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFEDE4D7)),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFEDE4D7)),
+                    ),
+                    child: QrImageView(data: seatUrl, size: 58),
                   ),
-                  child: QrImageView(data: seatUrl, size: 68),
-                ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.bgCream,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: AppTheme.borderWarm),
+                          ),
+                          child: Text(
+                            parsed.prefix,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppTheme.primaryBrown,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          parsed.number,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: AppTheme.textDark,
+                            fontWeight: FontWeight.w900,
+                            fontSize: parsed.hasNumber ? 24 : 13.5,
+                            height: 1.05,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                seat.seatLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppTheme.textDark,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 13.5,
+              const SizedBox(height: 6),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFDF8F2),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-              ),
-              Text(
-                seat.zoneArea,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppTheme.textMuted,
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
+                child: Text(
+                  seat.zoneArea,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const Spacer(),

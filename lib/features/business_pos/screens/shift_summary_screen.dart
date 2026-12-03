@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
 import '../providers/business_enterprise_provider.dart';
 import '../services/thermal_receipt_service.dart';
@@ -71,9 +72,13 @@ class ShiftSummaryScreen extends ConsumerWidget {
           IconButton(
             tooltip: 'Salin Laporan WA Owner',
             onPressed: () async {
+              final storeCfg = await BusinessPosApiService.fetchStoreConfig();
+              final resolvedName = (storeCfg?.storeName.trim().isNotEmpty ?? false)
+                  ? storeCfg!.storeName.trim()
+                  : 'Kedai Coffee Labs';
               final report = ref
                   .read(businessEnterpriseProvider.notifier)
-                  .buildOwnerReportText('Coffee Labs Bar & Roastery');
+                  .buildOwnerReportText(resolvedName);
               await Clipboard.setData(ClipboardData(text: report));
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(

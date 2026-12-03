@@ -98,12 +98,46 @@ class BusinessHomeCardPref {
 }
 
 class BusinessEnterpriseSettings {
+  static const List<String> allBuiltInMenuCategories = [
+    'Coffee',
+    'Espresso Based',
+    'Manual Brew',
+    'Milkbased',
+    'Cold Brew',
+    'Signature Coffee',
+    'Non-Coffee',
+    'Minuman',
+    'Tea & Matcha',
+    'Food',
+    'Main Course',
+    'Cemilan',
+    'Pastry & Bakery',
+    'Dessert',
+    'Biji Kopi (Retail)',
+    'Add-ons & Sirup',
+  ];
+
+  static const List<String> defaultEnabledMenuCategories = [
+    'Coffee',
+    'Espresso Based',
+    'Manual Brew',
+    'Milkbased',
+    'Cold Brew',
+    'Non-Coffee',
+    'Food',
+    'Cemilan',
+    'Pastry & Bakery',
+  ];
+
   final int dailyTargetRp;
   final double taxPercent;
   final double serviceChargePercent;
   final int openingCashRp;
   final String activeBaristaName;
   final List<String> baristaRoster;
+  final String activeShiftName;
+  final List<String> shiftOptions;
+  final String cafeStaticQris;
   final bool autoDeductStock;
   final int waiterSlaSeconds;
   final bool showOperationalInsights;
@@ -115,6 +149,10 @@ class BusinessEnterpriseSettings {
   final BusinessIconStyle iconStyle;
   final String storeAddress;
   final String receiptFooter;
+  final int posMenuColumns;
+  final double posCartWidthPercent;
+  final List<String> enabledMenuCategories;
+  final List<String> customMenuCategories;
 
   const BusinessEnterpriseSettings({
     this.dailyTargetRp = 2000000,
@@ -123,6 +161,9 @@ class BusinessEnterpriseSettings {
     this.openingCashRp = 500000,
     this.activeBaristaName = 'Barista / Owner',
     this.baristaRoster = const ['Barista / Owner'],
+    this.activeShiftName = 'Shift Pagi',
+    this.shiftOptions = const ['Shift Pagi', 'Shift Siang', 'Shift Sore', 'Shift Malam'],
+    this.cafeStaticQris = '',
     this.autoDeductStock = true,
     this.waiterSlaSeconds = 30,
     this.showOperationalInsights = false,
@@ -134,7 +175,24 @@ class BusinessEnterpriseSettings {
     this.iconStyle = BusinessIconStyle.duotoneWarm,
     this.storeAddress = '',
     this.receiptFooter = 'Terima kasih telah menikmati kopi kami!',
+    this.posMenuColumns = 4,
+    this.posCartWidthPercent = 0.38,
+    this.enabledMenuCategories = defaultEnabledMenuCategories,
+    this.customMenuCategories = const [],
   });
+
+  List<String> get availableMenuCategories {
+    final seen = <String>{};
+    final out = <String>[];
+    for (final raw in [...enabledMenuCategories, ...customMenuCategories]) {
+      final clean = raw.trim();
+      if (clean.isEmpty) continue;
+      if (seen.add(clean.toLowerCase())) {
+        out.add(clean);
+      }
+    }
+    return out.isEmpty ? defaultEnabledMenuCategories : out;
+  }
 
   BusinessEnterpriseSettings copyWith({
     int? dailyTargetRp,
@@ -143,6 +201,9 @@ class BusinessEnterpriseSettings {
     int? openingCashRp,
     String? activeBaristaName,
     List<String>? baristaRoster,
+    String? activeShiftName,
+    List<String>? shiftOptions,
+    String? cafeStaticQris,
     bool? autoDeductStock,
     int? waiterSlaSeconds,
     bool? showOperationalInsights,
@@ -154,6 +215,10 @@ class BusinessEnterpriseSettings {
     BusinessIconStyle? iconStyle,
     String? storeAddress,
     String? receiptFooter,
+    int? posMenuColumns,
+    double? posCartWidthPercent,
+    List<String>? enabledMenuCategories,
+    List<String>? customMenuCategories,
   }) {
     return BusinessEnterpriseSettings(
       dailyTargetRp: dailyTargetRp ?? this.dailyTargetRp,
@@ -162,6 +227,9 @@ class BusinessEnterpriseSettings {
       openingCashRp: openingCashRp ?? this.openingCashRp,
       activeBaristaName: activeBaristaName ?? this.activeBaristaName,
       baristaRoster: baristaRoster ?? this.baristaRoster,
+      activeShiftName: activeShiftName ?? this.activeShiftName,
+      shiftOptions: shiftOptions ?? this.shiftOptions,
+      cafeStaticQris: cafeStaticQris ?? this.cafeStaticQris,
       autoDeductStock: autoDeductStock ?? this.autoDeductStock,
       waiterSlaSeconds: waiterSlaSeconds ?? this.waiterSlaSeconds,
       showOperationalInsights:
@@ -174,6 +242,11 @@ class BusinessEnterpriseSettings {
       iconStyle: iconStyle ?? this.iconStyle,
       storeAddress: storeAddress ?? this.storeAddress,
       receiptFooter: receiptFooter ?? this.receiptFooter,
+      posMenuColumns: (posMenuColumns ?? this.posMenuColumns).clamp(2, 6),
+      posCartWidthPercent:
+          (posCartWidthPercent ?? this.posCartWidthPercent).clamp(0.28, 0.48),
+      enabledMenuCategories: enabledMenuCategories ?? this.enabledMenuCategories,
+      customMenuCategories: customMenuCategories ?? this.customMenuCategories,
     );
   }
 
@@ -184,6 +257,9 @@ class BusinessEnterpriseSettings {
         'openingCashRp': openingCashRp,
         'activeBaristaName': activeBaristaName,
         'baristaRoster': baristaRoster,
+        'activeShiftName': activeShiftName,
+        'shiftOptions': shiftOptions,
+        'cafeStaticQris': cafeStaticQris,
         'autoDeductStock': autoDeductStock,
         'waiterSlaSeconds': waiterSlaSeconds,
         'showOperationalInsights': showOperationalInsights,
@@ -195,6 +271,10 @@ class BusinessEnterpriseSettings {
         'iconStyle': iconStyle.name,
         'storeAddress': storeAddress,
         'receiptFooter': receiptFooter,
+        'posMenuColumns': posMenuColumns,
+        'posCartWidthPercent': posCartWidthPercent,
+        'enabledMenuCategories': enabledMenuCategories,
+        'customMenuCategories': customMenuCategories,
       };
 
   static T _parseEnum<T extends Enum>(
@@ -214,6 +294,24 @@ class BusinessEnterpriseSettings {
     final roster = rosterRaw is List && rosterRaw.isNotEmpty
         ? rosterRaw.map((e) => e.toString()).where((e) => e.trim().isNotEmpty).toList()
         : const ['Barista / Owner'];
+    final shiftsRaw = json['shiftOptions'];
+    final shifts = shiftsRaw is List && shiftsRaw.isNotEmpty
+        ? shiftsRaw.map((e) => e.toString()).where((e) => e.trim().isNotEmpty).toList()
+        : const ['Shift Pagi', 'Shift Siang', 'Shift Sore', 'Shift Malam'];
+    final enabledCatsRaw = json['enabledMenuCategories'];
+    final enabledCats = enabledCatsRaw is List && enabledCatsRaw.isNotEmpty
+        ? enabledCatsRaw
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : defaultEnabledMenuCategories;
+    final customCatsRaw = json['customMenuCategories'];
+    final customCats = customCatsRaw is List
+        ? customCatsRaw
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : const <String>[];
 
     return BusinessEnterpriseSettings(
       dailyTargetRp: (json['dailyTargetRp'] as num?)?.toInt() ?? 2000000,
@@ -222,6 +320,11 @@ class BusinessEnterpriseSettings {
       openingCashRp: (json['openingCashRp'] as num?)?.toInt() ?? 500000,
       activeBaristaName: json['activeBaristaName']?.toString() ?? 'Barista / Owner',
       baristaRoster: roster,
+      activeShiftName: json['activeShiftName']?.toString().trim().isNotEmpty == true
+          ? json['activeShiftName'].toString()
+          : 'Shift Pagi',
+      shiftOptions: shifts,
+      cafeStaticQris: json['cafeStaticQris']?.toString() ?? '',
       autoDeductStock: json['autoDeductStock'] != false,
       waiterSlaSeconds: (json['waiterSlaSeconds'] as num?)?.toInt() ?? 30,
       showOperationalInsights: json['showOperationalInsights'] == true,
@@ -246,6 +349,11 @@ class BusinessEnterpriseSettings {
       storeAddress: json['storeAddress']?.toString() ?? '',
       receiptFooter:
           json['receiptFooter']?.toString() ?? 'Terima kasih telah menikmati kopi kami!',
+      posMenuColumns: ((json['posMenuColumns'] as num?)?.toInt() ?? 4).clamp(2, 6),
+      posCartWidthPercent:
+          ((json['posCartWidthPercent'] as num?)?.toDouble() ?? 0.38).clamp(0.28, 0.48),
+      enabledMenuCategories: enabledCats,
+      customMenuCategories: customCats,
     );
   }
 }

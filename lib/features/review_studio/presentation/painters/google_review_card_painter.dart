@@ -35,7 +35,53 @@ class GoogleReviewCardPainter extends CustomPainter {
           _paintNfcBack(canvas, size);
         }
       case ReviewCardTemplateKind.espressoLuxuryDark:
-        _paintEspressoLuxury(canvas, size);
+        _paintEditorialTheme(
+          canvas,
+          size,
+          bgColor: const Color(0xFF16120F),
+          accentColor: config.accentColor,
+          titleColor: config.accentColor,
+          subtitleColor: Colors.white,
+          ctaColor: config.accentColor,
+          serialColor: Colors.white.withValues(alpha: 0.65),
+          drawQrFrameBorder: false,
+        );
+      case ReviewCardTemplateKind.matchaEditorial:
+        _paintEditorialTheme(
+          canvas,
+          size,
+          bgColor: const Color(0xFFF1F7F2),
+          accentColor: const Color(0xFF2D6A4F),
+          titleColor: const Color(0xFF1B4332),
+          subtitleColor: const Color(0xFF2D221B),
+          ctaColor: const Color(0xFF2D6A4F),
+          serialColor: const Color(0xFF52796F),
+          drawQrFrameBorder: true,
+        );
+      case ReviewCardTemplateKind.royalNavyGold:
+        _paintEditorialTheme(
+          canvas,
+          size,
+          bgColor: const Color(0xFF0F172A),
+          accentColor: const Color(0xFFF59E0B),
+          titleColor: const Color(0xFFFBBF24),
+          subtitleColor: const Color(0xFFF8FAFC),
+          ctaColor: const Color(0xFFFBBF24),
+          serialColor: const Color(0xFF94A3B8),
+          drawQrFrameBorder: false,
+        );
+      case ReviewCardTemplateKind.terracottaRoastery:
+        _paintEditorialTheme(
+          canvas,
+          size,
+          bgColor: const Color(0xFFFCF3EC),
+          accentColor: const Color(0xFFC2410C),
+          titleColor: const Color(0xFF9A3412),
+          subtitleColor: const Color(0xFF3E1F13),
+          ctaColor: const Color(0xFFC2410C),
+          serialColor: const Color(0xFF8C5A46),
+          drawQrFrameBorder: true,
+        );
       case ReviewCardTemplateKind.cafeTableCombo:
         _paintCafeTableCombo(canvas, size);
     }
@@ -349,17 +395,25 @@ class GoogleReviewCardPainter extends CustomPainter {
     );
   }
 
-  void _paintEspressoLuxury(Canvas canvas, Size size) {
+  void _paintEditorialTheme(
+    Canvas canvas,
+    Size size, {
+    required Color bgColor,
+    required Color accentColor,
+    required Color titleColor,
+    required Color subtitleColor,
+    required Color ctaColor,
+    required Color serialColor,
+    required bool drawQrFrameBorder,
+  }) {
     final s = size.shortestSide;
     final rect = Offset.zero & size;
-    const bgDark = Color(0xFF16120F);
-    final gold = config.accentColor;
 
-    canvas.drawRect(rect, Paint()..color = bgDark);
+    canvas.drawRect(rect, Paint()..color = bgColor);
     canvas.drawRRect(
       RRect.fromRectAndRadius(rect.deflate(s * 0.04), Radius.circular(s * 0.06)),
       Paint()
-        ..color = gold.withValues(alpha: 0.85)
+        ..color = accentColor.withValues(alpha: 0.85)
         ..style = PaintingStyle.stroke
         ..strokeWidth = s * 0.012,
     );
@@ -372,7 +426,7 @@ class GoogleReviewCardPainter extends CustomPainter {
       Offset(size.width * 0.5, size.height * 0.21),
       maxWidth: size.width * 0.82,
       style: TextStyle(
-        color: gold,
+        color: titleColor,
         fontSize: s * 0.056,
         fontWeight: FontWeight.w800,
         letterSpacing: 1.4,
@@ -380,11 +434,13 @@ class GoogleReviewCardPainter extends CustomPainter {
     );
     _drawCenteredText(
       canvas,
-      config.languageCode == 'en' ? 'Share Your Experience' : 'Bagikan Pengalaman Anda',
+      config.languageCode == 'en'
+          ? 'Share Your Experience'
+          : 'Bagikan Pengalaman Anda',
       Offset(size.width * 0.5, size.height * 0.275),
       maxWidth: size.width * 0.82,
       style: TextStyle(
-        color: Colors.white,
+        color: subtitleColor,
         fontSize: s * 0.052,
         fontWeight: FontWeight.w700,
       ),
@@ -403,6 +459,15 @@ class GoogleReviewCardPainter extends CustomPainter {
       RRect.fromRectAndRadius(whiteWrap, Radius.circular(s * 0.045)),
       Paint()..color = Colors.white,
     );
+    if (drawQrFrameBorder) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(whiteWrap, Radius.circular(s * 0.045)),
+        Paint()
+          ..color = accentColor.withValues(alpha: 0.35)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * 0.008,
+      );
+    }
     _drawVectorQr(
       canvas,
       Rect.fromCenter(center: whiteWrap.center, width: qrBox, height: qrBox),
@@ -416,7 +481,7 @@ class GoogleReviewCardPainter extends CustomPainter {
       Offset(size.width * 0.5, whiteWrap.bottom + size.height * 0.055),
       maxWidth: size.width * 0.82,
       style: TextStyle(
-        color: gold,
+        color: ctaColor,
         fontSize: s * 0.046,
         fontWeight: FontWeight.w800,
         letterSpacing: 1.2,
@@ -429,7 +494,7 @@ class GoogleReviewCardPainter extends CustomPainter {
         Offset(size.width * 0.5, size.height * 0.90),
         maxWidth: size.width * 0.80,
         style: TextStyle(
-          color: Colors.white.withValues(alpha: 0.65),
+          color: serialColor,
           fontSize: s * 0.032,
           fontWeight: FontWeight.w500,
         ),

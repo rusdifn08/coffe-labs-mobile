@@ -475,4 +475,74 @@ class BusinessStockService {
   static int getLowStockAlertCount(List<StockItem> items) {
     return items.where((i) => i.status == StockStatus.low || i.status == StockStatus.outOfStock).length;
   }
+
+  static Future<bool> deleteItem(String itemId) async {
+    final items = await loadStockItems();
+    final next = items.where((i) => i.id != itemId).toList();
+    if (next.length == items.length) return false;
+    _memoryCache = next;
+    await _persistStockItems();
+    return true;
+  }
+
+  static Future<List<String>> loadCustomCategories() async {
+    try {
+      final info = await _resolveScope();
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('${info.scope}_custom_stock_cats_v1');
+      if (raw == null || raw.isEmpty) return const [];
+      final decoded = json.decode(raw);
+      if (decoded is List) {
+        return decoded
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .toList();
+      }
+    } catch (_) {}
+    return const [];
+  }
+
+  static Future<void> addCustomCategory(String name) async {
+    final clean = name.trim();
+    if (clean.length < 2) return;
+    final current = List<String>.from(await loadCustomCategories());
+    if (!current.any((c) => c.toLowerCase() == clean.toLowerCase())) {
+      current.add(clean);
+      final info = await _resolveScope();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        '${info.scope}_custom_stock_cats_v1',
+        json.encode(current),
+      );
+    }
+  }
+
+  static Future<void> removeCustomCategory(String name) async {
+    final current = List<String>.from(await loadCustomCategories())
+      ..removeWhere((c) => c.toLowerCase() == name.toLowerCase());
+    final info = await _resolveScope();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      '${info.scope}_custom_stock_cats_v1',
+      json.encode(current),
+    );
+  }
+
+  static Future<int> loadGridColumns() async {
+    try {
+      final info = await _resolveScope();
+      final prefs = await SharedPreferences.getInstance();
+      return (prefs.getInt('${info.scope}_stock_grid_cols_v1') ?? 3).clamp(1, 4);
+    } catch (_) {
+      return 3;
+    }
+  }
+
+  static Future<void> saveGridColumns(int cols) async {
+    try {
+      final info = await _resolveScope();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('${info.scope}_stock_grid_cols_v1', cols.clamp(1, 4));
+    } catch (_) {}
+  }
 }

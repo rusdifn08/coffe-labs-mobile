@@ -207,6 +207,43 @@ class BaristaUtils {
     if (rawGrind == null || rawGrind.trim().isEmpty) return 'Medium';
     final cleaned = rawGrind.split('(').first.trim();
     if (cleaned.isEmpty) return 'Medium';
+    final lower = cleaned.toLowerCase();
+    const grinderTokens = [
+      'klik',
+      'click',
+      'comandante',
+      '1zpresso',
+      'timemore',
+      'kingrinder',
+      'baratza',
+      'fellow',
+      'ek43',
+      'df64',
+      'niche',
+    ];
+    if (grinderTokens.any(lower.contains)) {
+      if (lower.contains('extra fine')) return 'Extra Fine';
+      if (lower.contains('medium-fine') || lower.contains('medium fine')) {
+        return 'Medium-Fine';
+      }
+      if (lower.contains('medium-coarse') || lower.contains('medium coarse')) {
+        return 'Medium-Coarse';
+      }
+      if (lower.contains('extra coarse')) return 'Extra Coarse';
+      if (lower.contains('fine')) return 'Fine';
+      if (lower.contains('coarse')) return 'Coarse';
+      final numMatch = RegExp(r'(\d+)').firstMatch(lower);
+      final clicks = int.tryParse(numMatch?.group(1) ?? '');
+      if (clicks != null) {
+        if (clicks <= 12) return 'Extra Fine';
+        if (clicks <= 17) return 'Fine';
+        if (clicks <= 22) return 'Medium-Fine';
+        if (clicks <= 26) return 'Medium';
+        if (clicks <= 32) return 'Medium-Coarse';
+        return 'Coarse';
+      }
+      return 'Medium';
+    }
     return cleaned;
   }
 

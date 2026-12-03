@@ -6,9 +6,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
+import '../../../../services/business_pos_api_service.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../business_pos/services/brand_logo_palette_service.dart';
 import '../../../live_brew/data/live_brew_v2_api_service.dart';
 import '../../../live_brew/domain/live_brew_mirror_models.dart';
+import '../../../live_brew/presentation/controllers/live_brew_mirror_controller.dart';
+import '../../../table_qr_suite/domain/table_qr_suite_models.dart';
 import '../../../table_qr_suite/presentation/screens/all_in_one_table_qr_studio_screen.dart';
 import '../../data/waiter_call_qr_exporter.dart';
 import '../../domain/waiter_call_models.dart';
@@ -24,7 +28,19 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
   final GlobalKey _stickerBoundaryKey = GlobalKey();
   WaiterStickerTemplate _template = WaiterStickerTemplate.darkAcrylic;
   Color? _customAccentColor;
+  Color? _customBgColor;
+  Color? _customFgColor;
+  IconData _headerIcon = Icons.notifications_active_rounded;
   String _layoutStyle = 'standar';
+
+  static const List<({IconData icon, String label})> _headerIconOptions = [
+    (icon: Icons.notifications_active_rounded, label: 'Bel'),
+    (icon: Icons.coffee_rounded, label: 'Kopi'),
+    (icon: Icons.local_cafe_rounded, label: 'Cangkir'),
+    (icon: Icons.room_service_rounded, label: 'Servis'),
+    (icon: Icons.storefront_rounded, label: 'Kedai'),
+    (icon: Icons.eco_rounded, label: 'Matcha'),
+  ];
   String _headlinePreset = 'BUTUH WAITERS?';
   bool _roundedQrModules = false;
   bool _showZoneBadge = true;
@@ -67,7 +83,48 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
   @override
   void initState() {
     super.initState();
+    BusinessPosApiService.storeConfigChangeNotifier
+        .addListener(_onStoreConfigChanged);
     _loadWorkspaceSeats();
+  }
+
+  @override
+  void dispose() {
+    BusinessPosApiService.storeConfigChangeNotifier
+        .removeListener(_onStoreConfigChanged);
+    super.dispose();
+  }
+
+  void _onStoreConfigChanged() {
+    if (!mounted) return;
+    _syncFromStoreConfig();
+  }
+
+  String _pickEffectiveCafeName(String storeName, String brandName) {
+    final cleanStore = storeName.trim();
+    final cleanBrand = brandName.trim();
+    final isBrandPlaceholder = cleanBrand.isEmpty ||
+        cleanBrand.toLowerCase().contains('bisnis123') ||
+        cleanBrand == 'Coffee Labs Slow Bar';
+    final hasCustomStoreName = cleanStore.length >= 2 &&
+        cleanStore.toLowerCase() != 'coffee labs' &&
+        cleanStore.toLowerCase() != 'coffee labs bar & roastery';
+    if ((hasCustomStoreName || isBrandPlaceholder) && cleanStore.length >= 2) {
+      return cleanStore;
+    }
+    return cleanBrand.isNotEmpty ? cleanBrand : 'Coffee Labs Slow Bar';
+  }
+
+  Future<void> _syncFromStoreConfig() async {
+    try {
+      final cfg = await BusinessPosApiService.fetchStoreConfig();
+      if (!mounted) return;
+      final nextName = _pickEffectiveCafeName(cfg?.storeName ?? '', _cafeName);
+      setState(() {
+        _cafeName = nextName;
+        _cafeSlug = sanitizeTableSlug(nextName);
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadWorkspaceSeats() async {
@@ -80,17 +137,33 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
     }
     setState(() => _loadingSeats = true);
     try {
-      final ws = await ref.read(liveBrewV2ApiProvider).getBusinessWorkspace();
+      final wsFuture = ref.read(liveBrewV2ApiProvider).getBusinessWorkspace();
+      final cfgFuture = BusinessPosApiService.fetchStoreConfig();
+      final ws = await wsFuture;
+      final cfg = await cfgFuture;
       if (!mounted) return;
       final seatList = ws.seats.isNotEmpty ? ws.seats : const [_fallbackSeat];
+      final storeName = cfg?.storeName ?? '';
+      final resolvedName = _pickEffectiveCafeName(
+        storeName,
+        ws.branding.cafeDisplayName,
+      );
+      final rawSlug = ws.branding.cafeSlug.trim();
+      final isSlugPlaceholder = rawSlug.isEmpty ||
+          rawSlug.toLowerCase().contains('bisnis123');
+      final resolvedSlug = isSlugPlaceholder || resolvedName == storeName.trim()
+          ? sanitizeTableSlug(resolvedName)
+          : rawSlug;
       setState(() {
-        _cafeName = ws.branding.cafeDisplayName;
-        _cafeSlug = ws.branding.cafeSlug.isEmpty ? 'coffee-labs' : ws.branding.cafeSlug;
+        _cafeName = resolvedName;
+        _cafeSlug = resolvedSlug;
         _seats = seatList;
         _selectedSeat = seatList.first;
         _loadingSeats = false;
       });
     } catch (_) {
+      if (!mounted) return;
+      await _syncFromStoreConfig();
       if (!mounted) return;
       setState(() {
         _seats = const [_fallbackSeat];
@@ -153,8 +226,8 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
         zoneArea: 'Indoor',
         capacityPersons: 2,
         numericFallbackCode: '000001',
-        brandedUrl: buildPublicWaiterCallUrl(_cafeSlug, slug),
-        deepLinkUrl: 'coffeelabs://livebrew/$_cafeSlug/$slug',
+        brandedUrl: buildPublicWaiterCallUrl(_resolvedCafeBranding().slug, slug),
+        deepLinkUrl: 'coffeelabs://livebrew/${_resolvedCafeBranding().slug}/$slug',
       );
       setState(() {
         _seats = [..._seats, localSeat];
@@ -182,24 +255,48 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
     }
   }
 
+  ({String name, String slug}) _resolvedCafeBranding({
+    BusinessBrandingModel? watchedBrand,
+  }) {
+    final liveBrand =
+        watchedBrand ?? ref.read(liveBrewMirrorProvider).branding;
+    final effectiveCafeName = (liveBrand != null &&
+            liveBrand.cafeDisplayName.trim().length >= 2 &&
+            !liveBrand.cafeDisplayName.toLowerCase().contains('bisnis123'))
+        ? liveBrand.cafeDisplayName.trim()
+        : _cafeName;
+    final effectiveCafeSlug = (liveBrand != null &&
+            liveBrand.cafeSlug.trim().length >= 2 &&
+            !liveBrand.cafeSlug.toLowerCase().contains('bisnis123'))
+        ? liveBrand.cafeSlug.trim()
+        : (effectiveCafeName == _cafeName
+            ? _cafeSlug
+            : sanitizeTableSlug(effectiveCafeName));
+    return (name: effectiveCafeName, slug: effectiveCafeSlug);
+  }
+
   Future<void> _exportPdf({required bool bulkA4}) async {
     final messenger = ScaffoldMessenger.of(context);
+    final branding = _resolvedCafeBranding();
     final seat = _selectedSeat ?? _fallbackSeat;
     final specs = (bulkA4 ? _seats : [seat])
         .map(
           (s) => WaiterStickerPrintSpec(
             seatLabel: s.seatLabel,
             zoneArea: s.zoneArea,
-            callUrl: buildPublicWaiterCallUrl(_cafeSlug, s.seatSlug),
+            callUrl: buildPublicWaiterCallUrl(branding.slug, s.seatSlug),
           ),
         )
         .toList();
     setState(() => _exporting = true);
     try {
       await WaiterCallQrExporter.printPdf(
-        cafeName: _cafeName,
+        cafeName: branding.name,
         seats: specs,
         template: _template,
+        customBgColor: _customBgColor,
+        customFgColor: _customFgColor,
+        customAccentColor: _customAccentColor,
         bulkGridA4: bulkA4,
       );
     } catch (e) {
@@ -212,8 +309,9 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
 
   Future<void> _printThermal() async {
     final messenger = ScaffoldMessenger.of(context);
+    final branding = _resolvedCafeBranding();
     final seat = _selectedSeat ?? _fallbackSeat;
-    final url = buildPublicWaiterCallUrl(_cafeSlug, seat.seatSlug);
+    final url = buildPublicWaiterCallUrl(branding.slug, seat.seatSlug);
     try {
       final granted = await PrintBluetoothThermal.isPermissionBluetoothGranted;
       final enabled = await PrintBluetoothThermal.bluetoothEnabled;
@@ -259,7 +357,7 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
       if (chosen == null || !mounted) return;
       final ok = await WaiterCallQrExporter.printThermalQrSlip(
         macAddress: chosen.macAdress,
-        cafeName: _cafeName,
+        cafeName: branding.name,
         seatLabel: '${seat.seatLabel} (${seat.zoneArea})',
         callUrl: url,
       );
@@ -278,7 +376,9 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
   @override
   Widget build(BuildContext context) {
     final seat = _selectedSeat ?? _fallbackSeat;
-    final callUrl = buildPublicWaiterCallUrl(_cafeSlug, seat.seatSlug);
+    final liveBrand = ref.watch(liveBrewMirrorProvider.select((s) => s.branding));
+    final branding = _resolvedCafeBranding(watchedBrand: liveBrand);
+    final callUrl = buildPublicWaiterCallUrl(branding.slug, seat.seatSlug);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -297,6 +397,7 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
                     child: _buildQrPreviewPanel(
                       seat,
                       callUrl,
+                      cafeDisplayName: branding.name,
                       expandToFill: true,
                     ),
                   ),
@@ -328,7 +429,11 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
           children: [
             _buildSeatSelectorSection(seat),
             const SizedBox(height: 14),
-            _buildQrPreviewPanel(seat, callUrl),
+            _buildQrPreviewPanel(
+              seat,
+              callUrl,
+              cafeDisplayName: branding.name,
+            ),
             const SizedBox(height: 14),
             _buildThemeCustomizationCard(),
             const SizedBox(height: 14),
@@ -344,6 +449,7 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
   Widget _buildQrPreviewPanel(
     CafeSeatModel seat,
     String callUrl, {
+    required String cafeDisplayName,
     bool expandToFill = false,
   }) {
     final activeAccent = _customAccentColor ?? _template.accentColor;
@@ -356,12 +462,15 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
     final stickerPreview = RepaintBoundary(
       key: _stickerBoundaryKey,
       child: WaiterCallStickerWidget(
-        cafeName: _cafeName,
+        cafeName: cafeDisplayName,
         seatLabel: seat.seatLabel,
         zoneArea: seat.zoneArea,
         callUrl: callUrl,
         template: _template,
+        customBgColor: _customBgColor,
+        customFgColor: _customFgColor,
         customAccentColor: _customAccentColor,
+        headerIcon: _headerIcon,
         headlineText: _headlinePreset,
         showZoneBadge: _showZoneBadge,
         roundedQrModules: _roundedQrModules,
@@ -555,13 +664,59 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Tema Stiker / Tent-Card Meja',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.textDark,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Tema Stiker / Tent-Card Meja',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.textDark,
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const Key('waiter_auto_brand_palette_btn'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.primaryBrown,
+                  side: const BorderSide(color: AppTheme.borderWarm),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  minimumSize: const Size(0, 30),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final palette =
+                      await BrandLogoPaletteService.resolveFromStoreConfig();
+                  if (!mounted) return;
+                  setState(() {
+                    _customBgColor = palette.surfaceColor;
+                    _customFgColor = palette.textOnSurfaceColor;
+                    _customAccentColor = palette.accentColor;
+                    _headerIcon = palette.suggestedIcon;
+                  });
+                  messenger.showSnackBar(
+                    SnackBar(
+                      behavior: SnackBarBehavior.floating,
+                      content: Text(
+                        'Warna ${palette.accentHex} & ikon disesuaikan dari logo brand!',
+                      ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.palette_outlined, size: 14),
+                label: const Text(
+                  'Sesuaikan Warna Logo Brand',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -569,13 +724,15 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: WaiterStickerTemplate.values.map((t) {
-              final selected = t == _template;
+              final selected = t == _template && _customBgColor == null;
               return ChoiceChip(
                 label: Text(t.label),
                 selected: selected,
                 onSelected: (_) => setState(() {
                   _template = t;
                   _customAccentColor = null;
+                  _customBgColor = null;
+                  _customFgColor = null;
                 }),
                 selectedColor: const Color(0xFF2C1810),
                 labelStyle: TextStyle(
@@ -599,9 +756,13 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
                   ),
                 ),
               ),
-              if (_customAccentColor != null)
+              if (_customAccentColor != null || _customBgColor != null)
                 TextButton(
-                  onPressed: () => setState(() => _customAccentColor = null),
+                  onPressed: () => setState(() {
+                    _customAccentColor = null;
+                    _customBgColor = null;
+                    _customFgColor = null;
+                  }),
                   child: const Text('Reset Tema', style: TextStyle(fontSize: 11)),
                 ),
             ],
@@ -647,6 +808,39 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
                         )
                       : null,
                 ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Ikon Header Stiker',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.textDark,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _headerIconOptions.map((opt) {
+              final selected = _headerIcon == opt.icon;
+              return ChoiceChip(
+                avatar: Icon(
+                  opt.icon,
+                  size: 15,
+                  color: selected ? Colors.white : AppTheme.primaryBrown,
+                ),
+                label: Text(opt.label),
+                selected: selected,
+                selectedColor: AppTheme.primaryBrown,
+                labelStyle: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : AppTheme.textDark,
+                ),
+                onSelected: (_) => setState(() => _headerIcon = opt.icon),
               );
             }).toList(),
           ),

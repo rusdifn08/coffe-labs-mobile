@@ -144,17 +144,42 @@ class _BusinessDisplayHubScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Big Launch Fullscreen Kiosk Hero Card
+                    // 1. Header Kiosk Ringkas & Proporsional
                     _buildKioskLauncherCard(aodItems.length),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
 
-                    // 2. Mini Kiosk Display Preview Simulator
-                    _buildLiveDisplayPreview(aodItems),
-                    const SizedBox(height: 20),
-
-                    // 3. Grid & Brightness Settings Card
-                    _buildConfigSummaryCard(),
-                    const SizedBox(height: 20),
+                    // 2 & 3. Pratinjau Layar + Pengaturan Grid (2 Kolom di Tablet)
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final isWide = constraints.maxWidth >= 760;
+                        if (isWide) {
+                          return IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  flex: 6,
+                                  child: _buildLiveDisplayPreview(aodItems),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  flex: 5,
+                                  child: _buildConfigSummaryCard(),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                        return Column(
+                          children: [
+                            _buildLiveDisplayPreview(aodItems),
+                            const SizedBox(height: 16),
+                            _buildConfigSummaryCard(),
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 18),
 
                     // 4. Menu Items Visibility Toggles
                     _buildMenuItemsList(),
@@ -233,35 +258,53 @@ class _BusinessDisplayHubScreenState
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          const Text(
-            'Layar Always-On Display dengan latar True Pitch-Black OLED (#000000), proteksi anti burn-in pixel shift, dan kunci PIN Kiosk.',
-            style: TextStyle(
-              color: BusinessTheme.textSecondary,
-              fontSize: 12,
-              height: 1.4,
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton.icon(
-              onPressed: _launchFullScreenKiosk,
-              icon: const Icon(CupertinoIcons.play_circle_fill, size: 20),
-              label: const Text(
-                'Luncurkan Layar Penuh Kiosk AOD',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: BusinessTheme.espressoPrimary,
-                foregroundColor: Colors.white,
-                elevation: 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+          const SizedBox(height: 10),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final narrow = constraints.maxWidth < 460;
+              const subtitle = Text(
+                'Pajangan meja pelanggan berdesain hemat daya dengan proteksi pixel-shift & kunci PIN.',
+                style: TextStyle(
+                  color: BusinessTheme.textSecondary,
+                  fontSize: 12,
+                  height: 1.4,
                 ),
-              ),
-            ),
+              );
+              final launchBtn = ElevatedButton.icon(
+                onPressed: _launchFullScreenKiosk,
+                icon: const Icon(CupertinoIcons.fullscreen, size: 16),
+                label: const Text(
+                  'Buka Layar Penuh',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: BusinessTheme.espressoPrimary,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              );
+              if (narrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    subtitle,
+                    const SizedBox(height: 12),
+                    Align(alignment: Alignment.centerRight, child: launchBtn),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  const Expanded(child: subtitle),
+                  const SizedBox(width: 14),
+                  launchBtn,
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -280,15 +323,15 @@ class _BusinessDisplayHubScreenState
             children: [
               const Row(
                 children: [
-                  Icon(CupertinoIcons.eye_fill, color: BusinessTheme.goldAccent, size: 16),
+                  Icon(CupertinoIcons.tv_fill, color: BusinessTheme.espressoPrimary, size: 16),
                   SizedBox(width: 8),
                   Text(
-                    'SIMULASI TAMPILAN PELANGGAN',
+                    'PRATINJAU LAYAR PELANGGAN',
                     style: TextStyle(
-                      color: BusinessTheme.goldAccent,
+                      color: BusinessTheme.espressoPrimary,
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
+                      letterSpacing: 0.7,
                     ),
                   ),
                 ],
@@ -296,13 +339,19 @@ class _BusinessDisplayHubScreenState
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: BusinessTheme.borderSubtle),
+                  color: BusinessTheme.statusSuccess.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: BusinessTheme.statusSuccess.withValues(alpha: 0.3),
+                  ),
                 ),
                 child: const Text(
-                  'True Black #000000',
-                  style: TextStyle(color: Colors.white70, fontSize: 10),
+                  'Live Preview',
+                  style: TextStyle(
+                    color: BusinessTheme.statusSuccess,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
@@ -391,17 +440,21 @@ class _BusinessDisplayHubScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'PENGATURAN DISPLAY & PERFORMA',
-                style: TextStyle(
-                  color: BusinessTheme.goldAccent,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.8,
+              const Expanded(
+                child: Text(
+                  'PENGATURAN DISPLAY & PERFORMA',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: BusinessTheme.goldAccent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               InkWell(
                 onTap: _openGridConfigurator,
                 child: const Text(
@@ -454,17 +507,27 @@ class _BusinessDisplayHubScreenState
         Icon(icon, color: BusinessTheme.textMuted, size: 16),
         const SizedBox(width: 10),
         Expanded(
+          flex: 3,
           child: Text(
             label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: BusinessTheme.textMuted, fontSize: 12),
           ),
         ),
-        Text(
-          value,
-          style: const TextStyle(
-            color: BusinessTheme.textLight,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 4,
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: BusinessTheme.textLight,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ],

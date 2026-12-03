@@ -92,6 +92,15 @@ class ReviewStudioController extends Notifier<ReviewStudioState> {
     state = state.copyWith(draft: next, clearError: true, clearStatus: true);
   }
 
+  void syncStoreName(String name) {
+    final clean = name.trim();
+    if (clean.length < 2) return;
+    if (state.draft.cafeDisplayName.trim() == clean) return;
+    state = state.copyWith(
+      draft: state.draft.copyWith(cafeDisplayName: clean),
+    );
+  }
+
   void selectTemplate(ReviewCardTemplateKind template) {
     var next = state.draft.copyWith(templateKind: template);
     if (template == ReviewCardTemplateKind.minimalistNfcCard) {

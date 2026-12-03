@@ -26,6 +26,7 @@ class WaiterCallStickerWidget extends StatelessWidget {
   final Color? customBgColor;
   final Color? customAccentColor;
   final Color? customFgColor;
+  final IconData headerIcon;
   final String headlineText;
   final String subtitleText;
   final bool showZoneBadge;
@@ -43,6 +44,7 @@ class WaiterCallStickerWidget extends StatelessWidget {
     this.customBgColor,
     this.customAccentColor,
     this.customFgColor,
+    this.headerIcon = Icons.notifications_active_rounded,
     this.headlineText = 'BUTUH WAITERS?',
     this.subtitleText = 'Scan QR untuk panggil barista / pelayan',
     this.showZoneBadge = true,
@@ -90,8 +92,7 @@ class WaiterCallStickerWidget extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.notifications_active_rounded,
-                    size: 13, color: accentColor),
+                Icon(headerIcon, size: 13, color: accentColor),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
@@ -233,10 +234,18 @@ class WaiterCallQrExporter {
     }
   }
 
+  static PdfColor _toPdfColor(Color color) {
+    final hex = (color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0');
+    return PdfColor.fromHex('#$hex');
+  }
+
   static Future<Uint8List> buildWaiterStickerPdfBytes({
     required String cafeName,
     required List<WaiterStickerPrintSpec> seats,
     required WaiterStickerTemplate template,
+    Color? customBgColor,
+    Color? customFgColor,
+    Color? customAccentColor,
     bool bulkGridA4 = false,
   }) async {
     final specs = seats.isEmpty
@@ -261,7 +270,14 @@ class WaiterCallQrExporter {
             pageFormat: PdfPageFormat.a6,
             margin: const pw.EdgeInsets.all(16),
             build: (_) => pw.Center(
-              child: _buildPdfStickerCard(cafeName: cafeName, spec: s, template: template),
+              child: _buildPdfStickerCard(
+                cafeName: cafeName,
+                spec: s,
+                template: template,
+                customBgColor: customBgColor,
+                customFgColor: customFgColor,
+                customAccentColor: customAccentColor,
+              ),
             ),
           ),
         );
@@ -290,6 +306,9 @@ class WaiterCallQrExporter {
                       cafeName: cafeName,
                       spec: s,
                       template: template,
+                      customBgColor: customBgColor,
+                      customFgColor: customFgColor,
+                      customAccentColor: customAccentColor,
                     ),
                   ),
                 )
@@ -305,21 +324,26 @@ class WaiterCallQrExporter {
     required String cafeName,
     required WaiterStickerPrintSpec spec,
     required WaiterStickerTemplate template,
+    Color? customBgColor,
+    Color? customFgColor,
+    Color? customAccentColor,
   }) {
-    final bgHex = template.id == 'WARM_CREAM'
-        ? '#FAF3E8'
-        : (template.id == 'EMERALD_CONCIERGE' ? '#064E3B' : '#16120F');
-    final fgHex = template.id == 'WARM_CREAM' ? '#2C1810' : '#FFFFFF';
-    final accentHex = template.id == 'WARM_CREAM'
-        ? '#5D3A1A'
-        : (template.id == 'EMERALD_CONCIERGE' ? '#6EE7B7' : '#D4A373');
+    final resolvedBg = customBgColor ?? template.bgColor;
+    final resolvedFg = customFgColor ?? template.fgColor;
+    final resolvedAccent = customAccentColor ?? template.accentColor;
+    final pdfBg = _toPdfColor(resolvedBg);
+    final pdfFg = _toPdfColor(resolvedFg);
+    final pdfAccent = _toPdfColor(resolvedAccent);
+    final badgeText = resolvedAccent.computeLuminance() > 0.55
+        ? PdfColor.fromHex('#16120F')
+        : PdfColors.white;
 
     return pw.Container(
       padding: const pw.EdgeInsets.all(14),
       decoration: pw.BoxDecoration(
-        color: PdfColor.fromHex(bgHex),
+        color: pdfBg,
         borderRadius: pw.BorderRadius.circular(14),
-        border: pw.Border.all(color: PdfColor.fromHex(accentHex), width: 1.4),
+        border: pw.Border.all(color: pdfAccent, width: 1.4),
       ),
       child: pw.Column(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -331,7 +355,7 @@ class WaiterCallQrExporter {
                 style: pw.TextStyle(
                   fontSize: 9,
                   fontWeight: pw.FontWeight.bold,
-                  color: PdfColor.fromHex(accentHex),
+                  color: pdfAccent,
                 ),
               ),
               pw.SizedBox(height: 5),
@@ -340,7 +364,7 @@ class WaiterCallQrExporter {
                 style: pw.TextStyle(
                   fontSize: 15,
                   fontWeight: pw.FontWeight.bold,
-                  color: PdfColor.fromHex(fgHex),
+                  color: pdfFg,
                 ),
               ),
               pw.SizedBox(height: 2),
@@ -348,7 +372,7 @@ class WaiterCallQrExporter {
                 'Scan QR untuk memanggil staf meja',
                 style: pw.TextStyle(
                   fontSize: 8.5,
-                  color: PdfColor.fromHex(fgHex),
+                  color: pdfFg,
                 ),
               ),
             ],
@@ -372,7 +396,7 @@ class WaiterCallQrExporter {
           pw.Container(
             padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: pw.BoxDecoration(
-              color: PdfColor.fromHex(accentHex),
+              color: pdfAccent,
               borderRadius: pw.BorderRadius.circular(8),
             ),
             child: pw.Text(
@@ -380,9 +404,7 @@ class WaiterCallQrExporter {
               style: pw.TextStyle(
                 fontSize: 10,
                 fontWeight: pw.FontWeight.bold,
-                color: template.id == 'WARM_CREAM'
-                    ? PdfColors.white
-                    : PdfColor.fromHex('#16120F'),
+                color: badgeText,
               ),
             ),
           ),
@@ -395,12 +417,18 @@ class WaiterCallQrExporter {
     required String cafeName,
     required List<WaiterStickerPrintSpec> seats,
     required WaiterStickerTemplate template,
+    Color? customBgColor,
+    Color? customFgColor,
+    Color? customAccentColor,
     bool bulkGridA4 = false,
   }) async {
     final bytes = await buildWaiterStickerPdfBytes(
       cafeName: cafeName,
       seats: seats,
       template: template,
+      customBgColor: customBgColor,
+      customFgColor: customFgColor,
+      customAccentColor: customAccentColor,
       bulkGridA4: bulkGridA4,
     );
     await Printing.layoutPdf(

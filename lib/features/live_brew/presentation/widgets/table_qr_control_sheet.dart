@@ -18,6 +18,7 @@ class TableQrControlSheet extends StatelessWidget {
   final VoidCallback onPrintQr;
   final VoidCallback onClearTable;
   final VoidCallback onDeleteTable;
+  final ValueChanged<CafeSeatOccupancy?>? onChangeOccupancy;
 
   const TableQrControlSheet({
     super.key,
@@ -28,6 +29,7 @@ class TableQrControlSheet extends StatelessWidget {
     required this.onPrintQr,
     required this.onClearTable,
     required this.onDeleteTable,
+    this.onChangeOccupancy,
   });
 
   static Future<void> show(
@@ -39,6 +41,7 @@ class TableQrControlSheet extends StatelessWidget {
     required VoidCallback onPrintQr,
     required VoidCallback onClearTable,
     required VoidCallback onDeleteTable,
+    ValueChanged<CafeSeatOccupancy?>? onChangeOccupancy,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -52,6 +55,7 @@ class TableQrControlSheet extends StatelessWidget {
         onPrintQr: onPrintQr,
         onClearTable: onClearTable,
         onDeleteTable: onDeleteTable,
+        onChangeOccupancy: onChangeOccupancy,
       ),
     );
   }
@@ -59,7 +63,7 @@ class TableQrControlSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final seatUrl = LiveBrewV2ApiService.normalizePublicShareUrl(seat.brandedUrl);
-    final isLive = seat.activeLiveSessionId != null;
+    final isLive = seat.isLiveBrewingActive;
 
     return Container(
       constraints: BoxConstraints(
@@ -129,7 +133,13 @@ class TableQrControlSheet extends StatelessWidget {
                             ? '🔴 Sedang Live Brewing'
                             : (seat.activeItemsCount > 0
                                 ? '🍽️ ${seat.activeItemsCount} Item Aktif (${seat.activeProcessingCount} diproses)'
-                                : '🟢 Meja Kosong / Siap Tamu'),
+                                : (seat.effectiveOccupancy ==
+                                        CafeSeatOccupancy.dipesan
+                                    ? '📅 Meja Dipesan / Reservasi'
+                                    : (seat.effectiveOccupancy ==
+                                            CafeSeatOccupancy.terisi
+                                        ? '👥 Meja Terisi Tamu'
+                                        : '🟢 Meja Tersedia / Siap Tamu'))),
                         style: TextStyle(
                           color: isLive
                               ? const Color(0xFFDC2626)
@@ -143,6 +153,78 @@ class TableQrControlSheet extends StatelessWidget {
                 ),
               ],
             ),
+            if (onChangeOccupancy != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppTheme.borderWarm),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'STATUS OKUPANSI MEJA',
+                      style: TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: CafeSeatOccupancy.values.map((occ) {
+                        final selected = seat.effectiveOccupancy == occ;
+                        final color = occ == CafeSeatOccupancy.tersedia
+                            ? const Color(0xFF16A34A)
+                            : (occ == CafeSeatOccupancy.dipesan
+                                ? const Color(0xFFD97706)
+                                : const Color(0xFF2563EB));
+                        return Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(10),
+                              onTap: () {
+                                onChangeOccupancy?.call(
+                                  occ == CafeSeatOccupancy.tersedia ? null : occ,
+                                );
+                                Navigator.pop(context);
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 8),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: selected
+                                      ? color.withValues(alpha: 0.14)
+                                      : AppTheme.bgCream,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: selected ? color : AppTheme.borderWarm,
+                                    width: selected ? 1.5 : 1,
+                                  ),
+                                ),
+                                child: Text(
+                                  occ.labelId,
+                                  style: TextStyle(
+                                    color: selected ? color : AppTheme.textDark,
+                                    fontSize: 11.2,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 14),
             _actionTile(
               icon: Icons.restaurant_menu_rounded,

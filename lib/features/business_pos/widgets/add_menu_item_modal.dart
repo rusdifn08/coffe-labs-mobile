@@ -1,11 +1,17 @@
 import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../services/business_pos_api_service.dart';
 import '../../../services/menu_asset_inspector_service.dart';
+import '../../../theme/business_theme.dart';
+import '../models/business_enterprise_models.dart';
+import '../providers/business_enterprise_provider.dart';
 import 'business_menu_asset_image.dart';
+import 'menu_category_manager_dialog.dart';
 
 class AddMenuItemModal extends StatefulWidget {
   final VoidCallback onMenuAdded;
@@ -18,20 +24,25 @@ class AddMenuItemModal extends StatefulWidget {
   static void show(BuildContext context, {required VoidCallback onMenuAdded}) {
     final isWide = MediaQuery.of(context).size.width > 650;
     if (isWide) {
-      showDialog(
+      showGeneralDialog<void>(
         context: context,
         barrierDismissible: true,
-        barrierColor: Colors.black87,
-        builder: (ctx) => Dialog(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 620, maxHeight: 780),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(24),
-                child: AddMenuItemModal(onMenuAdded: onMenuAdded),
+        barrierLabel: 'Tutup dialog tambah menu',
+        barrierColor: Colors.black.withValues(alpha: 0.22),
+        transitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (ctx, _, _) => BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+          child: Dialog(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 640, maxHeight: 780),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: AddMenuItemModal(onMenuAdded: onMenuAdded),
+                ),
               ),
             ),
           ),
@@ -41,8 +52,12 @@ class AddMenuItemModal extends StatefulWidget {
       showModalBottomSheet(
         context: context,
         isScrollControlled: true,
+        barrierColor: Colors.black.withValues(alpha: 0.22),
         backgroundColor: Colors.transparent,
-        builder: (ctx) => AddMenuItemModal(onMenuAdded: onMenuAdded),
+        builder: (ctx) => BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+          child: AddMenuItemModal(onMenuAdded: onMenuAdded),
+        ),
       );
     }
   }
@@ -70,17 +85,41 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
   bool _showInAod = true;
   bool _showInPos = true;
 
-  final List<String> _categories = [
-    'Signature Coffee',
-    'Filter Coffee',
-    'Espresso Based',
-    'Milk Based',
-    'Cold Brew',
-    'Mocktail Coffee',
-    'Bakery & Pastry',
-    'Biji Kopi (Retail)',
-    'Add-ons & Sirup',
-  ];
+  List<String> _resolveOwnerCategories() {
+    try {
+      final cats = ProviderScope.containerOf(context, listen: false)
+          .read(businessEnterpriseProvider)
+          .settings
+          .availableMenuCategories;
+      if (cats.isNotEmpty) return cats;
+    } catch (_) {}
+    return BusinessEnterpriseSettings.defaultEnabledMenuCategories;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final cats = _resolveOwnerCategories();
+    if (!cats.contains(_selectedCategory)) {
+      _selectedCategory = cats.first;
+    }
+  }
+
+  Future<void> _openCategorySettings() async {
+    try {
+      ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      return;
+    }
+    await showMenuCategoryManagerDialog(context);
+    if (!mounted) return;
+    final cats = _resolveOwnerCategories();
+    setState(() {
+      if (!cats.contains(_selectedCategory)) {
+        _selectedCategory = cats.first;
+      }
+    });
+  }
 
   final List<Map<String, String>> _presetVisuals = [
     {
@@ -172,7 +211,7 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
         _assetFormat = result.format;
         _uploadIsValid = true;
         _isSaving = false;
-        _uploadStatusText = 'Gambar valid! Memiliki kanal alpha untuk layar OLED.';
+        _uploadStatusText = 'Gambar valid! Latar transparan siap ditampilkan.';
       });
     } catch (e) {
       setState(() {
@@ -258,30 +297,47 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final formattedPrice = 'Rp ${_priceController.text.replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]}.')}';
+    final categories = _resolveOwnerCategories();
+    final activeCategory = categories.contains(_selectedCategory)
+        ? _selectedCategory
+        : categories.first;
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF141414),
+        color: BusinessTheme.cardBg,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFD4AF37), width: 1.2),
+        border: Border.all(color: BusinessTheme.borderSubtle, width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF231710).withValues(alpha: 0.14),
+            blurRadius: 28,
+            offset: const Offset(0, 12),
+          ),
+        ],
       ),
       child: Column(
         children: [
-          // Header Bar
+          // Header Bar (Cerah & Bersih)
           Container(
             padding: const EdgeInsets.fromLTRB(20, 14, 16, 14),
             decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Colors.white12)),
+              color: BusinessTheme.bgDark,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(bottom: BorderSide(color: BusinessTheme.borderSubtle)),
             ),
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFD4AF37).withValues(alpha: 0.15),
+                    color: BusinessTheme.espressoPrimary.withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(CupertinoIcons.plus_circle_fill, color: Color(0xFFD4AF37), size: 22),
+                  child: const Icon(
+                    CupertinoIcons.plus_circle_fill,
+                    color: BusinessTheme.espressoPrimary,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 const Expanded(
@@ -290,17 +346,27 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
                     children: [
                       Text(
                         'Tambah Menu Baru (POS & AOD)',
-                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                        style: TextStyle(
+                          color: BusinessTheme.textLight,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
                       ),
                       Text(
-                        'Atur menu jualan kasir dan menu display pelanggan secara mandiri',
-                        style: TextStyle(color: Colors.white54, fontSize: 11),
+                        'Atur menu kasir dan pajangan pelanggan secara cepat',
+                        style: TextStyle(
+                          color: BusinessTheme.textMuted,
+                          fontSize: 11.5,
+                        ),
                       ),
                     ],
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(CupertinoIcons.xmark_circle_fill, color: Colors.white38),
+                  icon: const Icon(
+                    CupertinoIcons.xmark_circle_fill,
+                    color: BusinessTheme.textMuted,
+                  ),
                   onPressed: () => Navigator.pop(context),
                 ),
               ],
@@ -316,78 +382,82 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Dual-Menu Switchers (Pembeda Jualan Kasir vs Pajangan AOD)
+                    // Dual-Menu Switchers 1 Baris Ringkas (Kasir ON/OFF | AOD ON/OFF)
                     Container(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1A1A1A),
+                        color: BusinessTheme.bgDark,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.25)),
+                        border: Border.all(color: BusinessTheme.borderSubtle),
                       ),
-                      child: Material(
-                        color: Colors.transparent,
-                        child: Column(
-                          children: [
-                            SwitchListTile.adaptive(
-                            contentPadding: EdgeInsets.zero,
-                            activeTrackColor: const Color(0xFFD4AF37),
-                            title: const Row(
-                              children: [
-                                Icon(CupertinoIcons.tv_fill, color: Color(0xFFD4AF37), size: 16),
-                                SizedBox(width: 8),
-                                Expanded(
-                                  child: Text('Tayangkan di Display Pelanggan (AOD)', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
-                                ),
-                              ],
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _SingleRowDisplayToggle(
+                              key: const Key('add_menu_toggle_pos'),
+                              icon: CupertinoIcons.bag_fill,
+                              label: 'Kasir',
+                              value: _showInPos,
+                              activeColor: BusinessTheme.statusSuccess,
+                              onTap: () => setState(() => _showInPos = !_showInPos),
                             ),
-                            subtitle: const Text(
-                              'Aktifkan agar menu tampil di layar tablet meja bar pelanggan.',
-                              style: TextStyle(color: Colors.white54, fontSize: 11),
-                            ),
-                            value: _showInAod,
-                            onChanged: (val) => setState(() => _showInAod = val),
                           ),
-                          const Divider(color: Colors.white10, height: 16),
-                          SwitchListTile.adaptive(
-                            contentPadding: EdgeInsets.zero,
-                            activeTrackColor: const Color(0xFFD4AF37),
-                            title: const Row(
-                              children: [
-                                Icon(CupertinoIcons.bag_fill, color: Colors.greenAccent, size: 16),
-                                SizedBox(width: 8),
-                                Expanded(
-                                  child: Text('Tersedia untuk Transaksi Kasir (POS)', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
-                                ),
-                              ],
+                          Container(
+                            width: 1,
+                            height: 26,
+                            margin: const EdgeInsets.symmetric(horizontal: 10),
+                            color: BusinessTheme.borderSubtle,
+                          ),
+                          Expanded(
+                            child: _SingleRowDisplayToggle(
+                              key: const Key('add_menu_toggle_aod'),
+                              icon: CupertinoIcons.tv_fill,
+                              label: 'AOD',
+                              value: _showInAod,
+                              activeColor: BusinessTheme.espressoPrimary,
+                              onTap: () => setState(() => _showInAod = !_showInAod),
                             ),
-                            subtitle: const Text(
-                              'Aktifkan agar barista bisa memilih menu ini saat mencatat pesanan.',
-                              style: TextStyle(color: Colors.white54, fontSize: 11),
-                            ),
-                            value: _showInPos,
-                            onChanged: (val) => setState(() => _showInPos = val),
                           ),
                         ],
                       ),
                     ),
-                  ),
-
                     const SizedBox(height: 18),
 
                     // 1. Nama Menu
-                    const Text('Nama Menu *', style: TextStyle(color: Color(0xFFD4AF37), fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    const Text(
+                      'Nama Menu *',
+                      style: TextStyle(
+                        color: BusinessTheme.espressoPrimary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     TextFormField(
                       controller: _nameController,
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
+                      style: const TextStyle(
+                        color: BusinessTheme.textLight,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
                       decoration: InputDecoration(
                         hintText: 'Misal: Iced Spanish Latte / V60 Geisha Anaerobic',
-                        hintStyle: const TextStyle(color: Colors.white30, fontSize: 13),
+                        hintStyle: const TextStyle(color: BusinessTheme.textMuted, fontSize: 12.5),
                         filled: true,
-                        fillColor: const Color(0xFF1E1E1E),
+                        fillColor: BusinessTheme.bgDark,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFD4AF37))),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: BusinessTheme.borderSubtle),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: BusinessTheme.borderSubtle),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: BusinessTheme.espressoPrimary, width: 1.4),
+                        ),
                       ),
                       onChanged: (_) => setState(() {}),
                       validator: (val) => (val == null || val.trim().isEmpty) ? 'Nama menu wajib diisi' : null,
@@ -395,20 +465,64 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
 
                     const SizedBox(height: 16),
 
-                    // 2. Kategori Menu
-                    const Text('Kategori Menu', style: TextStyle(color: Color(0xFFD4AF37), fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    // 2. Kategori Menu (Sesuai Pengaturan Owner + Custom)
+                    Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Kategori Menu',
+                            style: TextStyle(
+                              color: BusinessTheme.espressoPrimary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: _openCategorySettings,
+                          borderRadius: BorderRadius.circular(8),
+                          child: const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.tune_rounded, size: 13.5, color: BusinessTheme.goldAccent),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Atur Kategori',
+                                  style: TextStyle(
+                                    color: BusinessTheme.espressoPrimary,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: _categories.map((cat) {
-                        final isSel = cat == _selectedCategory;
+                      children: categories.map((cat) {
+                        final isSel = cat == activeCategory;
                         return ChoiceChip(
-                          label: Text(cat, style: TextStyle(color: isSel ? Colors.black : Colors.white70, fontSize: 11.5, fontWeight: isSel ? FontWeight.bold : FontWeight.normal)),
+                          label: Text(
+                            cat,
+                            style: TextStyle(
+                              color: isSel ? Colors.white : BusinessTheme.textSecondary,
+                              fontSize: 11.5,
+                              fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
+                            ),
+                          ),
                           selected: isSel,
-                          selectedColor: const Color(0xFFD4AF37),
-                          backgroundColor: const Color(0xFF1E1E1E),
-                          side: BorderSide(color: isSel ? const Color(0xFFD4AF37) : Colors.white12),
+                          selectedColor: BusinessTheme.espressoPrimary,
+                          backgroundColor: BusinessTheme.bgDark,
+                          side: BorderSide(
+                            color: isSel ? BusinessTheme.espressoPrimary : BusinessTheme.borderSubtle,
+                          ),
                           onSelected: (_) => setState(() => _selectedCategory = cat),
                         );
                       }).toList(),
@@ -417,20 +531,44 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
                     const SizedBox(height: 16),
 
                     // 3. Harga Jual
-                    const Text('Harga Jual (Rp) *', style: TextStyle(color: Color(0xFFD4AF37), fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    const Text(
+                      'Harga Jual (Rp) *',
+                      style: TextStyle(
+                        color: BusinessTheme.espressoPrimary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     TextFormField(
                       controller: _priceController,
                       keyboardType: TextInputType.number,
-                      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        color: BusinessTheme.textLight,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
                       decoration: InputDecoration(
                         prefixText: 'Rp  ',
-                        prefixStyle: const TextStyle(color: Color(0xFFD4AF37), fontWeight: FontWeight.bold),
+                        prefixStyle: const TextStyle(
+                          color: BusinessTheme.espressoPrimary,
+                          fontWeight: FontWeight.w800,
+                        ),
                         filled: true,
-                        fillColor: const Color(0xFF1E1E1E),
+                        fillColor: BusinessTheme.bgDark,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFD4AF37))),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: BusinessTheme.borderSubtle),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: BusinessTheme.borderSubtle),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: BusinessTheme.espressoPrimary, width: 1.4),
+                        ),
                       ),
                       onChanged: (_) => setState(() {}),
                       validator: (val) {
@@ -445,9 +583,16 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
                       spacing: 6,
                       children: [20000, 25000, 35000, 42000, 48000, 60000].map((amount) {
                         return ActionChip(
-                          label: Text('${amount ~/ 1000}K', style: const TextStyle(color: Colors.white70, fontSize: 11)),
-                          backgroundColor: const Color(0xFF222222),
-                          side: const BorderSide(color: Colors.white12),
+                          label: Text(
+                            '${amount ~/ 1000}K',
+                            style: const TextStyle(
+                              color: BusinessTheme.espressoPrimary,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          backgroundColor: BusinessTheme.bgDark,
+                          side: const BorderSide(color: BusinessTheme.borderSubtle),
                           onPressed: () => setState(() => _priceController.text = amount.toString()),
                         );
                       }).toList(),
@@ -456,37 +601,58 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
                     const SizedBox(height: 16),
 
                     // 4. Deskripsi
-                    const Text('Deskripsi Singkat / Tasting Notes', style: TextStyle(color: Color(0xFFD4AF37), fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    const Text(
+                      'Deskripsi Singkat / Tasting Notes',
+                      style: TextStyle(
+                        color: BusinessTheme.espressoPrimary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     TextFormField(
                       controller: _descController,
                       maxLines: 2,
-                      style: const TextStyle(color: Colors.white, fontSize: 13),
+                      style: const TextStyle(color: BusinessTheme.textLight, fontSize: 13),
                       decoration: InputDecoration(
                         hintText: 'Misal: Single Origin Colombia Washed, aroma peach dan melati.',
-                        hintStyle: const TextStyle(color: Colors.white30, fontSize: 12),
+                        hintStyle: const TextStyle(color: BusinessTheme.textMuted, fontSize: 12),
                         filled: true,
-                        fillColor: const Color(0xFF1E1E1E),
+                        fillColor: BusinessTheme.bgDark,
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: BusinessTheme.borderSubtle),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: const BorderSide(color: BusinessTheme.borderSubtle),
+                        ),
                       ),
                       onChanged: (_) => setState(() {}),
                     ),
 
                     const SizedBox(height: 18),
 
-                    // 5. Visual Foto Menu AOD
+                    // 5. Visual Foto Menu
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Expanded(
-                          child: Text('Visual Menu (AOD Pitch-Black)', style: TextStyle(color: Color(0xFFD4AF37), fontSize: 12.5, fontWeight: FontWeight.bold)),
+                          child: Text(
+                            'Visual Foto Menu',
+                            style: TextStyle(
+                              color: BusinessTheme.espressoPrimary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
                         TextButton.icon(
                           onPressed: _pickImage,
-                          style: TextButton.styleFrom(foregroundColor: const Color(0xFFD4AF37)),
+                          style: TextButton.styleFrom(foregroundColor: BusinessTheme.espressoPrimary),
                           icon: const Icon(CupertinoIcons.photo_on_rectangle, size: 14),
-                          label: const Text('Pilih dari Galeri', style: TextStyle(fontSize: 11.5)),
+                          label: const Text('Pilih dari Galeri', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
                         ),
                       ],
                     ),
@@ -496,11 +662,23 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         decoration: BoxDecoration(
-                          color: _uploadIsValid ? Colors.green.withValues(alpha: 0.15) : Colors.red.withValues(alpha: 0.15),
+                          color: _uploadIsValid
+                              ? BusinessTheme.statusSuccess.withValues(alpha: 0.1)
+                              : BusinessTheme.statusDanger.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: _uploadIsValid ? Colors.greenAccent : Colors.redAccent, width: 0.8),
+                          border: Border.all(
+                            color: _uploadIsValid ? BusinessTheme.statusSuccess : BusinessTheme.statusDanger,
+                            width: 0.8,
+                          ),
                         ),
-                        child: Text(_uploadStatusText!, style: TextStyle(color: _uploadIsValid ? Colors.greenAccent : Colors.redAccent, fontSize: 11)),
+                        child: Text(
+                          _uploadStatusText!,
+                          style: TextStyle(
+                            color: _uploadIsValid ? BusinessTheme.statusSuccess : BusinessTheme.statusDanger,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 8),
                     ],
@@ -528,12 +706,17 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
                             },
                             borderRadius: BorderRadius.circular(12),
                             child: Container(
-                              width: 82,
+                              width: 86,
                               padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF1E1E1E),
+                                color: isSel
+                                    ? BusinessTheme.espressoPrimary.withValues(alpha: 0.08)
+                                    : BusinessTheme.bgDark,
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: isSel ? const Color(0xFFD4AF37) : Colors.white12, width: isSel ? 1.5 : 1.0),
+                                border: Border.all(
+                                  color: isSel ? BusinessTheme.espressoPrimary : BusinessTheme.borderSubtle,
+                                  width: isSel ? 1.5 : 1.0,
+                                ),
                               ),
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
@@ -545,7 +728,11 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
                                       width: 44,
                                       height: 44,
                                       fit: BoxFit.cover,
-                                      errorBuilder: (context, error, stackTrace) => const Icon(Icons.local_cafe, color: Color(0xFFD4AF37), size: 28),
+                                      errorBuilder: (context, error, stackTrace) => const Icon(
+                                        Icons.local_cafe,
+                                        color: BusinessTheme.espressoPrimary,
+                                        size: 28,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(height: 4),
@@ -553,7 +740,11 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
                                     v['label']!,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: isSel ? const Color(0xFFD4AF37) : Colors.white70, fontSize: 9.5, fontWeight: isSel ? FontWeight.bold : FontWeight.normal),
+                                    style: TextStyle(
+                                      color: isSel ? BusinessTheme.espressoPrimary : BusinessTheme.textSecondary,
+                                      fontSize: 9.5,
+                                      fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -563,18 +754,25 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
                       ),
                     ),
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
 
-                    // Live AOD OLED Preview Card
-                    const Text('Live Preview di Layar Display AOD Pelanggan:', style: TextStyle(color: Color(0xFFD4AF37), fontSize: 12, fontWeight: FontWeight.bold)),
+                    // Pratinjau Kartu Menu Cerah
+                    const Text(
+                      'Pratinjau Kartu Menu:',
+                      style: TextStyle(
+                        color: BusinessTheme.espressoPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     Container(
-                      height: 140,
+                      height: 128,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Colors.black, // #000000 True Black OLED Preview
+                        color: BusinessTheme.bgDark,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFF262626), width: 1.0),
+                        border: Border.all(color: BusinessTheme.borderSubtle, width: 1.0),
                       ),
                       child: Row(
                         children: [
@@ -583,8 +781,8 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
                             child: BusinessMenuAssetImage(
                               assetUrl: _selectedAssetUrl,
                               assetFormat: _assetFormat,
-                              width: 80,
-                              height: 80,
+                              width: 84,
+                              height: 84,
                               fit: (_isCustomUpload || _selectedAssetUrl.startsWith('data:image/'))
                                   ? BoxFit.contain
                                   : BoxFit.cover,
@@ -598,21 +796,31 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
                               children: [
                                 Text(
                                   _nameController.text.isNotEmpty ? _nameController.text : 'Nama Menu Kopi',
-                                  style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                                  style: const TextStyle(
+                                    color: BusinessTheme.textLight,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  _descController.text.isNotEmpty ? _descController.text : 'Deskripsi rasa seduhan kopi pilihan...',
-                                  style: const TextStyle(color: Colors.white54, fontSize: 11),
+                                  _descController.text.isNotEmpty
+                                      ? _descController.text
+                                      : 'Deskripsi rasa seduhan kopi pilihan...',
+                                  style: const TextStyle(color: BusinessTheme.textMuted, fontSize: 11),
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
                                   formattedPrice,
-                                  style: const TextStyle(color: Color(0xFFD4AF37), fontSize: 13, fontWeight: FontWeight.w900),
+                                  style: const TextStyle(
+                                    color: BusinessTheme.espressoPrimary,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w900,
+                                  ),
                                 ),
                               ],
                             ),
@@ -621,26 +829,26 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 22),
 
                     // Submit Button
                     SizedBox(
                       width: double.infinity,
-                      height: 50,
+                      height: 48,
                       child: ElevatedButton.icon(
                         onPressed: _isSaving ? null : _handleSave,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFFD4AF37),
-                          foregroundColor: Colors.black,
+                          backgroundColor: BusinessTheme.espressoPrimary,
+                          foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           elevation: 0,
                         ),
                         icon: _isSaving
-                            ? const CupertinoActivityIndicator(color: Colors.black)
+                            ? const CupertinoActivityIndicator(color: Colors.white)
                             : const Icon(CupertinoIcons.checkmark_seal_fill, size: 18),
                         label: Text(
                           _isSaving ? 'Menyimpan Menu...' : 'Simpan Menu ke Kasir & Display',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                         ),
                       ),
                     ),
@@ -650,6 +858,71 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SingleRowDisplayToggle extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool value;
+  final Color activeColor;
+  final VoidCallback onTap;
+
+  const _SingleRowDisplayToggle({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.activeColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: value ? activeColor : BusinessTheme.textMuted,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: value ? BusinessTheme.textLight : BusinessTheme.textMuted,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: value
+                    ? activeColor
+                    : BusinessTheme.borderSubtle.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                value ? 'ON' : 'OFF',
+                style: TextStyle(
+                  color: value ? Colors.white : BusinessTheme.textMuted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

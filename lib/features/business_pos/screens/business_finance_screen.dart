@@ -1,12 +1,15 @@
+import 'dart:ui';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
+import '../models/business_enterprise_models.dart';
 import '../providers/business_enterprise_provider.dart';
 import '../services/business_stock_service.dart';
-import '../services/thermal_receipt_service.dart';
 import '../widgets/business_home_card_settings_sheet.dart';
 import 'shift_summary_screen.dart';
 
@@ -20,13 +23,18 @@ class BusinessFinanceScreen extends ConsumerStatefulWidget {
 
 class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
   String _selectedPeriod = 'Hari Ini';
+  DateTime? _specificDate;
+  String _typeFilter = 'Semua'; // Semua, Pemasukan, Pengeluaran
   int _selectedSubTab = 0; // 0 = P&L & Buku Kas, 1 = Analitik & Jam Sibuk
   int _brewCapacity = 0;
+  String _storeName = 'Kedai Coffee Labs';
   static const List<String> _periods = [
     'Hari Ini',
-    'Shift Aktif',
+    'Kemarin',
     '7 Hari',
     '30 Hari',
+    'Semua',
+    'Tanggal',
   ];
 
   @override
@@ -37,11 +45,47 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
 
   Future<void> _loadCapacity() async {
     final stock = await BusinessStockService.loadStockItems();
+    final cfg = await BusinessPosApiService.fetchStoreConfig();
     if (mounted) {
       setState(() {
         _brewCapacity = BusinessStockService.calculateTotalBrewCapacity(stock);
+        if (cfg != null && cfg.storeName.trim().length >= 2) {
+          _storeName = cfg.storeName.trim();
+        }
       });
     }
+  }
+
+  Future<void> _pickSpecificDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _specificDate ?? now,
+      firstDate: DateTime(now.year - 2),
+      lastDate: now,
+      helpText: 'Pilih Tanggal Laporan Keuangan',
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _specificDate = picked;
+        _selectedPeriod = 'Tanggal';
+      });
+    }
+  }
+
+  String _activePeriodBadgeLabel() {
+    final fmt = DateFormat('dd MMM yyyy');
+    if (_selectedPeriod == 'Hari Ini') {
+      return 'HARI INI • ${fmt.format(DateTime.now()).toUpperCase()}';
+    }
+    if (_selectedPeriod == 'Kemarin') {
+      final y = DateTime.now().subtract(const Duration(days: 1));
+      return 'KEMARIN • ${fmt.format(y).toUpperCase()}';
+    }
+    if (_selectedPeriod == 'Tanggal' && _specificDate != null) {
+      return 'TANGGAL • ${fmt.format(_specificDate!).toUpperCase()}';
+    }
+    return 'PROFIT & LOSS • ${_selectedPeriod.toUpperCase()}';
   }
 
   void _openAddExpenseDialog() {
@@ -58,10 +102,16 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
       'Lainnya',
     ];
 
-    showDialog<void>(
+    showGeneralDialog<void>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => AlertDialog(
+      barrierDismissible: true,
+      barrierLabel: 'Tutup catat pengeluaran',
+      barrierColor: Colors.black.withValues(alpha: 0.22),
+      transitionDuration: const Duration(milliseconds: 200),
+      pageBuilder: (ctx, _, _) => BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+        child: StatefulBuilder(
+          builder: (context, setModalState) => AlertDialog(
           backgroundColor: BusinessTheme.cardBg,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
           title: const Text(
@@ -178,6 +228,7 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
               child: const Text('Simpan Pengeluaran'),
             ),
           ],
+          ),
         ),
       ),
     );
@@ -185,7 +236,7 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
 
   Future<void> _copyOwnerReport() async {
     final notifier = ref.read(businessEnterpriseProvider.notifier);
-    final report = notifier.buildOwnerReportText('Coffee Labs Bar & Roastery');
+    final report = notifier.buildOwnerReportText(_storeName);
     await Clipboard.setData(ClipboardData(text: report));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -206,19 +257,29 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
       decimalDigits: 0,
     );
 
-    final multiplier = _selectedPeriod == '7 Hari'
-        ? 6
-        : (_selectedPeriod == '30 Hari' ? 26 : 1);
-    final sales = state.totalSalesRp * multiplier;
-    final cogs = state.totalCogsRp * multiplier;
-    final opex = state.totalExpensesRp * multiplier;
-    final netProfit = sales - cogs - opex;
-    final marginPct = sales > 0 ? ((netProfit / sales) * 100) : 0.0;
+    final summary = state.summaryForPeriod(
+      _selectedPeriod,
+      specificDate: _specificDate,
+    );
+    final sales = summary.salesRp;
+    final cogs = summary.cogsRp;
+    final opex = summary.opexRp;
+    final netProfit = summary.netProfitRp;
+    final marginPct = summary.marginPercent;
 
-    final cashTotal = state.cashTotalRp * multiplier;
-    final qrisTotal = state.qrisTotalRp * multiplier;
-    final cardTotal = state.cardTotalRp * multiplier;
+    final cashTotal = summary.cashRp;
+    final qrisTotal = summary.qrisRp;
+    final cardTotal = summary.cardRp;
     final maxFlow = [cashTotal, qrisTotal, cardTotal, 1].reduce((a, b) => a > b ? a : b);
+
+    final periodEntries = state
+        .entriesForPeriod(_selectedPeriod, specificDate: _specificDate)
+        .where((e) {
+          if (_typeFilter == 'Pemasukan') return e.isIncome;
+          if (_typeFilter == 'Pengeluaran') return !e.isIncome;
+          return true;
+        })
+        .toList();
 
     return Scaffold(
       backgroundColor: BusinessTheme.bgDark,
@@ -248,30 +309,51 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
-          // Period Chips
+          // Period & Explicit Calendar Date Filter Row
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: _periods.map((p) {
-                final active = _selectedPeriod == p;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(
-                      p,
-                      style: TextStyle(
-                        color: active ? Colors.white : BusinessTheme.textSecondary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
+              children: [
+                ..._periods.map((p) {
+                  final active = _selectedPeriod == p;
+                  final label = p == 'Tanggal' && _specificDate != null
+                      ? DateFormat('dd MMM yy').format(_specificDate!)
+                      : p;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      key: Key('finance_period_$p'),
+                      avatar: p == 'Tanggal'
+                          ? Icon(
+                              Icons.calendar_today_rounded,
+                              size: 13.5,
+                              color: active
+                                  ? Colors.white
+                                  : BusinessTheme.espressoPrimary,
+                            )
+                          : null,
+                      label: Text(
+                        label,
+                        style: TextStyle(
+                          color: active ? Colors.white : BusinessTheme.textSecondary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
                       ),
+                      selected: active,
+                      selectedColor: BusinessTheme.espressoPrimary,
+                      backgroundColor: BusinessTheme.cardBg,
+                      onSelected: (_) {
+                        if (p == 'Tanggal') {
+                          _pickSpecificDate();
+                        } else {
+                          setState(() => _selectedPeriod = p);
+                        }
+                      },
                     ),
-                    selected: active,
-                    selectedColor: BusinessTheme.espressoPrimary,
-                    backgroundColor: BusinessTheme.cardBg,
-                    onSelected: (_) => setState(() => _selectedPeriod = p),
-                  ),
-                );
-              }).toList(),
+                  );
+                }),
+              ],
             ),
           ),
           const SizedBox(height: 10),
@@ -407,7 +489,7 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          'PROFIT & LOSS • ${_selectedPeriod.toUpperCase()}',
+                          _activePeriodBadgeLabel(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -607,168 +689,190 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
           ),
           const SizedBox(height: 14),
 
-          // Cashflow Payment Breakdown
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BusinessTheme.cardDecoration(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Arus Kas Metode Pembayaran',
-                  style: TextStyle(
-                    color: BusinessTheme.textLight,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _CashflowRow(
-                  label: 'QRIS / E-Wallet',
-                  amountStr: ThermalReceiptService.formatCurrency(qrisTotal),
+          // Card-Based Arus Kas Metode Pembayaran
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final totalFlow = cashTotal + qrisTotal + cardTotal;
+              final cards = [
+                _PaymentChannelCard(
+                  icon: CupertinoIcons.qrcode,
+                  title: 'QRIS / E-Wallet',
+                  amountStr: nf.format(qrisTotal),
                   ratio: qrisTotal / maxFlow,
-                  color: BusinessTheme.statusInfo,
+                  sharePct: totalFlow > 0 ? (qrisTotal / totalFlow * 100) : 0,
+                  accent: BusinessTheme.statusInfo,
                 ),
-                const SizedBox(height: 10),
-                _CashflowRow(
-                  label: 'Tunai (Cash Drawer)',
-                  amountStr: ThermalReceiptService.formatCurrency(cashTotal),
+                _PaymentChannelCard(
+                  icon: CupertinoIcons.money_dollar_circle_fill,
+                  title: 'Tunai (Cash)',
+                  amountStr: nf.format(cashTotal),
                   ratio: cashTotal / maxFlow,
-                  color: BusinessTheme.statusSuccess,
+                  sharePct: totalFlow > 0 ? (cashTotal / totalFlow * 100) : 0,
+                  accent: BusinessTheme.statusSuccess,
                 ),
-                const SizedBox(height: 10),
-                _CashflowRow(
-                  label: 'Kartu Debit / Kredit',
-                  amountStr: ThermalReceiptService.formatCurrency(cardTotal),
+                _PaymentChannelCard(
+                  icon: CupertinoIcons.creditcard_fill,
+                  title: 'Kartu Debit / EDC',
+                  amountStr: nf.format(cardTotal),
                   ratio: cardTotal / maxFlow,
-                  color: BusinessTheme.goldAccent,
+                  sharePct: totalFlow > 0 ? (cardTotal / totalFlow * 100) : 0,
+                  accent: BusinessTheme.goldAccent,
                 ),
-              ],
-            ),
+              ];
+              final isWide = constraints.maxWidth >= 660;
+              if (isWide) {
+                return Row(
+                  children: [
+                    for (int i = 0; i < cards.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 10),
+                      Expanded(child: cards[i]),
+                    ],
+                  ],
+                );
+              }
+              return Column(
+                children: [
+                  for (int i = 0; i < cards.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 8),
+                    cards[i],
+                  ],
+                ],
+              );
+            },
           ),
           const SizedBox(height: 16),
 
-          // Ledger Entries
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Buku Kas & Catatan Transaksi Baru',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: BusinessTheme.textLight,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
+          // Header Buku Kas + Filter Pemasukan / Pengeluaran
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isWide = constraints.maxWidth >= 600;
+              final headerTitle = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Buku Kas & Jurnal Transaksi',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: BusinessTheme.textLight,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '${state.entries.length} Entri Live',
-                style: const TextStyle(
-                  color: BusinessTheme.textMuted,
-                  fontSize: 11.5,
-                ),
-              ),
-            ],
+                  Text(
+                    '${periodEntries.length} catatan transaksi sesuai tanggal dipilih',
+                    style: const TextStyle(
+                      color: BusinessTheme.textMuted,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              );
+              final typePills = Wrap(
+                spacing: 6,
+                children: ['Semua', 'Pemasukan', 'Pengeluaran'].map((t) {
+                  final active = _typeFilter == t;
+                  return ChoiceChip(
+                    label: Text(
+                      t,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: active ? Colors.white : BusinessTheme.textSecondary,
+                      ),
+                    ),
+                    selected: active,
+                    selectedColor: BusinessTheme.espressoPrimary,
+                    backgroundColor: BusinessTheme.cardBg,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() => _typeFilter = t),
+                  );
+                }).toList(),
+              );
+              if (isWide) {
+                return Row(
+                  children: [
+                    Expanded(child: headerTitle),
+                    typePills,
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  headerTitle,
+                  const SizedBox(height: 8),
+                  typePills,
+                ],
+              );
+            },
           ),
-          const SizedBox(height: 8),
-          if (state.entries.isEmpty)
+          const SizedBox(height: 10),
+          if (periodEntries.isEmpty)
             Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BusinessTheme.cardDecoration(),
-              child: const Text(
-                'Transaksi POS Kasir baru dan pengeluaran OpEx yang Anda catat akan muncul otomatis di sini secara real-time.',
-                style: TextStyle(
-                  color: BusinessTheme.textMuted,
-                  fontSize: 12.5,
-                  height: 1.4,
-                ),
+              key: const Key('finance_ledger_empty_card'),
+              padding: const EdgeInsets.all(22),
+              decoration: BusinessTheme.cardDecoration(borderRadius: 18),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: BusinessTheme.espressoPrimary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      CupertinoIcons.doc_text_search,
+                      color: BusinessTheme.espressoPrimary,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      'Belum ada transaksi pada periode "${_activePeriodBadgeLabel()}". Transaksi POS Kasir dan pengeluaran OpEx pada tanggal terkait akan muncul sebagai kartu di sini.',
+                      style: const TextStyle(
+                        color: BusinessTheme.textMuted,
+                        fontSize: 12.5,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             )
           else
-            ...state.entries.take(15).map((entry) {
-              final color = entry.isIncome
-                  ? BusinessTheme.statusSuccess
-                  : BusinessTheme.statusDanger;
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(13),
-                decoration: BusinessTheme.cardDecoration(borderRadius: 14),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(
-                        entry.isIncome
-                            ? Icons.arrow_downward_rounded
-                            : Icons.arrow_upward_rounded,
-                        color: color,
-                        size: 18,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            entry.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: BusinessTheme.textLight,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${entry.category} • ${entry.paymentMethod}',
-                            style: const TextStyle(
-                              color: BusinessTheme.textMuted,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          '${entry.isIncome ? '+' : '-'}${nf.format(entry.amountRp)}',
-                          style: TextStyle(
-                            color: color,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13,
-                          ),
-                        ),
-                        if (!entry.isIncome)
-                          GestureDetector(
-                            onTap: () => ref
-                                .read(businessEnterpriseProvider.notifier)
-                                .deleteEntry(entry.id),
-                            child: const Text(
-                              'Hapus',
-                              style: TextStyle(
-                                color: BusinessTheme.textMuted,
-                                fontSize: 10.5,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              );
-            }),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final w = constraints.maxWidth;
+                final cols = w >= 1020 ? 3 : (w >= 640 ? 2 : 1);
+                return GridView.builder(
+                  key: const Key('finance_ledger_grid'),
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    mainAxisExtent: 146,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                  ),
+                  itemCount: periodEntries.length > 30 ? 30 : periodEntries.length,
+                  itemBuilder: (_, idx) {
+                    final entry = periodEntries[idx];
+                    return _FinanceEntryCard(
+                      entry: entry,
+                      nf: nf,
+                      onDelete: !entry.isIncome
+                          ? () => ref
+                              .read(businessEnterpriseProvider.notifier)
+                              .deleteEntry(entry.id)
+                          : null,
+                    );
+                  },
+                );
+              },
+            ),
           ],
         ],
       ),
@@ -1096,60 +1200,244 @@ class _HeroSubMetric extends StatelessWidget {
   }
 }
 
-class _CashflowRow extends StatelessWidget {
-  final String label;
+class _PaymentChannelCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
   final String amountStr;
   final double ratio;
-  final Color color;
+  final double sharePct;
+  final Color accent;
 
-  const _CashflowRow({
-    required this.label,
+  const _PaymentChannelCard({
+    required this.icon,
+    required this.title,
     required this.amountStr,
     required this.ratio,
-    required this.color,
+    required this.sharePct,
+    required this.accent,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BusinessTheme.cardDecoration(borderRadius: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: accent, size: 17),
+              ),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: BusinessTheme.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '${sharePct.toStringAsFixed(0)}%',
+                  style: TextStyle(
+                    color: accent,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            amountStr,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: BusinessTheme.textLight,
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 7),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: ratio.clamp(0.0, 1.0),
+              minHeight: 6,
+              backgroundColor: BusinessTheme.bgSurface,
+              valueColor: AlwaysStoppedAnimation<Color>(accent),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FinanceEntryCard extends StatelessWidget {
+  final BusinessFinanceEntry entry;
+  final NumberFormat nf;
+  final VoidCallback? onDelete;
+
+  const _FinanceEntryCard({
+    required this.entry,
+    required this.nf,
+    this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent =
+        entry.isIncome ? BusinessTheme.statusSuccess : BusinessTheme.statusDanger;
+    final dateStr = DateFormat('dd MMM yyyy • HH:mm').format(entry.timestamp.toLocal());
+
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BusinessTheme.cardDecoration(borderRadius: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      entry.isIncome
+                          ? Icons.arrow_downward_rounded
+                          : Icons.arrow_upward_rounded,
+                      color: accent,
+                      size: 12,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      entry.isIncome ? 'Pemasukan' : 'Pengeluaran',
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              Text(
+                dateStr,
                 style: const TextStyle(
-                  color: BusinessTheme.textSecondary,
-                  fontSize: 12,
+                  color: BusinessTheme.textMuted,
+                  fontSize: 10,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              amountStr,
-              style: const TextStyle(
-                color: BusinessTheme.textLight,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 5),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: LinearProgressIndicator(
-            value: ratio.clamp(0.05, 1.0),
-            minHeight: 7,
-            backgroundColor: BusinessTheme.bgSurface,
-            valueColor: AlwaysStoppedAnimation(color),
+            ],
           ),
+          const SizedBox(height: 8),
+          Text(
+            entry.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: BusinessTheme.textLight,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${entry.isIncome ? '+' : '-'}${nf.format(entry.amountRp)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: accent,
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const Spacer(),
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    _MiniMetaChip(text: entry.paymentMethod),
+                    _MiniMetaChip(text: entry.category),
+                    if (entry.cupsCount > 0)
+                      _MiniMetaChip(text: '${entry.cupsCount} cup'),
+                  ],
+                ),
+              ),
+              if (onDelete != null)
+                InkWell(
+                  onTap: onDelete,
+                  borderRadius: BorderRadius.circular(8),
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(
+                      CupertinoIcons.trash,
+                      size: 14,
+                      color: BusinessTheme.textMuted,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniMetaChip extends StatelessWidget {
+  final String text;
+  const _MiniMetaChip({required this.text});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: BusinessTheme.bgSurface,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(
+          color: BusinessTheme.textSecondary,
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
         ),
-      ],
+      ),
     );
   }
 }

@@ -66,6 +66,26 @@ enum CafeSeatKind {
   }
 }
 
+enum CafeSeatOccupancy {
+  tersedia('TERSEDIA', 'Tersedia'),
+  terisi('TERISI', 'Terisi'),
+  dipesan('DIPESAN', 'Dipesan');
+
+  final String apiValue;
+  final String labelId;
+  const CafeSeatOccupancy(this.apiValue, this.labelId);
+
+  static CafeSeatOccupancy fromApi(String? raw) {
+    final upper = (raw ?? '').trim().toUpperCase();
+    for (final v in values) {
+      if (v.apiValue == upper || v.labelId.toUpperCase() == upper) {
+        return v;
+      }
+    }
+    return CafeSeatOccupancy.tersedia;
+  }
+}
+
 class BusinessBrandingModel {
   final String storeId;
   final String cafeSlug;
@@ -148,6 +168,7 @@ class CafeSeatModel {
   final int activeItemsCount;
   final int activeProcessingCount;
   final int? minEtaTargetServerMs;
+  final CafeSeatOccupancy? manualOccupancy;
 
   const CafeSeatModel({
     required this.id,
@@ -169,9 +190,109 @@ class CafeSeatModel {
     this.activeItemsCount = 0,
     this.activeProcessingCount = 0,
     this.minEtaTargetServerMs,
+    this.manualOccupancy,
   });
 
+  /// True only when a real live session id is present (ignores "", "null").
+  bool get isLiveBrewingActive {
+    final id = activeLiveSessionId?.trim();
+    if (id == null || id.isEmpty) return false;
+    final lower = id.toLowerCase();
+    return lower != 'null' && lower != 'undefined' && lower != 'none';
+  }
+
+  /// Effective seat status derived from live brew/POS activity plus manual override.
+  CafeSeatOccupancy get effectiveOccupancy {
+    if (isLiveBrewingActive ||
+        activeItemsCount > 0 ||
+        (activePosOrderId != null && activePosOrderId!.trim().isNotEmpty)) {
+      return CafeSeatOccupancy.terisi;
+    }
+    return manualOccupancy ?? CafeSeatOccupancy.tersedia;
+  }
+
+  /// Splits labels like "Meja 08" -> prefix "MEJA", number "08".
+  ({String prefix, String number, bool hasNumber}) get parsedDisplayLabel {
+    final trimmed = seatLabel.trim();
+    if (trimmed.isEmpty) {
+      return (
+        prefix: seatKind.labelId.toUpperCase(),
+        number: '-',
+        hasNumber: false,
+      );
+    }
+    final match = RegExp(r'^(.*?)(\d+[A-Za-z]?)$').firstMatch(trimmed);
+    if (match != null) {
+      final rawPrefix = match.group(1)?.trim() ?? '';
+      final numPart = match.group(2)?.trim() ?? trimmed;
+      final prefix = rawPrefix.isEmpty
+          ? seatKind.labelId.toUpperCase()
+          : rawPrefix.toUpperCase();
+      return (prefix: prefix, number: numPart, hasNumber: true);
+    }
+    return (
+      prefix: seatKind.labelId.toUpperCase(),
+      number: trimmed,
+      hasNumber: false,
+    );
+  }
+
+  CafeSeatModel copyWith({
+    String? activeLiveSessionId,
+    bool clearActiveLiveSession = false,
+    String? activePosOrderId,
+    bool clearActivePosOrder = false,
+    int? activeItemsCount,
+    int? activeProcessingCount,
+    CafeSeatOccupancy? manualOccupancy,
+    bool clearManualOccupancy = false,
+  }) {
+    return CafeSeatModel(
+      id: id,
+      storeId: storeId,
+      seatKind: seatKind,
+      seatLabel: seatLabel,
+      seatSlug: seatSlug,
+      zoneArea: zoneArea,
+      capacityPersons: capacityPersons,
+      numericFallbackCode: numericFallbackCode,
+      brandedUrl: brandedUrl,
+      deepLinkUrl: deepLinkUrl,
+      activeLiveSessionId: clearActiveLiveSession
+          ? null
+          : (activeLiveSessionId ?? this.activeLiveSessionId),
+      activePosOrderId: clearActivePosOrder
+          ? null
+          : (activePosOrderId ?? this.activePosOrderId),
+      activePosOrderNumber:
+          clearActivePosOrder ? null : activePosOrderNumber,
+      activePosOrderStatus:
+          clearActivePosOrder ? null : activePosOrderStatus,
+      qrScanCount: qrScanCount,
+      isActive: isActive,
+      activeItemsCount: activeItemsCount ?? this.activeItemsCount,
+      activeProcessingCount:
+          activeProcessingCount ?? this.activeProcessingCount,
+      minEtaTargetServerMs: minEtaTargetServerMs,
+      manualOccupancy: clearManualOccupancy
+          ? null
+          : (manualOccupancy ?? this.manualOccupancy),
+    );
+  }
+
+  static String? _nullableId(dynamic raw) {
+    if (raw == null) return null;
+    final s = raw.toString().trim();
+    if (s.isEmpty) return null;
+    final lower = s.toLowerCase();
+    if (lower == 'null' || lower == 'undefined' || lower == 'none') {
+      return null;
+    }
+    return s;
+  }
+
   factory CafeSeatModel.fromJson(Map<String, dynamic> j) {
+    final rawOcc = j['occupancy_status']?.toString();
     return CafeSeatModel(
       id: (j['id'] ?? '').toString(),
       storeId: (j['store_id'] ?? '').toString(),
@@ -183,8 +304,8 @@ class CafeSeatModel {
       numericFallbackCode: (j['numeric_fallback_code'] ?? '').toString(),
       brandedUrl: (j['branded_url'] ?? '').toString(),
       deepLinkUrl: (j['deep_link_url'] ?? '').toString(),
-      activeLiveSessionId: j['active_live_session_id']?.toString(),
-      activePosOrderId: j['active_pos_order_id']?.toString(),
+      activeLiveSessionId: _nullableId(j['active_live_session_id']),
+      activePosOrderId: _nullableId(j['active_pos_order_id']),
       activePosOrderNumber: j['active_pos_order_number']?.toString(),
       activePosOrderStatus: j['active_pos_order_status']?.toString(),
       qrScanCount: ((j['qr_scan_count'] as num?) ?? 0).toInt(),
@@ -192,6 +313,9 @@ class CafeSeatModel {
       activeItemsCount: ((j['active_items_count'] as num?) ?? 0).toInt(),
       activeProcessingCount: ((j['active_processing_count'] as num?) ?? 0).toInt(),
       minEtaTargetServerMs: (j['min_eta_target_server_ms'] as num?)?.toInt(),
+      manualOccupancy: rawOcc != null && rawOcc.trim().isNotEmpty
+          ? CafeSeatOccupancy.fromApi(rawOcc)
+          : null,
     );
   }
 }

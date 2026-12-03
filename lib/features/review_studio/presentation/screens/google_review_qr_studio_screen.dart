@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/external_url_launcher.dart';
 import '../../../../models/subscription_plan.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../business_pos/services/brand_logo_palette_service.dart';
 import '../../../business_pos/widgets/business_module_bottom_nav_bar.dart';
 import '../../../profile/widgets/subscription_checkout_sheet.dart';
 import '../../../table_qr_suite/presentation/screens/all_in_one_table_qr_studio_screen.dart';
@@ -772,11 +773,45 @@ class _GoogleReviewQrStudioScreenState
     const accentPalette = [
       ('#D4A373', 'Espresso Gold'),
       ('#2D6A4F', 'Forest Matcha'),
+      ('#C2410C', 'Terracotta'),
+      ('#1D4ED8', 'Cobalt Blue'),
       ('#9CA3AF', 'Slate Silver'),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        OutlinedButton.icon(
+          key: const Key('review_auto_brand_palette_btn'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppTheme.primaryBrown,
+            side: const BorderSide(color: AppTheme.borderWarm),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          onPressed: () async {
+            final messenger = ScaffoldMessenger.of(context);
+            final palette =
+                await BrandLogoPaletteService.resolveFromStoreConfig();
+            ctrl.updateDraft(draft.copyWith(accentHex: palette.accentHex));
+            if (!mounted) return;
+            messenger.showSnackBar(
+              SnackBar(
+                behavior: SnackBarBehavior.floating,
+                content: Text(
+                  'Warna aksen ${palette.accentHex} diselaraskan dari logo brand Anda!',
+                ),
+              ),
+            );
+          },
+          icon: const Icon(Icons.palette_outlined, size: 17),
+          label: const Text(
+            'Sesuaikan Warna Logo Brand',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: 10),
         for (final tpl in ReviewCardTemplateKind.values) ...[
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -805,9 +840,12 @@ class _GoogleReviewQrStudioScreenState
                       Icon(
                         tpl == ReviewCardTemplateKind.minimalistNfcCard
                             ? Icons.nfc_rounded
-                            : (tpl == ReviewCardTemplateKind.espressoLuxuryDark
+                            : (tpl == ReviewCardTemplateKind.espressoLuxuryDark ||
+                                    tpl == ReviewCardTemplateKind.royalNavyGold
                                 ? CupertinoIcons.sparkles
-                                : Icons.qr_code_2_rounded),
+                                : (tpl == ReviewCardTemplateKind.matchaEditorial
+                                    ? Icons.eco_rounded
+                                    : Icons.qr_code_2_rounded)),
                         color: AppTheme.primaryBrown,
                       ),
                       const SizedBox(width: 10),
@@ -843,23 +881,21 @@ class _GoogleReviewQrStudioScreenState
             ),
           ),
         ],
-        if (draft.templateKind == ReviewCardTemplateKind.espressoLuxuryDark) ...[
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final item in accentPalette)
-                ChoiceChip(
-                  label: Text(item.$2, style: const TextStyle(fontSize: 11.5)),
-                  selected: draft.accentHex.toUpperCase() == item.$1,
-                  onSelected: (_) => ctrl.updateDraft(
-                    draft.copyWith(accentHex: item.$1),
-                  ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final item in accentPalette)
+              ChoiceChip(
+                label: Text(item.$2, style: const TextStyle(fontSize: 11.5)),
+                selected: draft.accentHex.toUpperCase() == item.$1,
+                onSelected: (_) => ctrl.updateDraft(
+                  draft.copyWith(accentHex: item.$1),
                 ),
-            ],
-          ),
-        ],
+              ),
+          ],
+        ),
       ],
     );
   }

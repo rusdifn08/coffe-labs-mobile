@@ -30,6 +30,27 @@ enum ReviewCardTemplateKind {
     titleEn: 'Table Standee + Wi-Fi',
     subtitleId: 'Ulasan Google + Wi-Fi kafe & Instagram',
     subtitleEn: 'Google Review + Cafe Wi-Fi & Instagram',
+  ),
+  matchaEditorial(
+    dbValue: 'MATCHA_EDITORIAL',
+    titleId: 'Matcha Botanik Light',
+    titleEn: 'Matcha Botanical Light',
+    subtitleId: 'Nuansa hijau sage & krem bersih untuk slow bar',
+    subtitleEn: 'Soft sage & cream look tailored for slow bars',
+  ),
+  royalNavyGold(
+    dbValue: 'ROYAL_NAVY_GOLD',
+    titleId: 'Navy Brass Luxury',
+    titleEn: 'Navy Brass Luxury',
+    subtitleId: 'Biru tengah malam berkelas dengan bingkai emas',
+    subtitleEn: 'Midnight navy card with crisp warm gold frame',
+  ),
+  terracottaRoastery(
+    dbValue: 'TERRACOTTA_ROASTERY',
+    titleId: 'Terracotta Roastery',
+    titleEn: 'Terracotta Roastery',
+    subtitleId: 'Aksen terakota hangat ala roastery spesialti',
+    subtitleEn: 'Warm terracotta specialty roastery palette',
   );
 
   const ReviewCardTemplateKind({

@@ -247,17 +247,26 @@ class ReviewCardPdfExporter {
     final qrData = config.activeQrUrl.isEmpty
         ? 'https://search.google.com/local/writereview?placeid=ChIJN1t_tDeuEmsRUsoyG83frY4'
         : config.activeQrUrl;
-    final isDark = config.templateKind == ReviewCardTemplateKind.espressoLuxuryDark;
-    final bgColor = isDark
-        ? _darkRoast
-        : (config.templateKind == ReviewCardTemplateKind.cafeTableCombo
-            ? _creamBg
-            : PdfColors.white);
+    final tpl = config.templateKind;
+    final isDark = tpl == ReviewCardTemplateKind.espressoLuxuryDark ||
+        tpl == ReviewCardTemplateKind.royalNavyGold;
+    final bgColor = switch (tpl) {
+      ReviewCardTemplateKind.espressoLuxuryDark => _darkRoast,
+      ReviewCardTemplateKind.royalNavyGold => PdfColor.fromHex('#0F172A'),
+      ReviewCardTemplateKind.matchaEditorial => PdfColor.fromHex('#F1F7F2'),
+      ReviewCardTemplateKind.terracottaRoastery => PdfColor.fromHex('#FCF3EC'),
+      ReviewCardTemplateKind.cafeTableCombo => _creamBg,
+      _ => PdfColors.white,
+    };
 
-    final borderColor =
-        config.templateKind == ReviewCardTemplateKind.googleQuadFrame
-            ? _gBlue
-            : (isDark ? PdfColor.fromHex(config.accentHex) : PdfColor.fromHex('#E0D6CA'));
+    final borderColor = switch (tpl) {
+      ReviewCardTemplateKind.googleQuadFrame => _gBlue,
+      ReviewCardTemplateKind.espressoLuxuryDark => PdfColor.fromHex(config.accentHex),
+      ReviewCardTemplateKind.royalNavyGold => PdfColor.fromHex('#F59E0B'),
+      ReviewCardTemplateKind.matchaEditorial => PdfColor.fromHex('#2D6A4F'),
+      ReviewCardTemplateKind.terracottaRoastery => PdfColor.fromHex('#C2410C'),
+      _ => PdfColor.fromHex('#E0D6CA'),
+    };
 
     final qrSize = s * 0.44;
     final isNfcFront =
