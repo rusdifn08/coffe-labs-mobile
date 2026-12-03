@@ -7,10 +7,12 @@ import '../../../services/app_update_service.dart';
 import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
 import '../../qris_billing/domain/services/emvco_qris_converter.dart';
+import '../models/business_enterprise_models.dart';
 import '../providers/business_enterprise_provider.dart';
 import '../services/thermal_receipt_service.dart';
 import '../widgets/add_menu_item_modal.dart';
 import '../widgets/business_home_card_settings_sheet.dart';
+import '../widgets/business_navbar_customizer_sheet.dart';
 import '../widgets/business_store_profile_dialog.dart';
 import '../widgets/business_svg_icons.dart';
 import '../widgets/manage_menu_modal.dart';
@@ -716,8 +718,8 @@ class _BusinessSettingsScreenState
         title: 'Foto & Logo Toko',
         subtitle: _config.customLogoUrl.isNotEmpty
             ? 'Foto custom PNG transparan aktif'
-            : 'Upload foto + hapus background otomatis',
-        badgeText: 'Upload',
+            : 'Atur logo, remove background & emblem',
+        badgeText: 'Logo',
         onTap: _showEditStoreDialog,
       ),
       _SettingsActionCardButton(
@@ -1145,7 +1147,28 @@ class _BusinessSettingsScreenState
   }
 
   Widget _buildOperationsAndSystemCard() {
+    final s = ref.watch(businessEnterpriseProvider).settings;
+    final leftLbl = BusinessNavSlotOption.byTabIndex(
+      s.navSlotLeftIndex,
+      fallbackIndex: 1,
+    ).label;
+    final centerLbl = BusinessNavSlotOption.byTabIndex(
+      s.navSlotCenterIndex,
+      fallbackIndex: 2,
+    ).label;
+    final rightLbl = BusinessNavSlotOption.byTabIndex(
+      s.navSlotRightIndex,
+      fallbackIndex: 3,
+    ).label;
     final opCards = <Widget>[
+      _SettingsActionCardButton(
+        icon: Icons.space_dashboard_rounded,
+        accent: BusinessTheme.goldAccent,
+        title: 'Customisasi Navbar Bawah',
+        subtitle: 'Slot aktif: $leftLbl • $centerLbl • $rightLbl',
+        badgeText: 'Atur',
+        onTap: () => showBusinessNavbarCustomizerSheet(context),
+      ),
       _SettingsActionCardButton(
         icon: CupertinoIcons.printer_fill,
         accent: BusinessTheme.goldAccent,

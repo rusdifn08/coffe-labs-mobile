@@ -13,6 +13,7 @@ import '../providers/business_enterprise_provider.dart';
 import '../services/business_stock_service.dart';
 import '../widgets/business_enterprise_feature_card.dart';
 import '../widgets/business_home_card_settings_sheet.dart';
+import '../widgets/business_store_profile_dialog.dart';
 import '../widgets/business_svg_icons.dart';
 import 'shift_summary_screen.dart';
 
@@ -107,251 +108,25 @@ class _BusinessDashboardHomeScreenState
     );
   }
 
-  void _showEditStoreDialog() {
-    final nameController = TextEditingController(text: _config.storeName);
-    final taglineController = TextEditingController(text: _config.storeTagline);
-    String selectedLogo = _config.logoIconType;
-
-    final logoOptions = [
-      {'type': 'flame_bean', 'label': 'Roast Flame & Bean'},
-      {'type': 'royal_portafilter', 'label': 'Royal Portafilter'},
-      {'type': 'v60_dripper', 'label': 'V60 Origami Cone'},
-      {'type': 'botanical_leaf', 'label': 'Arabica Branch'},
-      {'type': 'geometric_cup', 'label': 'Modern Hexagon'},
-      {'type': 'steaming_pitcher', 'label': 'Latte Pitcher'},
-    ];
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: BusinessTheme.modalBg,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-          title: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: BusinessTheme.goldAccent.withValues(alpha: 0.14),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  CupertinoIcons.pencil_circle_fill,
-                  color: BusinessTheme.goldAccent,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Ubah Identitas Kafe / Resto',
-                      style: TextStyle(
-                        color: BusinessTheme.textLight,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      'Ubah nama dan pilih logo emblem unik kafe Anda',
-                      style: TextStyle(
-                        color: BusinessTheme.textMuted,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'NAMA KAFE / RESTO',
-                  style: TextStyle(
-                    color: BusinessTheme.goldAccent,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: nameController,
-                  style: const TextStyle(
-                    color: BusinessTheme.textLight,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Contoh: Kopi Kenangan Bar, Specialty Brew...',
-                    hintStyle: const TextStyle(
-                      color: BusinessTheme.textMutedDark,
-                      fontSize: 13,
-                    ),
-                    filled: true,
-                    fillColor: BusinessTheme.bgDark,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                    prefixIcon: const Icon(
-                      CupertinoIcons.building_2_fill,
-                      color: BusinessTheme.goldAccent,
-                      size: 18,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  'DESKRIPSI / SLOGAN KAFE',
-                  style: TextStyle(
-                    color: BusinessTheme.goldAccent,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: taglineController,
-                  style: const TextStyle(
-                    color: BusinessTheme.textLight,
-                    fontSize: 13,
-                  ),
-                  decoration: InputDecoration(
-                    hintText: 'Contoh: Specialty Coffee Bar & Artisan Bakery',
-                    hintStyle: const TextStyle(
-                      color: BusinessTheme.textMutedDark,
-                      fontSize: 12,
-                    ),
-                    filled: true,
-                    fillColor: BusinessTheme.bgDark,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide.none,
-                    ),
-                    prefixIcon: const Icon(
-                      CupertinoIcons.tag_fill,
-                      color: BusinessTheme.goldAccent,
-                      size: 18,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'PILIH LOGO EMBLEM SPESIAL KAFE',
-                  style: TextStyle(
-                    color: BusinessTheme.goldAccent,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: logoOptions.map((opt) {
-                    final type = opt['type']!;
-                    final isSelected = selectedLogo == type;
-                    return InkWell(
-                      onTap: () => setDialogState(() => selectedLogo = type),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? BusinessTheme.goldAccent.withValues(alpha: 0.14)
-                              : BusinessTheme.bgDark,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isSelected
-                                ? BusinessTheme.goldAccent
-                                : BusinessTheme.borderSubtle,
-                            width: isSelected ? 1.5 : 1.0,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            BusinessSvgIcon.cafeEmblem(logoType: type, size: 28),
-                            const SizedBox(width: 8),
-                            Text(
-                              opt['label']!,
-                              style: TextStyle(
-                                color: isSelected
-                                    ? BusinessTheme.espressoPrimary
-                                    : BusinessTheme.textSecondary,
-                                fontSize: 11,
-                                fontWeight:
-                                    isSelected ? FontWeight.bold : FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text(
-                'Batal',
-                style: TextStyle(color: BusinessTheme.textMuted),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                final newName = nameController.text.trim();
-                final newTagline = taglineController.text.trim();
-                if (newName.isNotEmpty) {
-                  Navigator.pop(ctx);
-                  final updated = await BusinessPosApiService.updateStoreConfig({
-                    'store_name': newName,
-                    'store_tagline':
-                        newTagline.isNotEmpty ? newTagline : _config.storeTagline,
-                    'logo_icon_type': selectedLogo,
-                  });
-                  if (mounted && updated != null) {
-                    setState(() => _config = updated);
-                  }
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: BusinessTheme.espressoPrimary,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 10,
-                ),
-              ),
-              child: const Text(
-                'Simpan Perubahan',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        ),
-      ),
+  Future<void> _showEditStoreDialog() async {
+    final updated = await showBusinessStoreProfileDialog(
+      context,
+      ref: ref,
+      currentConfig: _config,
     );
+    if (mounted && updated != null) {
+      setState(() => _config = updated);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final entState = ref.watch(businessEnterpriseProvider);
+    final hasAnyKpiVisible = entState.settings.showKpiStrip &&
+        (entState.settings.showKpiOmset ||
+            entState.settings.showKpiTransaksi ||
+            entState.settings.showKpiCup ||
+            entState.settings.showKpiRataRata);
     final waiterCalls = ref.watch(
       waiterCallControllerProvider.select((s) => s.activeCalls.length),
     );
@@ -384,7 +159,7 @@ class _BusinessDashboardHomeScreenState
                       _buildLowStockWarning(lowStockCount),
                       const SizedBox(height: 10),
                     ],
-                    if (entState.settings.showKpiStrip) ...[
+                    if (hasAnyKpiVisible) ...[
                       _buildUnifiedKpiRow(entState, isWide: isWide),
                       const SizedBox(height: 14),
                     ],
@@ -422,8 +197,8 @@ class _BusinessDashboardHomeScreenState
           child: Stack(
             clipBehavior: Clip.none,
             children: [
-              BusinessSvgIcon.cafeEmblem(
-                logoType: _config.logoIconType,
+              BusinessSvgIcon.storeLogo(
+                config: _config,
                 size: 44,
               ),
               Positioned(
@@ -540,36 +315,45 @@ class _BusinessDashboardHomeScreenState
           ),
           const SizedBox(width: 8),
         ],
-        InkWell(
-          onTap: widget.onSwitchToPersonal,
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-            decoration: BoxDecoration(
-              color: BusinessTheme.cardBg,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: BusinessTheme.goldAccent.withValues(alpha: 0.45),
+        Tooltip(
+          message: 'Mode Personal',
+          child: InkWell(
+            key: const Key('biz_home_personal_mode_btn'),
+            onTap: widget.onSwitchToPersonal,
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: isWide ? 11 : 9,
+                vertical: 7,
               ),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  CupertinoIcons.person_crop_circle,
-                  color: BusinessTheme.goldAccent,
-                  size: 15,
+              decoration: BoxDecoration(
+                color: BusinessTheme.cardBg,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: BusinessTheme.goldAccent.withValues(alpha: 0.45),
                 ),
-                SizedBox(width: 5),
-                Text(
-                  'Mode Personal',
-                  style: TextStyle(
-                    color: BusinessTheme.espressoPrimary,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    CupertinoIcons.person_crop_circle,
+                    color: BusinessTheme.goldAccent,
+                    size: 16,
                   ),
-                ),
-              ],
+                  if (isWide) ...[
+                    const SizedBox(width: 5),
+                    const Text(
+                      'Mode Personal',
+                      style: TextStyle(
+                        color: BusinessTheme.espressoPrimary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
@@ -623,41 +407,48 @@ class _BusinessDashboardHomeScreenState
     BusinessEnterpriseState ent, {
     required bool isWide,
   }) {
+    final s = ent.settings;
     final targetPct = (ent.targetProgress * 100).round();
     final cards = [
-      _KpiCardData(
-        title: 'OMSET HARI INI',
-        value: _formatRp(ent.totalSalesRp),
-        sub: '${ent.totalOrdersCount} transaksi kasir lunas',
-        badge: 'Target $targetPct%',
-        accent: BusinessTheme.goldAccent,
-        icon: Icons.payments_rounded,
-      ),
-      _KpiCardData(
-        title: 'Transaksi',
-        value: '${ent.totalOrdersCount} Order',
-        sub: 'Margin ${ent.netMarginPercent.toStringAsFixed(0)}%',
-        badge: 'Lunas',
-        accent: BusinessTheme.statusInfo,
-        icon: CupertinoIcons.doc_checkmark_fill,
-      ),
-      _KpiCardData(
-        title: 'Cup Kopi',
-        value: '${ent.totalCupsSold} Cup',
-        sub: 'Terjual hari ini',
-        badge: 'Live',
-        accent: const Color(0xFF0F766E),
-        icon: CupertinoIcons.flame_fill,
-      ),
-      _KpiCardData(
-        title: 'Rata-rata',
-        value: _formatCompactK(ent.averageTicketRp),
-        sub: 'Per pelanggan',
-        badge: 'Laba ${_formatCompactK(ent.netProfitRp)}',
-        accent: BusinessTheme.statusSuccess,
-        icon: Icons.trending_up_rounded,
-      ),
+      if (s.showKpiOmset)
+        _KpiCardData(
+          title: 'OMSET HARI INI',
+          value: _formatRp(ent.totalSalesRp),
+          sub: '${ent.totalOrdersCount} transaksi kasir lunas',
+          badge: 'Target $targetPct%',
+          accent: BusinessTheme.goldAccent,
+          icon: Icons.payments_rounded,
+        ),
+      if (s.showKpiTransaksi)
+        _KpiCardData(
+          title: 'Transaksi',
+          value: '${ent.totalOrdersCount} Order',
+          sub: 'Margin ${ent.netMarginPercent.toStringAsFixed(0)}%',
+          badge: 'Lunas',
+          accent: BusinessTheme.statusInfo,
+          icon: CupertinoIcons.doc_checkmark_fill,
+        ),
+      if (s.showKpiCup)
+        _KpiCardData(
+          title: 'Cup Kopi',
+          value: '${ent.totalCupsSold} Cup',
+          sub: 'Terjual hari ini',
+          badge: 'Live',
+          accent: const Color(0xFF0F766E),
+          icon: CupertinoIcons.flame_fill,
+        ),
+      if (s.showKpiRataRata)
+        _KpiCardData(
+          title: 'Rata-rata',
+          value: _formatCompactK(ent.averageTicketRp),
+          sub: 'Per pelanggan',
+          badge: 'Laba ${_formatCompactK(ent.netProfitRp)}',
+          accent: BusinessTheme.statusSuccess,
+          icon: Icons.trending_up_rounded,
+        ),
     ];
+
+    if (cards.isEmpty) return const SizedBox.shrink();
 
     if (isWide) {
       return Row(
@@ -675,8 +466,8 @@ class _BusinessDashboardHomeScreenState
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: cards.length == 1 ? 1 : 2,
         mainAxisExtent: 110,
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
@@ -777,29 +568,51 @@ class _BusinessDashboardHomeScreenState
   }
 
   Widget _buildFeatureSectionHeader(BusinessEnterpriseState ent) {
-    final visibleCount = ent.orderedVisibleCards.length;
-    final presetLabel = switch (ent.settings.gridPreset) {
-      BusinessGridPreset.compact5x2 => 'Grid 5×2',
-      BusinessGridPreset.balanced4x3 => 'Grid 4×3',
-      BusinessGridPreset.spacious3x4 => 'Grid 3×4',
-    };
-
+    final kpiShown = ent.settings.showKpiStrip &&
+        (ent.settings.showKpiOmset ||
+            ent.settings.showKpiTransaksi ||
+            ent.settings.showKpiCup ||
+            ent.settings.showKpiRataRata);
     final actionButtons = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-          decoration: BoxDecoration(
-            color: BusinessTheme.bgSurface,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: BusinessTheme.borderSubtle),
-          ),
-          child: Text(
-            '$presetLabel · $visibleCount Modul',
-            style: const TextStyle(
-              color: BusinessTheme.textSecondary,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
+        Tooltip(
+          message: kpiShown ? 'Sembunyikan Card Omset/KPI' : 'Tampilkan Card Omset/KPI',
+          child: InkWell(
+            key: const Key('biz_home_toggle_kpi_btn'),
+            onTap: () {
+              final nextVisible = !kpiShown;
+              ref.read(businessEnterpriseProvider.notifier).updateSettings(
+                    ent.settings.copyWith(
+                      showKpiStrip: nextVisible,
+                      showKpiOmset: nextVisible ? true : ent.settings.showKpiOmset,
+                      showKpiTransaksi: nextVisible ? true : ent.settings.showKpiTransaksi,
+                      showKpiCup: nextVisible ? true : ent.settings.showKpiCup,
+                      showKpiRataRata: nextVisible ? true : ent.settings.showKpiRataRata,
+                    ),
+                  );
+            },
+            borderRadius: BorderRadius.circular(11),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: BusinessTheme.cardBg,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: kpiShown
+                      ? BusinessTheme.borderSubtle
+                      : BusinessTheme.goldAccent,
+                ),
+              ),
+              child: Icon(
+                kpiShown
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                size: 16,
+                color: kpiShown
+                    ? BusinessTheme.espressoPrimary
+                    : BusinessTheme.goldAccent,
+              ),
             ),
           ),
         ),

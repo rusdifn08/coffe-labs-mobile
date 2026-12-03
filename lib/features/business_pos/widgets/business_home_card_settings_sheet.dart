@@ -6,6 +6,7 @@ import '../models/business_enterprise_models.dart';
 import '../providers/business_enterprise_provider.dart';
 import 'business_enterprise_feature_card.dart';
 import 'business_module_custom_icons.dart';
+import 'business_navbar_customizer_sheet.dart';
 
 Future<void> showBusinessHomeCardSettingsSheet(
   BuildContext context, {
@@ -435,6 +436,88 @@ class _BusinessHomeCardSettingsSheetState
                                   state.settings.copyWith(showKpiStrip: v),
                                 ),
                               ),
+                              if (state.settings.showKpiStrip)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: [
+                                      FilterChip(
+                                        key: const Key('cfg_kpi_omset'),
+                                        label: const Text(
+                                          'Omset Hari Ini',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        selected: state.settings.showKpiOmset,
+                                        selectedColor: const Color(0xFFFFF3E0),
+                                        checkmarkColor:
+                                            BusinessTheme.espressoPrimary,
+                                        onSelected: (v) => notifier.updateSettings(
+                                          state.settings
+                                              .copyWith(showKpiOmset: v),
+                                        ),
+                                      ),
+                                      FilterChip(
+                                        key: const Key('cfg_kpi_transaksi'),
+                                        label: const Text(
+                                          'Transaksi',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        selected:
+                                            state.settings.showKpiTransaksi,
+                                        selectedColor: const Color(0xFFFFF3E0),
+                                        checkmarkColor:
+                                            BusinessTheme.espressoPrimary,
+                                        onSelected: (v) => notifier.updateSettings(
+                                          state.settings
+                                              .copyWith(showKpiTransaksi: v),
+                                        ),
+                                      ),
+                                      FilterChip(
+                                        key: const Key('cfg_kpi_cup'),
+                                        label: const Text(
+                                          'Cup Kopi',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        selected: state.settings.showKpiCup,
+                                        selectedColor: const Color(0xFFFFF3E0),
+                                        checkmarkColor:
+                                            BusinessTheme.espressoPrimary,
+                                        onSelected: (v) => notifier.updateSettings(
+                                          state.settings.copyWith(showKpiCup: v),
+                                        ),
+                                      ),
+                                      FilterChip(
+                                        key: const Key('cfg_kpi_rata'),
+                                        label: const Text(
+                                          'Rata-rata',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        selected: state.settings.showKpiRataRata,
+                                        selectedColor: const Color(0xFFFFF3E0),
+                                        checkmarkColor:
+                                            BusinessTheme.espressoPrimary,
+                                        onSelected: (v) => notifier.updateSettings(
+                                          state.settings
+                                              .copyWith(showKpiRataRata: v),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               SwitchListTile.adaptive(
                                 key: const Key('cfg_toggle_card_metric'),
                                 contentPadding: EdgeInsets.zero,
@@ -533,6 +616,89 @@ class _BusinessHomeCardSettingsSheetState
                               ),
                             ),
                           ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // 1.5 Customisasi Tombol Navbar Bawah (Kiri, Tengah, Kanan)
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: BusinessTheme.bgDark,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: BusinessTheme.borderSubtle),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: BusinessTheme.goldAccent.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: const Icon(
+                            Icons.space_dashboard_rounded,
+                            color: BusinessTheme.goldAccent,
+                            size: 19,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'CUSTOMISASI NAVBAR BAWAH',
+                                style: TextStyle(
+                                  color: BusinessTheme.goldAccent,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${BusinessNavSlotOption.byTabIndex(state.settings.navSlotLeftIndex, fallbackIndex: 1).label} • '
+                                '${BusinessNavSlotOption.byTabIndex(state.settings.navSlotCenterIndex, fallbackIndex: 2).label} • '
+                                '${BusinessNavSlotOption.byTabIndex(state.settings.navSlotRightIndex, fallbackIndex: 3).label}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: BusinessTheme.textLight,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        OutlinedButton(
+                          key: const Key('cfg_open_navbar_customizer_btn'),
+                          onPressed: () =>
+                              showBusinessNavbarCustomizerSheet(context),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: BusinessTheme.espressoPrimary,
+                            side: const BorderSide(
+                              color: BusinessTheme.borderHighlighted,
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          child: const Text(
+                            'Atur Navbar',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
                       ],
                     ),

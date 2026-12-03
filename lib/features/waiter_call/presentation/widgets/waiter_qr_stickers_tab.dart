@@ -122,9 +122,14 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
       final cfg = await BusinessPosApiService.fetchStoreConfig();
       if (!mounted) return;
       final nextName = _pickEffectiveCafeName(cfg?.storeName ?? '', _cafeName);
+      final cfgSlug = cfg?.cafeSlug.trim() ?? '';
+      final nextSlug = (cfgSlug.length >= 2 &&
+              !cfgSlug.toLowerCase().contains('bisnis123'))
+          ? sanitizeTableSlug(cfgSlug)
+          : sanitizeTableSlug(nextName);
       setState(() {
         _cafeName = nextName;
-        _cafeSlug = sanitizeTableSlug(nextName);
+        _cafeSlug = nextSlug;
       });
     } catch (_) {}
   }
@@ -150,12 +155,17 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
         storeName,
         ws.branding.cafeDisplayName,
       );
+      final cfgSlug = cfg?.cafeSlug.trim() ?? '';
       final rawSlug = ws.branding.cafeSlug.trim();
-      final isSlugPlaceholder = rawSlug.isEmpty ||
-          rawSlug.toLowerCase().contains('bisnis123');
-      final resolvedSlug = isSlugPlaceholder || resolvedName == storeName.trim()
-          ? sanitizeTableSlug(resolvedName)
-          : rawSlug;
+      final isCfgSlugValid =
+          cfgSlug.length >= 2 && !cfgSlug.toLowerCase().contains('bisnis123');
+      final isWsSlugValid =
+          rawSlug.length >= 2 && !rawSlug.toLowerCase().contains('bisnis123');
+      final resolvedSlug = isCfgSlugValid
+          ? sanitizeTableSlug(cfgSlug)
+          : (isWsSlugValid && resolvedName != storeName.trim()
+              ? sanitizeTableSlug(rawSlug)
+              : sanitizeTableSlug(resolvedName));
       setState(() {
         _cafeName = resolvedName;
         _cafeSlug = resolvedSlug;

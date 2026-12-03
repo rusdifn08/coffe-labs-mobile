@@ -10,7 +10,9 @@ class BusinessStoreConfig {
   final String ownerUserId;
   final String storeName;
   final String storeTagline;
+  final String cafeSlug;
   final String logoIconType; // 'flame_bean', 'royal_portafilter', 'v60_dripper', 'botanical_leaf', 'geometric_cup', 'steaming_pitcher'
+  final String customLogoUrl; // Data URI base64 PNG transparan, path lokal, atau URL logo toko
   final int aodGridColumns;
   final int aodGridRows;
   final String aodCardBorderColor;
@@ -24,7 +26,9 @@ class BusinessStoreConfig {
     required this.ownerUserId,
     required this.storeName,
     this.storeTagline = 'Dashboard Performa & Operasional Kedai',
+    this.cafeSlug = '',
     this.logoIconType = 'flame_bean',
+    this.customLogoUrl = '',
     this.aodGridColumns = 3,
     this.aodGridRows = 2,
     this.aodCardBorderColor = '#262626',
@@ -40,7 +44,9 @@ class BusinessStoreConfig {
       ownerUserId: json['owner_user_id']?.toString() ?? '',
       storeName: json['store_name']?.toString() ?? 'Coffee Labs Bar & Roastery',
       storeTagline: json['store_tagline']?.toString() ?? 'Dashboard Performa & Operasional Kedai',
+      cafeSlug: json['cafe_slug']?.toString() ?? '',
       logoIconType: json['logo_icon_type']?.toString() ?? 'flame_bean',
+      customLogoUrl: json['custom_logo_url']?.toString() ?? '',
       aodGridColumns: (json['aod_grid_columns'] as num?)?.toInt() ?? 3,
       aodGridRows: (json['aod_grid_rows'] as num?)?.toInt() ?? 2,
       aodCardBorderColor: json['aod_card_border_color']?.toString() ?? '#262626',
@@ -57,7 +63,9 @@ class BusinessStoreConfig {
       'owner_user_id': ownerUserId,
       'store_name': storeName,
       'store_tagline': storeTagline,
+      'cafe_slug': cafeSlug,
       'logo_icon_type': logoIconType,
+      'custom_logo_url': customLogoUrl,
       'aod_grid_columns': aodGridColumns,
       'aod_grid_rows': aodGridRows,
       'aod_card_border_color': aodCardBorderColor,
@@ -71,7 +79,9 @@ class BusinessStoreConfig {
   BusinessStoreConfig copyWith({
     String? storeName,
     String? storeTagline,
+    String? cafeSlug,
     String? logoIconType,
+    String? customLogoUrl,
     int? aodGridColumns,
     int? aodGridRows,
     String? aodCardBorderColor,
@@ -85,7 +95,9 @@ class BusinessStoreConfig {
       ownerUserId: ownerUserId,
       storeName: storeName ?? this.storeName,
       storeTagline: storeTagline ?? this.storeTagline,
+      cafeSlug: cafeSlug ?? this.cafeSlug,
       logoIconType: logoIconType ?? this.logoIconType,
+      customLogoUrl: customLogoUrl ?? this.customLogoUrl,
       aodGridColumns: aodGridColumns ?? this.aodGridColumns,
       aodGridRows: aodGridRows ?? this.aodGridRows,
       aodCardBorderColor: aodCardBorderColor ?? this.aodCardBorderColor,
@@ -125,6 +137,8 @@ class BusinessMenuItem {
   final bool showInAod; // Tampil di Mode Pajangan (AOD Display Pelanggan)
   final bool showInPos; // Tersedia untuk Transaksi Kasir POS
   final List<String> tags; // e.g. ['Best Seller', 'Signature', 'Seasonal']
+  final bool isDeleted;
+  final String? deletedAt;
 
   const BusinessMenuItem({
     required this.id,
@@ -142,6 +156,8 @@ class BusinessMenuItem {
     this.showInAod = true,
     this.showInPos = true,
     this.tags = const [],
+    this.isDeleted = false,
+    this.deletedAt,
   });
 
   String get formattedPrice {
@@ -166,6 +182,9 @@ class BusinessMenuItem {
     bool? showInAod,
     bool? showInPos,
     List<String>? tags,
+    bool? isDeleted,
+    String? deletedAt,
+    bool clearDeletedAt = false,
   }) {
     return BusinessMenuItem(
       id: id,
@@ -183,6 +202,8 @@ class BusinessMenuItem {
       showInAod: showInAod ?? this.showInAod,
       showInPos: showInPos ?? this.showInPos,
       tags: tags ?? this.tags,
+      isDeleted: isDeleted ?? this.isDeleted,
+      deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
     );
   }
 
@@ -203,6 +224,8 @@ class BusinessMenuItem {
       showInAod: json['show_in_aod'] != false,
       showInPos: json['show_in_pos'] != false,
       tags: (json['tags'] as List?)?.map((e) => e.toString()).toList() ?? const [],
+      isDeleted: json['is_deleted'] == true,
+      deletedAt: json['deleted_at']?.toString(),
     );
   }
 
@@ -223,6 +246,8 @@ class BusinessMenuItem {
       'show_in_aod': showInAod,
       'show_in_pos': showInPos,
       'tags': tags,
+      'is_deleted': isDeleted,
+      'deleted_at': deletedAt,
     };
   }
 }

@@ -19,9 +19,11 @@ import '../../seller_store/presentation/screens/seller_store_hub_screen.dart';
 import '../../table_qr_suite/presentation/screens/all_in_one_table_qr_studio_screen.dart';
 import '../../waiter_call/presentation/controllers/waiter_call_controller.dart';
 import '../../waiter_call/presentation/screens/waiter_call_studio_screen.dart';
+import '../models/business_enterprise_models.dart';
 import '../providers/business_enterprise_provider.dart';
 import '../services/business_stock_service.dart';
 import '../widgets/business_module_bottom_nav_bar.dart';
+import '../widgets/business_navbar_customizer_sheet.dart';
 import '../widgets/business_svg_icons.dart';
 import 'business_cashier_screen.dart';
 import 'business_dashboard_home_screen.dart';
@@ -55,7 +57,6 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
   BusinessStoreConfig _config = BusinessStoreConfig.defaultBarConfig();
   final _TabRebuildNotifier _tabRebuildNotifier = _TabRebuildNotifier();
   final GlobalKey<NavigatorState> _embeddedNavKey = GlobalKey<NavigatorState>();
-  bool _isNarrowViewport = false;
 
   @override
   void initState() {
@@ -96,7 +97,12 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
   }
 
   Widget _buildTabPage(int index) {
-    if (index > 4 && !_visitedTabs.contains(index)) {
+    final s = ref.read(businessEnterpriseProvider).settings;
+    final isNavPinned = index <= 4 ||
+        index == s.navSlotLeftIndex ||
+        index == s.navSlotCenterIndex ||
+        index == s.navSlotRightIndex;
+    if (!isNavPinned && !_visitedTabs.contains(index)) {
       return const SizedBox.shrink();
     }
     switch (index) {
@@ -137,7 +143,9 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
   }
 
   void _onTabSelected(int index) {
-    if (index == 2) {
+    final centerIdx =
+        ref.read(businessEnterpriseProvider).settings.navSlotCenterIndex;
+    if (index == centerIdx) {
       HapticFeedback.mediumImpact();
     } else {
       HapticFeedback.selectionClick();
@@ -153,7 +161,12 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
   void _navigateToModuleTab(int index) {
     final mq = MediaQuery.of(context);
     final useSideNav = mq.orientation == Orientation.landscape || mq.size.width >= 750;
-    if (useSideNav || index <= 4) {
+    final s = ref.read(businessEnterpriseProvider).settings;
+    final isNavbarSlot = index <= 4 ||
+        index == s.navSlotLeftIndex ||
+        index == s.navSlotCenterIndex ||
+        index == s.navSlotRightIndex;
+    if (useSideNav || isNavbarSlot) {
       _onTabSelected(index);
       return;
     }
@@ -220,13 +233,10 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
           listenable: _tabRebuildNotifier,
           builder: (_, _) {
             final allPages = List<Widget>.generate(14, _buildTabPage);
-            final visiblePages = _isNarrowViewport ? allPages.take(5).toList() : allPages;
-            final safeIndex = _isNarrowViewport
-                ? _currentIndex.clamp(0, 4)
-                : _currentIndex.clamp(0, visiblePages.length - 1);
+            final safeIndex = _currentIndex.clamp(0, allPages.length - 1);
             return IndexedStack(
               index: safeIndex,
-              children: visiblePages,
+              children: allPages,
             );
           },
         ),
@@ -240,7 +250,6 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
     final isLandscape = mediaQuery.orientation == Orientation.landscape;
     final isWide = mediaQuery.size.width >= 750;
     final useSideNav = isLandscape || isWide;
-    _isNarrowViewport = !useSideNav;
 
     final canExpand = mediaQuery.size.width >= 900;
     final isExpanded = canExpand && _sidebarExpanded;
@@ -736,6 +745,37 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
   }
 
   Widget _buildCustomElevatedNavBar() {
+    final entState = ref.watch(businessEnterpriseProvider);
+    final s = entState.settings;
+    final waiterCalls = ref.watch(
+      waiterCallControllerProvider.select((w) => w.activeCalls.length),
+    );
+    final leftSlot = BusinessNavSlotOption.byTabIndex(
+      s.navSlotLeftIndex,
+      fallbackIndex: 1,
+    );
+    final centerSlot = BusinessNavSlotOption.byTabIndex(
+      s.navSlotCenterIndex,
+      fallbackIndex: 2,
+    );
+    final rightSlot = BusinessNavSlotOption.byTabIndex(
+      s.navSlotRightIndex,
+      fallbackIndex: 3,
+    );
+
+    int badgeFor(int tabIdx) {
+      if (tabIdx == 1) return entState.parkedOrders.length;
+      if (tabIdx == 3) return _lowStockCount;
+      if (tabIdx == 6) return waiterCalls;
+      return 0;
+    }
+
+    Color badgeColorFor(int tabIdx) {
+      if (tabIdx == 6) return BusinessTheme.statusDanger;
+      if (tabIdx == 3) return BusinessTheme.statusWarning;
+      return BusinessTheme.goldAccent;
+    }
+
     return SafeArea(
       top: false,
       child: SizedBox(
@@ -761,25 +801,37 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
               child: Row(
                 children: [
                   _buildSideNavItem(
+                    btnKey: const Key('biz_bottom_nav_home'),
                     index: 0,
                     icon: CupertinoIcons.home,
                     activeIcon: CupertinoIcons.house_fill,
                     label: 'Home',
                   ),
                   _buildSideNavItem(
-                    index: 1,
-                    icon: CupertinoIcons.cart,
-                    activeIcon: CupertinoIcons.cart_fill,
-                    label: 'Kasir',
+                    btnKey: const Key('biz_bottom_nav_left'),
+                    index: leftSlot.tabIndex,
+                    icon: leftSlot.icon,
+                    activeIcon: leftSlot.activeIcon,
+                    label: leftSlot.label,
+                    badgeCount: badgeFor(leftSlot.tabIndex),
+                    badgeColor: badgeColorFor(leftSlot.tabIndex),
+                    onLongPress: () =>
+                        showBusinessNavbarCustomizerSheet(context),
                   ),
                   const SizedBox(width: 88),
                   _buildSideNavItem(
-                    index: 3,
-                    icon: CupertinoIcons.archivebox,
-                    activeIcon: CupertinoIcons.archivebox_fill,
-                    label: 'Stock',
+                    btnKey: const Key('biz_bottom_nav_right'),
+                    index: rightSlot.tabIndex,
+                    icon: rightSlot.icon,
+                    activeIcon: rightSlot.activeIcon,
+                    label: rightSlot.label,
+                    badgeCount: badgeFor(rightSlot.tabIndex),
+                    badgeColor: badgeColorFor(rightSlot.tabIndex),
+                    onLongPress: () =>
+                        showBusinessNavbarCustomizerSheet(context),
                   ),
                   _buildSideNavItem(
+                    btnKey: const Key('biz_bottom_nav_setting'),
                     index: 4,
                     icon: CupertinoIcons.gear_alt,
                     activeIcon: CupertinoIcons.gear_alt_fill,
@@ -790,7 +842,10 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
             ),
             Positioned(
               top: -24,
-              child: _buildElevatedDisplayButton(),
+              child: _buildElevatedCenterNavButton(
+                centerSlot,
+                badgeCount: badgeFor(centerSlot.tabIndex),
+              ),
             ),
           ],
         ),
@@ -798,56 +853,88 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
     );
   }
 
-  Widget _buildElevatedDisplayButton() {
-    final isSelected = _currentIndex == 2;
+  Widget _buildElevatedCenterNavButton(
+    BusinessNavSlotOption option, {
+    int badgeCount = 0,
+  }) {
+    final isSelected = _currentIndex == option.tabIndex;
 
     return GestureDetector(
-      onTap: () => _onTabSelected(2),
+      key: const Key('biz_bottom_nav_center'),
+      onTap: () => _onTabSelected(option.tabIndex),
+      onLongPress: () => showBusinessNavbarCustomizerSheet(context),
       behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 240),
-            curve: Curves.easeOutCubic,
-            width: 54,
-            height: 54,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isSelected
-                    ? const [Color(0xFFC26A1B), Color(0xFFF59E0B)]
-                    : const [Color(0xFF4E2710), Color(0xFF8D4925)],
-              ),
-              border: Border.all(color: Colors.white, width: 3),
-              boxShadow: [
-                BoxShadow(
-                  color: (isSelected
-                          ? BusinessTheme.goldAccent
-                          : BusinessTheme.espressoPrimary)
-                      .withValues(alpha: 0.3),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: isSelected
+                        ? const [Color(0xFFC26A1B), Color(0xFFF59E0B)]
+                        : const [Color(0xFF4E2710), Color(0xFF8D4925)],
+                  ),
+                  border: Border.all(color: Colors.white, width: 3),
+                  boxShadow: [
+                    BoxShadow(
+                      color: (isSelected
+                              ? BusinessTheme.goldAccent
+                              : BusinessTheme.espressoPrimary)
+                          .withValues(alpha: 0.3),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-            child: const Center(
-              child: Icon(
-                CupertinoIcons.tv_fill,
-                size: 24,
-                color: Colors.white,
+                child: Center(
+                  child: Icon(
+                    option.activeIcon,
+                    size: 24,
+                    color: Colors.white,
+                  ),
+                ),
               ),
-            ),
+              if (badgeCount > 0)
+                Positioned(
+                  right: 2,
+                  top: 2,
+                  child: Container(
+                    width: 11,
+                    height: 11,
+                    decoration: BoxDecoration(
+                      color: BusinessTheme.statusDanger,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(height: 6),
-          Text(
-            'Display',
-            style: TextStyle(
-              fontSize: 9.5,
-              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-              color: isSelected ? BusinessTheme.goldAccent : BusinessTheme.textMuted,
+          SizedBox(
+            width: 82,
+            child: Text(
+              option.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                color: isSelected
+                    ? BusinessTheme.goldAccent
+                    : BusinessTheme.textMuted,
+              ),
             ),
           ),
         ],
@@ -856,34 +943,68 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
   }
 
   Widget _buildSideNavItem({
+    Key? btnKey,
     required int index,
     required IconData icon,
     required IconData activeIcon,
     required String label,
+    int badgeCount = 0,
+    Color badgeColor = BusinessTheme.goldAccent,
+    VoidCallback? onLongPress,
   }) {
     final isSelected = _currentIndex == index;
 
     return Expanded(
       child: InkWell(
+        key: btnKey,
         onTap: () => _onTabSelected(index),
+        onLongPress: onLongPress,
         splashColor: BusinessTheme.goldAccent.withValues(alpha: 0.1),
         highlightColor: Colors.transparent,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const SizedBox(height: 6),
-            Icon(
-              isSelected ? activeIcon : icon,
-              size: 22,
-              color: isSelected ? BusinessTheme.goldAccent : BusinessTheme.textMuted,
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  isSelected ? activeIcon : icon,
+                  size: 22,
+                  color: isSelected
+                      ? BusinessTheme.goldAccent
+                      : BusinessTheme.textMuted,
+                ),
+                if (badgeCount > 0)
+                  Positioned(
+                    right: -5,
+                    top: -3,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: badgeColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
             ),
             const SizedBox(height: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
-                color: isSelected ? BusinessTheme.goldAccent : BusinessTheme.textMuted,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w500,
+                  color: isSelected
+                      ? BusinessTheme.goldAccent
+                      : BusinessTheme.textMuted,
+                ),
               ),
             ),
           ],

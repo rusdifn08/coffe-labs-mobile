@@ -1,3 +1,6 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+
 enum BusinessGridPreset { compact5x2, balanced4x3, spacious3x4 }
 
 enum BusinessCardStyle { minimalClean, softTint, outlinedPro }
@@ -97,6 +100,111 @@ class BusinessHomeCardPref {
   }
 }
 
+/// Metadata modul yang dapat dipasang pada slot kustom Navbar Bawah Mobile
+/// (`Kiri / Kasir`, `Tengah / Display`, `Kanan / Stock`). Slot 0 (`Home`)
+/// dan slot 4 (`Setting`) tetap menjadi jangkar navigasi utama.
+class BusinessNavSlotOption {
+  final int tabIndex;
+  final String label;
+  final IconData icon;
+  final IconData activeIcon;
+
+  const BusinessNavSlotOption({
+    required this.tabIndex,
+    required this.label,
+    required this.icon,
+    required this.activeIcon,
+  });
+
+  static const List<BusinessNavSlotOption> customizableModules = [
+    BusinessNavSlotOption(
+      tabIndex: 1,
+      label: 'Kasir',
+      icon: CupertinoIcons.cart,
+      activeIcon: CupertinoIcons.cart_fill,
+    ),
+    BusinessNavSlotOption(
+      tabIndex: 2,
+      label: 'Display',
+      icon: CupertinoIcons.tv,
+      activeIcon: CupertinoIcons.tv_fill,
+    ),
+    BusinessNavSlotOption(
+      tabIndex: 3,
+      label: 'Stock',
+      icon: CupertinoIcons.archivebox,
+      activeIcon: CupertinoIcons.archivebox_fill,
+    ),
+    BusinessNavSlotOption(
+      tabIndex: 5,
+      label: 'Live Brew',
+      icon: CupertinoIcons.flame,
+      activeIcon: CupertinoIcons.flame_fill,
+    ),
+    BusinessNavSlotOption(
+      tabIndex: 6,
+      label: 'Waiters',
+      icon: CupertinoIcons.bell,
+      activeIcon: CupertinoIcons.bell_fill,
+    ),
+    BusinessNavSlotOption(
+      tabIndex: 13,
+      label: 'Review',
+      icon: Icons.star_outline_rounded,
+      activeIcon: Icons.star_rounded,
+    ),
+    BusinessNavSlotOption(
+      tabIndex: 9,
+      label: 'QR 3-in-1',
+      icon: Icons.qr_code_2_outlined,
+      activeIcon: Icons.qr_code_2_rounded,
+    ),
+    BusinessNavSlotOption(
+      tabIndex: 7,
+      label: 'Keuangan',
+      icon: CupertinoIcons.chart_bar,
+      activeIcon: CupertinoIcons.chart_bar_alt_fill,
+    ),
+    BusinessNavSlotOption(
+      tabIndex: 8,
+      label: 'Radar',
+      icon: Icons.radar_outlined,
+      activeIcon: Icons.radar_rounded,
+    ),
+    BusinessNavSlotOption(
+      tabIndex: 10,
+      label: 'Seller Hub',
+      icon: Icons.storefront_outlined,
+      activeIcon: Icons.storefront_rounded,
+    ),
+    BusinessNavSlotOption(
+      tabIndex: 11,
+      label: 'Menu',
+      icon: CupertinoIcons.square_list,
+      activeIcon: CupertinoIcons.square_list_fill,
+    ),
+    BusinessNavSlotOption(
+      tabIndex: 12,
+      label: 'Recipes',
+      icon: CupertinoIcons.book,
+      activeIcon: CupertinoIcons.book_fill,
+    ),
+  ];
+
+  static BusinessNavSlotOption byTabIndex(
+    int tabIndex, {
+    int fallbackIndex = 2,
+  }) {
+    for (final opt in customizableModules) {
+      if (opt.tabIndex == tabIndex) return opt;
+    }
+    for (final opt in customizableModules) {
+      if (opt.tabIndex == fallbackIndex) return opt;
+    }
+    return customizableModules[1];
+  }
+}
+
 class BusinessEnterpriseSettings {
   static const List<String> allBuiltInMenuCategories = [
     'Coffee',
@@ -143,6 +251,10 @@ class BusinessEnterpriseSettings {
   final bool showOperationalInsights;
   final bool compactCardGrid;
   final bool showKpiStrip;
+  final bool showKpiOmset;
+  final bool showKpiTransaksi;
+  final bool showKpiCup;
+  final bool showKpiRataRata;
   final bool showCardMetric;
   final BusinessGridPreset gridPreset;
   final BusinessCardStyle cardStyle;
@@ -153,6 +265,9 @@ class BusinessEnterpriseSettings {
   final double posCartWidthPercent;
   final List<String> enabledMenuCategories;
   final List<String> customMenuCategories;
+  final int navSlotLeftIndex;
+  final int navSlotCenterIndex;
+  final int navSlotRightIndex;
 
   const BusinessEnterpriseSettings({
     this.dailyTargetRp = 2000000,
@@ -169,6 +284,10 @@ class BusinessEnterpriseSettings {
     this.showOperationalInsights = false,
     this.compactCardGrid = true,
     this.showKpiStrip = true,
+    this.showKpiOmset = true,
+    this.showKpiTransaksi = true,
+    this.showKpiCup = true,
+    this.showKpiRataRata = true,
     this.showCardMetric = true,
     this.gridPreset = BusinessGridPreset.compact5x2,
     this.cardStyle = BusinessCardStyle.minimalClean,
@@ -179,6 +298,9 @@ class BusinessEnterpriseSettings {
     this.posCartWidthPercent = 0.38,
     this.enabledMenuCategories = defaultEnabledMenuCategories,
     this.customMenuCategories = const [],
+    this.navSlotLeftIndex = 1,
+    this.navSlotCenterIndex = 2,
+    this.navSlotRightIndex = 3,
   });
 
   List<String> get availableMenuCategories {
@@ -192,6 +314,13 @@ class BusinessEnterpriseSettings {
       }
     }
     return out.isEmpty ? defaultEnabledMenuCategories : out;
+  }
+
+  static int _sanitizeNavSlotIndex(int raw, int fallback) {
+    for (final opt in BusinessNavSlotOption.customizableModules) {
+      if (opt.tabIndex == raw) return raw;
+    }
+    return fallback;
   }
 
   BusinessEnterpriseSettings copyWith({
@@ -209,6 +338,10 @@ class BusinessEnterpriseSettings {
     bool? showOperationalInsights,
     bool? compactCardGrid,
     bool? showKpiStrip,
+    bool? showKpiOmset,
+    bool? showKpiTransaksi,
+    bool? showKpiCup,
+    bool? showKpiRataRata,
     bool? showCardMetric,
     BusinessGridPreset? gridPreset,
     BusinessCardStyle? cardStyle,
@@ -219,6 +352,9 @@ class BusinessEnterpriseSettings {
     double? posCartWidthPercent,
     List<String>? enabledMenuCategories,
     List<String>? customMenuCategories,
+    int? navSlotLeftIndex,
+    int? navSlotCenterIndex,
+    int? navSlotRightIndex,
   }) {
     return BusinessEnterpriseSettings(
       dailyTargetRp: dailyTargetRp ?? this.dailyTargetRp,
@@ -236,6 +372,10 @@ class BusinessEnterpriseSettings {
           showOperationalInsights ?? this.showOperationalInsights,
       compactCardGrid: compactCardGrid ?? this.compactCardGrid,
       showKpiStrip: showKpiStrip ?? this.showKpiStrip,
+      showKpiOmset: showKpiOmset ?? this.showKpiOmset,
+      showKpiTransaksi: showKpiTransaksi ?? this.showKpiTransaksi,
+      showKpiCup: showKpiCup ?? this.showKpiCup,
+      showKpiRataRata: showKpiRataRata ?? this.showKpiRataRata,
       showCardMetric: showCardMetric ?? this.showCardMetric,
       gridPreset: gridPreset ?? this.gridPreset,
       cardStyle: cardStyle ?? this.cardStyle,
@@ -247,6 +387,18 @@ class BusinessEnterpriseSettings {
           (posCartWidthPercent ?? this.posCartWidthPercent).clamp(0.28, 0.48),
       enabledMenuCategories: enabledMenuCategories ?? this.enabledMenuCategories,
       customMenuCategories: customMenuCategories ?? this.customMenuCategories,
+      navSlotLeftIndex: _sanitizeNavSlotIndex(
+        navSlotLeftIndex ?? this.navSlotLeftIndex,
+        1,
+      ),
+      navSlotCenterIndex: _sanitizeNavSlotIndex(
+        navSlotCenterIndex ?? this.navSlotCenterIndex,
+        2,
+      ),
+      navSlotRightIndex: _sanitizeNavSlotIndex(
+        navSlotRightIndex ?? this.navSlotRightIndex,
+        3,
+      ),
     );
   }
 
@@ -265,6 +417,10 @@ class BusinessEnterpriseSettings {
         'showOperationalInsights': showOperationalInsights,
         'compactCardGrid': compactCardGrid,
         'showKpiStrip': showKpiStrip,
+        'showKpiOmset': showKpiOmset,
+        'showKpiTransaksi': showKpiTransaksi,
+        'showKpiCup': showKpiCup,
+        'showKpiRataRata': showKpiRataRata,
         'showCardMetric': showCardMetric,
         'gridPreset': gridPreset.name,
         'cardStyle': cardStyle.name,
@@ -275,6 +431,9 @@ class BusinessEnterpriseSettings {
         'posCartWidthPercent': posCartWidthPercent,
         'enabledMenuCategories': enabledMenuCategories,
         'customMenuCategories': customMenuCategories,
+        'navSlotLeftIndex': navSlotLeftIndex,
+        'navSlotCenterIndex': navSlotCenterIndex,
+        'navSlotRightIndex': navSlotRightIndex,
       };
 
   static T _parseEnum<T extends Enum>(
@@ -330,6 +489,10 @@ class BusinessEnterpriseSettings {
       showOperationalInsights: json['showOperationalInsights'] == true,
       compactCardGrid: json['compactCardGrid'] != false,
       showKpiStrip: json['showKpiStrip'] != false,
+      showKpiOmset: json['showKpiOmset'] != false,
+      showKpiTransaksi: json['showKpiTransaksi'] != false,
+      showKpiCup: json['showKpiCup'] != false,
+      showKpiRataRata: json['showKpiRataRata'] != false,
       showCardMetric: json['showCardMetric'] != false,
       gridPreset: _parseEnum(
         BusinessGridPreset.values,
@@ -354,6 +517,18 @@ class BusinessEnterpriseSettings {
           ((json['posCartWidthPercent'] as num?)?.toDouble() ?? 0.38).clamp(0.28, 0.48),
       enabledMenuCategories: enabledCats,
       customMenuCategories: customCats,
+      navSlotLeftIndex: _sanitizeNavSlotIndex(
+        (json['navSlotLeftIndex'] as num?)?.toInt() ?? 1,
+        1,
+      ),
+      navSlotCenterIndex: _sanitizeNavSlotIndex(
+        (json['navSlotCenterIndex'] as num?)?.toInt() ?? 2,
+        2,
+      ),
+      navSlotRightIndex: _sanitizeNavSlotIndex(
+        (json['navSlotRightIndex'] as num?)?.toInt() ?? 3,
+        3,
+      ),
     );
   }
 }

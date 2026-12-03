@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:coffee_hub_mobile/core/network/rust_api_client.dart';
 import 'package:coffee_hub_mobile/core/storage/user_scoped_storage.dart';
 import 'package:coffee_hub_mobile/features/business_pos/models/business_enterprise_models.dart';
@@ -7,13 +8,20 @@ import 'package:coffee_hub_mobile/features/business_pos/screens/business_dashboa
 import 'package:coffee_hub_mobile/features/business_pos/screens/business_finance_screen.dart';
 import 'package:coffee_hub_mobile/features/business_pos/screens/business_main_layout.dart';
 import 'package:coffee_hub_mobile/features/business_pos/services/business_stock_service.dart';
+import 'package:coffee_hub_mobile/features/business_pos/services/store_logo_bg_remover_service.dart';
+import 'package:coffee_hub_mobile/features/business_pos/widgets/business_navbar_customizer_sheet.dart';
+import 'package:coffee_hub_mobile/features/business_pos/widgets/business_store_profile_dialog.dart';
+import 'package:coffee_hub_mobile/features/live_brew/presentation/controllers/live_brew_mirror_controller.dart';
+import 'package:coffee_hub_mobile/features/table_qr_suite/presentation/controllers/table_qr_suite_controller.dart';
 import 'package:coffee_hub_mobile/features/waiter_call/presentation/screens/waiter_call_studio_screen.dart';
+import 'package:coffee_hub_mobile/models/business_pos_models.dart';
 import 'package:coffee_hub_mobile/repositories/auth_repository.dart';
 import 'package:coffee_hub_mobile/services/auth_service.dart';
 import 'package:coffee_hub_mobile/theme/business_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeAuthRustApiClient extends Fake implements RustApiClient {
@@ -359,6 +367,289 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('waiter_nav_settings')));
         await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    test(
+      'StoreLogoBgRemoverService removes solid red, dark navy & white-framed colored card backgrounds cleanly',
+      () async {
+        // 1. White outer rounded margin + Red card + Yellow/White center logo (LEGO sticker scenario)
+        final framed = img.Image(width: 80, height: 80);
+        img.fill(framed, color: img.ColorRgb8(255, 255, 255));
+        for (var y = 6; y < 74; y++) {
+          for (var x = 6; x < 74; x++) {
+            framed.setPixelRgb(x, y, 210, 16, 18); // Red card background
+          }
+        }
+        for (var y = 26; y < 54; y++) {
+          for (var x = 22; x < 58; x++) {
+            framed.setPixelRgb(x, y, 255, 215, 0); // Gold/Yellow inner logo
+          }
+        }
+        final resFramed = await StoreLogoBgRemoverService.processLogoBytes(
+          Uint8List.fromList(img.encodePng(framed)),
+          removeBackground: true,
+          tolerance: 42,
+        );
+        expect(resFramed.backgroundRemoved, isTrue);
+        final outFramed = img.decodePng(resFramed.pngBytes)!;
+        expect(outFramed.getPixel(1, 1).a, 0);
+        // Center logo stays fully opaque and tight-cropped cleanly
+        expect(
+          outFramed.getPixel(outFramed.width ~/ 2, outFramed.height ~/ 2).a,
+          greaterThan(230),
+        );
+        // Trimmed result should be mostly yellow inner logo, not a huge 80px red square
+        final centerPixel = outFramed.getPixel(
+          outFramed.width ~/ 2,
+          outFramed.height ~/ 2,
+        );
+        expect(centerPixel.g, greaterThan(180));
+
+        // 2. Dark navy studio backdrop around bright white icon
+        final darkBg = img.Image(width: 64, height: 64);
+        img.fill(darkBg, color: img.ColorRgb8(18, 28, 54));
+        for (var y = 20; y < 44; y++) {
+          for (var x = 20; x < 44; x++) {
+            darkBg.setPixelRgb(x, y, 250, 248, 240);
+          }
+        }
+        final resDark = await StoreLogoBgRemoverService.processLogoBytes(
+          Uint8List.fromList(img.encodePng(darkBg)),
+          removeBackground: true,
+          tolerance: 42,
+        );
+        expect(resDark.backgroundRemoved, isTrue);
+        final outDark = img.decodePng(resDark.pngBytes)!;
+        expect(outDark.getPixel(0, 0).a, 0);
+        expect(outDark.getPixel(outDark.width ~/ 2, outDark.height ~/ 2).a, 255);
+      },
+    );
+
+    testWidgets(
+      'Mobile portrait Home hides Mode Personal text & toggles KPI cards cleanly without overflow',
+      (tester) async {
+        await _seedAuthUser('rusdifn08', id: 'demo_rusdi');
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: Scaffold(body: BusinessDashboardHomeScreen()),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // Portrait phone shows only Mode Personal icon (no text cluttering store name)
+        expect(find.byKey(const Key('biz_home_personal_mode_btn')), findsOneWidget);
+        expect(find.text('Mode Personal'), findsNothing);
+
+        // All 4 KPI cards initially visible
+        expect(find.text('OMSET HARI INI'), findsOneWidget);
+        expect(find.text('Transaksi'), findsOneWidget);
+        expect(find.text('Cup Kopi'), findsOneWidget);
+        expect(find.text('Rata-rata'), findsOneWidget);
+
+        // Hide only Omset & Rata-rata individually via settings
+        final cur = container.read(businessEnterpriseProvider).settings;
+        await container.read(businessEnterpriseProvider.notifier).updateSettings(
+              cur.copyWith(showKpiOmset: false, showKpiRataRata: false),
+            );
+        await tester.pumpAndSettle();
+        expect(find.text('OMSET HARI INI'), findsNothing);
+        expect(find.text('Rata-rata'), findsNothing);
+        expect(find.text('Transaksi'), findsOneWidget);
+        expect(find.text('Cup Kopi'), findsOneWidget);
+
+        // 1-tap toggle KPI visibility button hides remaining KPIs
+        await tester.tap(find.byKey(const Key('biz_home_toggle_kpi_btn')));
+        await tester.pumpAndSettle();
+        expect(find.text('Transaksi'), findsNothing);
+        expect(find.text('Cup Kopi'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'BusinessStoreProfileDialog hides Upload Foto Toko/Cutout labels, uses icon-only emblems & supports Link Tetap vs Re-Link & Save',
+      (tester) async {
+        await _seedAuthUser('cafe_real', id: 'biz_owner_1');
+        tester.view.physicalSize = const Size(420, 820);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        BusinessStoreConfig? result;
+        const baseConfig = BusinessStoreConfig(
+          id: 'st-1',
+          ownerUserId: 'biz_owner_1',
+          storeName: 'Fugol Coffee',
+          cafeSlug: 'fugol-coffee',
+          storeTagline: 'Specialty Slow Bar',
+        );
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              home: Scaffold(
+                body: Consumer(
+                  builder: (ctx, ref, _) => Center(
+                    child: ElevatedButton(
+                      key: const Key('open_profile_test_btn'),
+                      onPressed: () async {
+                        result = await showBusinessStoreProfileDialog(
+                          ctx,
+                          ref: ref,
+                          currentConfig: baseConfig,
+                        );
+                      },
+                      child: const Text('Open'),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('open_profile_test_btn')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Upload Foto Toko'), findsNothing);
+        expect(find.text('Roast Flame & Bean'), findsNothing);
+        expect(find.text('Remove Background'), findsOneWidget);
+        expect(find.textContaining('Cutout'), findsNothing);
+        expect(find.byKey(const Key('profile_upload_photo_btn')), findsOneWidget);
+        expect(find.byKey(const Key('profile_emblem_roaster_drum')), findsOneWidget);
+
+        // Edit cafe name -> triggers Re-Link vs Link Tetap confirmation dialog
+        await tester.enterText(find.byType(TextField).first, 'Kopi Senja Baru');
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.byKey(const Key('profile_save_btn')));
+        await tester.tap(find.byKey(const Key('profile_save_btn')));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('profile_link_change_dialog')), findsOneWidget);
+        expect(find.byKey(const Key('profile_confirm_keep_link_btn')), findsOneWidget);
+        expect(find.byKey(const Key('profile_confirm_relink_btn')), findsOneWidget);
+
+        // Choose Link Tetap -> name updates while slug stays fugol-coffee!
+        await tester.tap(find.byKey(const Key('profile_confirm_keep_link_btn')));
+        await tester.pumpAndSettle();
+
+        expect(result?.storeName, 'Kopi Senja Baru');
+        expect(result?.cafeSlug, 'fugol-coffee');
+        expect(container.read(liveBrewMirrorProvider).branding?.cafeDisplayName, 'Kopi Senja Baru');
+        expect(container.read(liveBrewMirrorProvider).branding?.cafeSlug, 'fugol-coffee');
+        expect(container.read(tableQrSuiteProvider).config.cafeSlug, 'fugol-coffee');
+
+        // Re-open -> change name again & choose Re-Link & Save -> slug updates to roastery-senja!
+        await tester.tap(find.byKey(const Key('open_profile_test_btn')));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).first, 'Roastery Senja');
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.byKey(const Key('profile_save_btn')));
+        await tester.tap(find.byKey(const Key('profile_save_btn')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('profile_confirm_relink_btn')));
+        await tester.pumpAndSettle();
+
+        expect(result?.storeName, 'Roastery Senja');
+        expect(result?.cafeSlug, 'roastery-senja');
+        expect(container.read(liveBrewMirrorProvider).branding?.cafeSlug, 'roastery-senja');
+        expect(container.read(tableQrSuiteProvider).config.cafeSlug, 'roastery-senja');
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'BusinessMainLayout mobile bottom navbar customizes Left (Kasir), Center (Display) & Right (Stock) freely to Live Brew / Radar / Review at 360x780',
+      (tester) async {
+        await _seedAuthUser('rusdifn08', id: 'demo_rusdi');
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: BusinessMainLayout(initialTabIndex: 0),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // Open Atur Navbar customizer sheet via context on BusinessMainLayout
+        final layoutCtx = tester.element(find.byType(BusinessMainLayout));
+        showBusinessNavbarCustomizerSheet(layoutCtx);
+        await tester.pumpAndSettle();
+
+        // Assign Center Notch -> Live Brew (tabIndex 5)
+        await tester.tap(find.byKey(const Key('nav_custom_mod_5')));
+        await tester.pumpAndSettle();
+
+        // Assign Left slot -> Radar (tabIndex 8)
+        await tester.tap(find.byKey(const Key('nav_custom_slot_left')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('nav_custom_mod_8')));
+        await tester.pumpAndSettle();
+
+        // Assign Right slot -> Review (tabIndex 13)
+        await tester.tap(find.byKey(const Key('nav_custom_slot_right')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('nav_custom_mod_13')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('nav_custom_done_btn')));
+        await tester.pumpAndSettle();
+
+        // Verify navbar labels updated cleanly without overflow
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('biz_bottom_nav_center')),
+            matching: find.text('Live Brew'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('biz_bottom_nav_left')),
+            matching: find.text('Radar'),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('biz_bottom_nav_right')),
+            matching: find.text('Review'),
+          ),
+          findsOneWidget,
+        );
+
+        // Tapping Center (Live Brew) switches directly into CustomerLiveBrewTrackerScreen!
+        await tester.tap(find.byKey(const Key('biz_bottom_nav_center')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.text('QR Meja'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

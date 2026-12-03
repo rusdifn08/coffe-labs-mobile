@@ -9,12 +9,18 @@ import '../models/business_pos_models.dart';
 import 'auth_service.dart';
 
 class BusinessPosApiService {
+  static final ValueNotifier<int> menuChangeNotifier = ValueNotifier<int>(0);
+  static final ValueNotifier<int> storeConfigChangeNotifier = ValueNotifier<int>(0);
+
   static const String _localCustomMenuBaseKey =
       'coffe_labs_business_custom_menu_items_json_v2';
   static const String _localDeletedMenuIdsBaseKey =
       'coffe_labs_business_deleted_menu_ids_v2';
+  static const String _localTrashMenuBaseKey =
+      'coffe_labs_business_trash_menu_items_json_v1';
   static const String _storeConfigPrefsBaseKey =
       'coffe_labs_business_store_config_json_v2';
+  static final Map<String, BusinessMenuItem> _lastFetchedById = {};
 
   static Future<String> _scopedKey(String baseKey) async {
     final user = await AuthService.getCurrentUser();
@@ -71,6 +77,7 @@ class BusinessPosApiService {
   }
 
   static Future<BusinessStoreConfig?> fetchStoreConfig() async {
+    final local = await loadLocalStoreConfig();
     try {
       final baseUrl = await AuthService.getBaseUrl();
       final token = await AuthService.getToken();
@@ -82,7 +89,18 @@ class BusinessPosApiService {
 
         if (res.statusCode == 200) {
           final data = json.decode(res.body)['data'];
-          final conf = BusinessStoreConfig.fromJson(data);
+          var conf = BusinessStoreConfig.fromJson(data);
+          // Pertahankan foto profil toko custom (data URI / upload lokal) & cafeSlug tetap bila backend belum menyimpan field ini
+          if (conf.customLogoUrl.isEmpty &&
+              local != null &&
+              local.customLogoUrl.isNotEmpty) {
+            conf = conf.copyWith(customLogoUrl: local.customLogoUrl);
+          }
+          if (conf.cafeSlug.isEmpty &&
+              local != null &&
+              local.cafeSlug.isNotEmpty) {
+            conf = conf.copyWith(cafeSlug: local.cafeSlug);
+          }
           await _saveLocalStoreConfig(conf);
           return conf;
         }
@@ -92,7 +110,6 @@ class BusinessPosApiService {
     }
 
     // Fallback to local persisted config
-    final local = await loadLocalStoreConfig();
     return local ?? await _defaultConfigForCurrentUser();
   }
 
@@ -127,7 +144,13 @@ class BusinessPosApiService {
     final updated = current.copyWith(
       storeName: payload['store_name']?.toString() ?? current.storeName,
       storeTagline: payload['store_tagline']?.toString() ?? current.storeTagline,
+      cafeSlug: payload.containsKey('cafe_slug')
+          ? (payload['cafe_slug']?.toString() ?? '')
+          : current.cafeSlug,
       logoIconType: payload['logo_icon_type']?.toString() ?? current.logoIconType,
+      customLogoUrl: payload.containsKey('custom_logo_url')
+          ? (payload['custom_logo_url']?.toString() ?? '')
+          : current.customLogoUrl,
       aodGridColumns: (payload['aod_grid_columns'] as num?)?.toInt() ?? current.aodGridColumns,
       aodGridRows: (payload['aod_grid_rows'] as num?)?.toInt() ?? current.aodGridRows,
       aodCardBorderColor: payload['aod_card_border_color']?.toString() ?? current.aodCardBorderColor,
@@ -137,8 +160,19 @@ class BusinessPosApiService {
       pixelShiftEnabled: payload.containsKey('pixel_shift_enabled') ? (payload['pixel_shift_enabled'] as bool?) : current.pixelShiftEnabled,
     );
     await _saveLocalStoreConfig(updated);
+    storeConfigChangeNotifier.value++;
+
+    final isFlutterTest =
+        !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+    if (isFlutterTest) {
+      return updated;
+    }
 
     try {
+      final token = await AuthService.getToken();
+      if (token == null || token.isEmpty) {
+        return updated;
+      }
       final baseUrl = await AuthService.getBaseUrl();
       final uri = Uri.parse('$baseUrl/api/v1/business/config');
       final res = await http.put(
@@ -149,8 +183,17 @@ class BusinessPosApiService {
 
       if (res.statusCode == 200) {
         final data = json.decode(res.body)['data'];
-        final serverConf = BusinessStoreConfig.fromJson(data);
+        var serverConf = BusinessStoreConfig.fromJson(data);
+        if (payload.containsKey('custom_logo_url') ||
+            (serverConf.customLogoUrl.isEmpty && updated.customLogoUrl.isNotEmpty)) {
+          serverConf = serverConf.copyWith(customLogoUrl: updated.customLogoUrl);
+        }
+        if (payload.containsKey('cafe_slug') ||
+            (serverConf.cafeSlug.isEmpty && updated.cafeSlug.isNotEmpty)) {
+          serverConf = serverConf.copyWith(cafeSlug: updated.cafeSlug);
+        }
         await _saveLocalStoreConfig(serverConf);
+        storeConfigChangeNotifier.value++;
         return serverConf;
       }
     } catch (e) {
@@ -181,43 +224,67 @@ class BusinessPosApiService {
       debugPrint('Error fetching menu list from server: $e');
     }
 
-    final isDemo = await BusinessDemoPolicy.isDemoAccount();
     final localCustom = await loadLocalMenuItems();
     final deletedIds = await loadDeletedMenuIds();
 
-    // 1. Menu fallback contoh HANYA diberikan untuk akun demo `rusdifn08`.
+    // Gabungkan menu real dari server & perubahan lokal tanpa data dummy
     final Map<String, BusinessMenuItem> merged = {};
-    if (isDemo) {
-      for (final baseItem in _getFallbackMenuItems()) {
-        if (!deletedIds.contains(baseItem.id)) {
-          merged[baseItem.id] = baseItem;
-        }
-      }
-    }
-
-    // 2. Gabungkan katalog menu dari database PostgreSQL server
     for (final serverItem in serverItems) {
-      if (!deletedIds.contains(serverItem.id)) {
+      if (!deletedIds.contains(serverItem.id) && !serverItem.isDeleted) {
         merged[serverItem.id] = serverItem;
       }
     }
 
-    // 3. Terapkan custom & offline edits dari local storage
+    // Terapkan custom & offline edits dari local storage
     for (final localItem in localCustom) {
-      if (!deletedIds.contains(localItem.id)) {
+      if (!deletedIds.contains(localItem.id) && !localItem.isDeleted) {
         merged[localItem.id] = localItem;
       }
     }
 
     final result = merged.values.toList();
-    // Urutkan berdasarkan displayOrder, lalu nama menu
     result.sort((a, b) {
       final cmp = a.displayOrder.compareTo(b.displayOrder);
       if (cmp != 0) return cmp;
       return a.name.compareTo(b.name);
     });
 
+    for (final item in result) {
+      _lastFetchedById[item.id] = item;
+    }
+
     return result;
+  }
+
+  static Future<List<BusinessMenuItem>> loadTrashMenuItems() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = await _scopedKey(_localTrashMenuBaseKey);
+      final raw = prefs.getString(key);
+      if (raw != null && raw.isNotEmpty) {
+        final list = json.decode(raw) as List;
+        final items = list
+            .map((e) => BusinessMenuItem.fromJson(e as Map<String, dynamic>))
+            .map((e) => e.copyWith(isDeleted: true))
+            .toList();
+        items.sort((a, b) => (b.deletedAt ?? '').compareTo(a.deletedAt ?? ''));
+        return items;
+      }
+    } catch (e) {
+      debugPrint('Error reading trash menu cache: $e');
+    }
+    return [];
+  }
+
+  static Future<void> _saveTrashMenuItems(List<BusinessMenuItem> items) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = await _scopedKey(_localTrashMenuBaseKey);
+      final jsonList = items.map((i) => i.toJson()).toList();
+      await prefs.setString(key, json.encode(jsonList));
+    } catch (e) {
+      debugPrint('Error saving trash menu cache: $e');
+    }
   }
 
   static Future<List<BusinessMenuItem>> loadLocalMenuItems() async {
@@ -301,11 +368,26 @@ class BusinessPosApiService {
     currentLocal.removeWhere((existing) => existing.id == item.id);
     currentLocal.insert(0, item);
     await _saveLocalMenuItems(currentLocal);
+    _lastFetchedById[item.id] = item;
+    menuChangeNotifier.value++;
 
     return item;
   }
 
-  static Future<bool> deleteMenuItem(String id) async {
+  /// Soft Delete menu: memindahkan item ke Tempat Sampah agar dapat dipulihkan,
+  /// sekaligus menyembunyikannya secara instan dari Kasir POS & Display AOD.
+  static Future<bool> deleteMenuItem(
+    String id, {
+    BusinessMenuItem? itemSnapshot,
+  }) async {
+    final currentLocal = await loadLocalMenuItems();
+    BusinessMenuItem? snapshot = itemSnapshot;
+    final localIdx = currentLocal.indexWhere((i) => i.id == id);
+    if (localIdx >= 0) {
+      snapshot ??= currentLocal[localIdx];
+    }
+    snapshot ??= _lastFetchedById[id];
+
     try {
       final baseUrl = await AuthService.getBaseUrl();
       final uri = Uri.parse('$baseUrl/api/v1/business/menu/$id');
@@ -314,7 +396,99 @@ class BusinessPosApiService {
       debugPrint('Error deleting menu item on server: $e');
     }
 
-    // Tandai id terhapus secara permanen di cache lokal
+    final deletedIds = await loadDeletedMenuIds();
+    deletedIds.add(id);
+    await _saveDeletedMenuIds(deletedIds);
+
+    currentLocal.removeWhere((i) => i.id == id);
+    await _saveLocalMenuItems(currentLocal);
+    _lastFetchedById.remove(id);
+
+    if (snapshot != null) {
+      final trash = await loadTrashMenuItems();
+      trash.removeWhere((i) => i.id == id);
+      trash.insert(
+        0,
+        snapshot.copyWith(
+          isDeleted: true,
+          deletedAt: DateTime.now().toIso8601String(),
+        ),
+      );
+      await _saveTrashMenuItems(trash);
+    }
+
+    menuChangeNotifier.value++;
+    return true;
+  }
+
+  /// Memulihkan menu dari Tempat Sampah kembali ke katalog Kasir & Display AOD.
+  static Future<BusinessMenuItem?> restoreMenuItem(String id) async {
+    final trash = await loadTrashMenuItems();
+    final idx = trash.indexWhere((i) => i.id == id);
+    if (idx < 0) return null;
+
+    final trashed = trash.removeAt(idx);
+    await _saveTrashMenuItems(trash);
+
+    final deletedIds = await loadDeletedMenuIds();
+    deletedIds.remove(id);
+    await _saveDeletedMenuIds(deletedIds);
+
+    var restored = trashed.copyWith(isDeleted: false, clearDeletedAt: true);
+    try {
+      final baseUrl = await AuthService.getBaseUrl();
+      final uri = Uri.parse('$baseUrl/api/v1/business/menu');
+      final res = await http
+          .post(
+            uri,
+            headers: await _headers(),
+            body: json.encode({
+              'name': restored.name,
+              'description': restored.description,
+              'category': restored.category,
+              'price_cents': restored.priceCents,
+              'currency': restored.currency,
+              'asset_url': restored.assetUrl,
+              'asset_format': restored.assetFormat,
+              'display_order': restored.displayOrder,
+              'is_available': restored.isAvailable,
+              'show_in_aod': restored.showInAod,
+              'show_in_pos': restored.showInPos,
+              'tags': restored.tags,
+            }),
+          )
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode == 200 || res.statusCode == 201) {
+        final data = json.decode(res.body)['data'];
+        if (data is Map<String, dynamic>) {
+          restored = BusinessMenuItem.fromJson(data).copyWith(
+            showInAod: restored.showInAod,
+            showInPos: restored.showInPos,
+            isDeleted: false,
+            clearDeletedAt: true,
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('Error restoring menu item to server: $e');
+    }
+
+    final currentLocal = await loadLocalMenuItems();
+    currentLocal.removeWhere((e) => e.id == restored.id || e.id == id);
+    currentLocal.insert(0, restored);
+    await _saveLocalMenuItems(currentLocal);
+    _lastFetchedById[restored.id] = restored;
+
+    menuChangeNotifier.value++;
+    return restored;
+  }
+
+  /// Menghapus permanen item dari Tempat Sampah.
+  static Future<bool> permanentDeleteMenuItem(String id) async {
+    final trash = await loadTrashMenuItems();
+    trash.removeWhere((i) => i.id == id);
+    await _saveTrashMenuItems(trash);
+
     final deletedIds = await loadDeletedMenuIds();
     deletedIds.add(id);
     await _saveDeletedMenuIds(deletedIds);
@@ -322,6 +496,9 @@ class BusinessPosApiService {
     final currentLocal = await loadLocalMenuItems();
     currentLocal.removeWhere((i) => i.id == id);
     await _saveLocalMenuItems(currentLocal);
+    _lastFetchedById.remove(id);
+
+    menuChangeNotifier.value++;
     return true;
   }
 
@@ -342,7 +519,7 @@ class BusinessPosApiService {
     final index = currentLocal.indexWhere((i) => i.id == id);
     if (index >= 0) {
       final old = currentLocal[index];
-      currentLocal[index] = old.copyWith(
+      final updated = old.copyWith(
         name: payload['name']?.toString() ?? old.name,
         description: payload['description']?.toString() ?? old.description,
         priceCents: (payload['price_cents'] as num?)?.toInt() ?? old.priceCents,
@@ -354,23 +531,21 @@ class BusinessPosApiService {
         isAvailable: payload.containsKey('is_available') ? (payload['is_available'] as bool?) : old.isAvailable,
         displayOrder: (payload['display_order'] as num?)?.toInt() ?? old.displayOrder,
       );
+      currentLocal[index] = updated;
+      _lastFetchedById[id] = updated;
     } else {
-      // Jika item adalah fallback default yang belum disimpan di localCustom
-      final fallbackList = _getFallbackMenuItems();
-      final baseItem = fallbackList.firstWhere(
-        (b) => b.id == id,
-        orElse: () => BusinessMenuItem(
-          id: id,
-          storeId: 'active_store',
-          name: payload['name']?.toString() ?? 'Menu Item',
-          description: payload['description']?.toString() ?? '',
-          category: payload['category']?.toString() ?? 'Signature Coffee',
-          priceCents: (payload['price_cents'] as num?)?.toInt() ?? 35000,
-          currency: payload['currency']?.toString() ?? 'IDR',
-          assetUrl: payload['asset_url']?.toString() ?? '',
-          assetFormat: payload['asset_format']?.toString() ?? 'PNG',
-        ),
-      );
+      final baseItem = _lastFetchedById[id] ??
+          BusinessMenuItem(
+            id: id,
+            storeId: 'active_store',
+            name: payload['name']?.toString() ?? 'Menu Item',
+            description: payload['description']?.toString() ?? '',
+            category: payload['category']?.toString() ?? 'Signature Coffee',
+            priceCents: (payload['price_cents'] as num?)?.toInt() ?? 35000,
+            currency: payload['currency']?.toString() ?? 'IDR',
+            assetUrl: payload['asset_url']?.toString() ?? '',
+            assetFormat: payload['asset_format']?.toString() ?? 'PNG',
+          );
       final updated = baseItem.copyWith(
         name: payload['name']?.toString() ?? baseItem.name,
         description: payload['description']?.toString() ?? baseItem.description,
@@ -384,8 +559,10 @@ class BusinessPosApiService {
         displayOrder: (payload['display_order'] as num?)?.toInt() ?? baseItem.displayOrder,
       );
       currentLocal.add(updated);
+      _lastFetchedById[id] = updated;
     }
     await _saveLocalMenuItems(currentLocal);
+    menuChangeNotifier.value++;
     return true;
   }
 
@@ -452,76 +629,5 @@ class BusinessPosApiService {
       debugPrint('Error submitting POS order: $e');
       return false;
     }
-  }
-
-  static List<BusinessMenuItem> _getFallbackMenuItems() {
-    return const [
-      BusinessMenuItem(
-        id: '1',
-        storeId: 'default',
-        name: 'Single Origin Filter (V60)',
-        description: 'Ethiopia Yirgacheffe Washed. Catatan melati, peach, dan madu bergamot.',
-        category: 'Filter Coffee',
-        priceCents: 42000,
-        assetUrl: 'https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=500&q=80',
-        assetFormat: 'PNG',
-        displayOrder: 1,
-      ),
-      BusinessMenuItem(
-        id: '2',
-        storeId: 'default',
-        name: 'Iced Oat Flat White',
-        description: 'Double ristretto espresso dipadukan dengan creamy oat milk dingin.',
-        category: 'Milk Based',
-        priceCents: 48000,
-        assetUrl: 'https://images.unsplash.com/photo-1517256064527-09c73fc73e38?auto=format&fit=crop&w=500&q=80',
-        assetFormat: 'PNG',
-        displayOrder: 2,
-      ),
-      BusinessMenuItem(
-        id: '3',
-        storeId: 'default',
-        name: 'Cold Drip Reserve 12H',
-        description: 'Ekstraksi dingin tetes perlahan selama 12 jam. Tekstur syrupy winey & manis alami.',
-        category: 'Cold Brew',
-        priceCents: 45000,
-        assetUrl: 'https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=500&q=80',
-        assetFormat: 'PNG',
-        displayOrder: 3,
-      ),
-      BusinessMenuItem(
-        id: '4',
-        storeId: 'default',
-        name: 'Japanese Iced Pour Over',
-        description: 'Seduhan panas langsung di atas es batu kristal. Asiditas cerah dan segar.',
-        category: 'Filter Coffee',
-        priceCents: 40000,
-        assetUrl: 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=500&q=80',
-        assetFormat: 'PNG',
-        displayOrder: 4,
-      ),
-      BusinessMenuItem(
-        id: '5',
-        storeId: 'default',
-        name: 'Espresso Romano Fizz',
-        description: 'Double shot espresso dengan tonic premium water, infused lemon slice & rosemary.',
-        category: 'Mocktail Coffee',
-        priceCents: 46000,
-        assetUrl: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=500&q=80',
-        assetFormat: 'PNG',
-        displayOrder: 5,
-      ),
-      BusinessMenuItem(
-        id: '6',
-        storeId: 'default',
-        name: 'Artisan Butter Croissant',
-        description: 'Pastry renyah berlapis dengan aroma French butter murni.',
-        category: 'Bakery',
-        priceCents: 32000,
-        assetUrl: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=500&q=80',
-        assetFormat: 'PNG',
-        displayOrder: 6,
-      ),
-    ];
   }
 }

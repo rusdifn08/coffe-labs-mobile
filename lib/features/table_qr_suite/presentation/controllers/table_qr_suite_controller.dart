@@ -167,7 +167,11 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
       final storeName = storeCfg.storeName.trim();
       if (_isPlaceholderCafeName(storeName)) return;
       final current = state.config;
-      final nextSlug = sanitizeTableSlug(storeName);
+      final explicitSlug = storeCfg.cafeSlug.trim();
+      final nextSlug = (explicitSlug.length >= 2 &&
+              !_isPlaceholderCafeName(explicitSlug))
+          ? sanitizeTableSlug(explicitSlug)
+          : sanitizeTableSlug(storeName);
       if (current.cafeDisplayName == storeName && current.cafeSlug == nextSlug) {
         return;
       }
@@ -178,6 +182,25 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
       state = state.copyWith(config: next);
       await _saveToPrefs(next);
     } catch (_) {}
+  }
+
+  /// Pembaruan eksplisit dari dialog Profil Toko (mendukung opsi `Link Tetap` vs `Re-Link & Save`).
+  Future<void> applyStoreProfileIdentity({
+    required String cafeDisplayName,
+    required String cafeSlug,
+  }) async {
+    final cleanName = cafeDisplayName.trim();
+    if (cleanName.isEmpty || _isPlaceholderCafeName(cleanName)) return;
+    final cleanSlug = sanitizeTableSlug(
+      cafeSlug.trim().isNotEmpty ? cafeSlug.trim() : cleanName,
+    );
+    final current = state.config;
+    final next = current.copyWith(
+      cafeDisplayName: cleanName,
+      cafeSlug: cleanSlug,
+    );
+    state = state.copyWith(config: next);
+    await _saveToPrefs(next);
   }
 
   void _mergeReviewDraft(ReviewStudioCardConfig draft) {
@@ -689,9 +712,11 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
         !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
     if (!isFlutterTest) {
       String storeName = '';
+      String storeExplicitSlug = '';
       try {
         final storeCfg = await BusinessPosApiService.fetchStoreConfig();
         storeName = storeCfg?.storeName.trim() ?? '';
+        storeExplicitSlug = storeCfg?.cafeSlug.trim() ?? '';
       } catch (_) {}
       try {
         final ws = await ref.read(liveBrewV2ApiProvider).getBusinessWorkspace();
@@ -711,22 +736,30 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
           storeName: storeName,
         );
         final wsSlug = ws.branding.cafeSlug.trim();
+        final hasExplicitStoreSlug = storeExplicitSlug.length >= 2 &&
+            !_isPlaceholderCafeName(storeExplicitSlug);
         next = next.copyWith(
           cafeDisplayName: resolvedWsName,
-          cafeSlug: (wsSlug.isNotEmpty &&
-                  !wsSlug.toLowerCase().contains('bisnis123') &&
-                  resolvedWsName == ws.branding.cafeDisplayName.trim())
-              ? sanitizeTableSlug(wsSlug)
-              : sanitizeTableSlug(resolvedWsName),
+          cafeSlug: hasExplicitStoreSlug
+              ? sanitizeTableSlug(storeExplicitSlug)
+              : ((wsSlug.isNotEmpty &&
+                      !wsSlug.toLowerCase().contains('bisnis123') &&
+                      resolvedWsName == ws.branding.cafeDisplayName.trim())
+                  ? sanitizeTableSlug(wsSlug)
+                  : sanitizeTableSlug(resolvedWsName)),
           seats: mappedSeats.isNotEmpty ? mappedSeats : next.seats,
           selectedSeatIndex: 0,
         );
         syncedWorkspace = true;
       } catch (_) {
         if (storeName.isNotEmpty && !_isPlaceholderCafeName(storeName)) {
+          final hasExplicitStoreSlug = storeExplicitSlug.length >= 2 &&
+              !_isPlaceholderCafeName(storeExplicitSlug);
           next = next.copyWith(
             cafeDisplayName: storeName,
-            cafeSlug: sanitizeTableSlug(storeName),
+            cafeSlug: hasExplicitStoreSlug
+                ? sanitizeTableSlug(storeExplicitSlug)
+                : sanitizeTableSlug(storeName),
           );
         }
       }
