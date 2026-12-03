@@ -8,6 +8,7 @@ import '../../../../core/utils/external_url_launcher.dart';
 import '../../../../data/roastery_catalog.dart';
 import '../../../../services/seed_data.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../../utils/barista_utils.dart';
 import '../../../admin_control/controllers/system_control_sync_controller.dart';
 import '../../../admin_control/models/admin_control_models.dart';
 import '../../../auth/controllers/auth_controller.dart';
@@ -47,6 +48,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
         ? Map<String, dynamic>.from(recipes.first)
         : <String, dynamic>{
             'title': 'V60 Clarity Pour Over',
+            'author': 'Coffee Labs Champion',
             'method': 'Hario V60',
             'coffeeWeightGrams': 15,
             'totalWaterWeightGrams': 225,
@@ -656,16 +658,17 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
               ),
             ],
           ),
-          if (zones.length > 1) ...[
-            const SizedBox(height: 10),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: zones.map((zone) {
-                  final selected = zone == activeZone;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
+          if (zones.length > 1 || state.seats.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (zones.length > 1)
+                  ...zones.map((zone) {
+                    final selected = zone == activeZone;
+                    return ChoiceChip(
                       key: Key('live_brew_zone_chip_$zone'),
                       label: Text(zone),
                       selected: selected,
@@ -678,10 +681,54 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                         color: selected ? Colors.white : AppTheme.textDark,
                       ),
                       visualDensity: VisualDensity.compact,
+                    );
+                  }),
+                if (state.seats.isNotEmpty)
+                  Material(
+                    color: AppTheme.bgCream,
+                    borderRadius: BorderRadius.circular(999),
+                    child: InkWell(
+                      key: const Key('live_brew_post_live_status_btn'),
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => _openPostLiveDefaultSheet(ctrl),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: AppTheme.borderWarm),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.auto_mode_rounded,
+                              size: 13,
+                              color: AppTheme.primaryBrown,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              'Setelah Live: ${state.postLiveOccupancy.labelId}',
+                              style: const TextStyle(
+                                color: AppTheme.textDark,
+                                fontSize: 10.8,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 14,
+                              color: AppTheme.textMuted,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  );
-                }).toList(),
-              ),
+                  ),
+              ],
             ),
           ],
           const SizedBox(height: 10),
@@ -695,6 +742,9 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                 child: GridView.builder(
                   key: const Key('live_brew_seat_card_grid'),
                   shrinkWrap: true,
+                  physics: totalEntries <= cols * 3
+                      ? const NeverScrollableScrollPhysics()
+                      : null,
                   itemCount: totalEntries,
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: cols,
@@ -798,42 +848,66 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                                   ),
                                   const SizedBox(width: 4),
                                   Flexible(
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 5.5,
-                                        vertical: 2,
+                                    child: Material(
+                                      color: statusColor.withValues(
+                                        alpha: 0.12,
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: statusColor.withValues(
-                                          alpha: 0.12,
-                                        ),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Container(
-                                            width: 5,
-                                            height: 5,
-                                            decoration: BoxDecoration(
-                                              color: statusColor,
-                                              shape: BoxShape.circle,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 3),
-                                          Flexible(
-                                            child: Text(
-                                              statusText,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: statusColor,
-                                                fontSize: 9,
-                                                fontWeight: FontWeight.w800,
+                                      borderRadius: BorderRadius.circular(6),
+                                      child: InkWell(
+                                        key: seat == null
+                                            ? null
+                                            : Key(
+                                                'live_brew_seat_status_${seat.id}',
                                               ),
-                                            ),
+                                        borderRadius: BorderRadius.circular(6),
+                                        onTap: seat == null
+                                            ? null
+                                            : () => _openSeatStatusQuickSheet(
+                                                  seat,
+                                                  ctrl,
+                                                ),
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 5.5,
+                                            vertical: 2,
                                           ),
-                                        ],
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Container(
+                                                width: 5,
+                                                height: 5,
+                                                decoration: BoxDecoration(
+                                                  color: statusColor,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 3),
+                                              Flexible(
+                                                child: Text(
+                                                  statusText,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: statusColor,
+                                                    fontSize: 9,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (seat != null) ...[
+                                                const SizedBox(width: 1),
+                                                Icon(
+                                                  Icons
+                                                      .keyboard_arrow_down_rounded,
+                                                  size: 11,
+                                                  color: statusColor,
+                                                ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -935,6 +1009,95 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
     );
   }
 
+  Color _occupancyColor(CafeSeatOccupancy occ) {
+    switch (occ) {
+      case CafeSeatOccupancy.tersedia:
+        return const Color(0xFF16A34A);
+      case CafeSeatOccupancy.dipesan:
+        return const Color(0xFFD97706);
+      case CafeSeatOccupancy.terisi:
+        return const Color(0xFF2563EB);
+    }
+  }
+
+  Future<void> _openPostLiveDefaultSheet(LiveBrewMirrorController ctrl) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => Consumer(
+        builder: (_, innerRef, _) {
+          final currentDefault = innerRef.watch(
+            liveBrewMirrorProvider.select((s) => s.postLiveOccupancy),
+          );
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Status Meja Setelah Live Selesai',
+                  style: TextStyle(
+                    color: AppTheme.textDark,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Ketika seduhan live selesai, status meja otomatis berubah ke pilihan ini.',
+                  style: TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: CafeSeatOccupancy.values.map((occ) {
+                    final selected = currentDefault == occ;
+                    final color = _occupancyColor(occ);
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: OutlinedButton(
+                          onPressed: () {
+                            ctrl.setPostLiveOccupancy(occ);
+                            Navigator.pop(ctx);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: selected
+                                ? color.withValues(alpha: 0.14)
+                                : Colors.white,
+                            foregroundColor:
+                                selected ? color : AppTheme.textDark,
+                            side: BorderSide(
+                              color: selected ? color : AppTheme.borderWarm,
+                            ),
+                          ),
+                          child: Text(
+                            occ.labelId,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Future<void> _openSeatStatusQuickSheet(
     CafeSeatModel seat,
     LiveBrewMirrorController ctrl,
@@ -945,78 +1108,123 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Status Okupansi • ${seat.seatLabel}',
-              style: const TextStyle(
-                color: AppTheme.textDark,
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: CafeSeatOccupancy.values.map((occ) {
-                final selected = seat.effectiveOccupancy == occ;
-                final color = occ == CafeSeatOccupancy.tersedia
-                    ? const Color(0xFF16A34A)
-                    : (occ == CafeSeatOccupancy.dipesan
-                        ? const Color(0xFFD97706)
-                        : const Color(0xFF2563EB));
-                return Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: OutlinedButton(
+      builder: (ctx) => Consumer(
+        builder: (_, innerRef, _) {
+          final currentState = innerRef.watch(liveBrewMirrorProvider);
+          final liveSeat = currentState.seats
+                  .where((s) => s.id == seat.id)
+                  .firstOrNull ??
+              seat;
+          final postLiveDefault = currentState.postLiveOccupancy;
+
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Status Okupansi • ${liveSeat.seatLabel}',
+                  style: const TextStyle(
+                    color: AppTheme.textDark,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: CafeSeatOccupancy.values.map((occ) {
+                    final selected = !liveSeat.isLiveBrewingActive &&
+                        liveSeat.effectiveOccupancy == occ;
+                    final color = _occupancyColor(occ);
+                    return Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: OutlinedButton(
+                          onPressed: () {
+                            ctrl.setSeatOccupancy(
+                              seatId: liveSeat.id,
+                              occupancy: occ,
+                            );
+                            Navigator.pop(ctx);
+                          },
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: selected
+                                ? color.withValues(alpha: 0.14)
+                                : Colors.white,
+                            foregroundColor:
+                                selected ? color : AppTheme.textDark,
+                            side: BorderSide(
+                              color: selected ? color : AppTheme.borderWarm,
+                            ),
+                          ),
+                          child: Text(
+                            occ.labelId,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Setelah Live Brew Selesai (Otomatis ke):',
+                  style: TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 11.2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: CafeSeatOccupancy.values.map((occ) {
+                    final selected = postLiveDefault == occ;
+                    final color = _occupancyColor(occ);
+                    return ChoiceChip(
+                      label: Text(occ.labelId),
+                      selected: selected,
+                      onSelected: (_) => ctrl.setPostLiveOccupancy(occ),
+                      selectedColor: color.withValues(alpha: 0.16),
+                      side: BorderSide(
+                        color: selected ? color : AppTheme.borderWarm,
+                      ),
+                      labelStyle: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: selected ? color : AppTheme.textDark,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    );
+                  }).toList(),
+                ),
+                if (liveSeat.isLiveBrewingActive ||
+                    liveSeat.activeItemsCount > 0) ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
                       onPressed: () {
-                        ctrl.setSeatOccupancy(
-                          seatId: seat.id,
-                          occupancy:
-                              occ == CafeSeatOccupancy.tersedia ? null : occ,
-                        );
                         Navigator.pop(ctx);
+                        ctrl.clearSeatWorkspace(liveSeat.id);
                       },
-                      style: OutlinedButton.styleFrom(
-                        backgroundColor: selected
-                            ? color.withValues(alpha: 0.14)
-                            : Colors.white,
-                        foregroundColor: selected ? color : AppTheme.textDark,
-                        side: BorderSide(
-                          color: selected ? color : AppTheme.borderWarm,
-                        ),
+                      icon: const Icon(
+                        Icons.cleaning_services_rounded,
+                        size: 16,
                       ),
-                      child: Text(
-                        occ.labelId,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
+                      label: const Text('Hentikan Live & Kosongkan Meja'),
                     ),
                   ),
-                );
-              }).toList(),
+                ],
+              ],
             ),
-            if (seat.isLiveBrewingActive || seat.activeItemsCount > 0) ...[
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    ctrl.clearSeatWorkspace(seat.id);
-                  },
-                  icon: const Icon(Icons.cleaning_services_rounded, size: 16),
-                  label: const Text('Kosongkan Meja & Reset Live'),
-                ),
-              ),
-            ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -1547,7 +1755,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                 crossAxisCount: cols,
                 mainAxisSpacing: 8,
                 crossAxisSpacing: 8,
-                mainAxisExtent: 118,
+                mainAxisExtent: 158,
               ),
               itemBuilder: (context, index) {
                 final item = recipes[index];
@@ -1558,6 +1766,13 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                 final dose = item['coffeeWeightGrams'] ?? 15;
                 final water = item['totalWaterWeightGrams'] ?? 225;
                 final temp = item['waterTempCelsius'] ?? 92;
+                final rawAuthor =
+                    (item['author'] ?? item['creatorName'] ?? '').toString();
+                final cleanBrewer = BaristaUtils.cleanName(rawAuthor);
+                final brewerName =
+                    cleanBrewer.isNotEmpty ? cleanBrewer : 'Coffee Labs';
+                final countryCode = BaristaUtils.countryCode(rawAuthor);
+                final brewerPhotoUrl = BaristaUtils.imageUrlFromRecipe(item);
 
                 return Material(
                   color: isSelected ? const Color(0xFFECFDF5) : Colors.white,
@@ -1583,41 +1798,52 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                         children: [
                           Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? const Color(0xFF16A34A)
-                                          .withValues(alpha: 0.14)
-                                      : const Color(0xFFFEF3C7),
-                                  borderRadius: BorderRadius.circular(7),
-                                ),
-                                child: Text(
-                                  method,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 9.8,
-                                    fontWeight: FontWeight.w800,
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
                                     color: isSelected
-                                        ? const Color(0xFF15803D)
-                                        : const Color(0xFFB45309),
+                                        ? const Color(0xFF16A34A)
+                                            .withValues(alpha: 0.14)
+                                        : const Color(0xFFFEF3C7),
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  child: Text(
+                                    method,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 9.8,
+                                      fontWeight: FontWeight.w800,
+                                      color: isSelected
+                                          ? const Color(0xFF15803D)
+                                          : const Color(0xFFB45309),
+                                    ),
                                   ),
                                 ),
                               ),
-                              const Spacer(),
-                              if (isSelected)
+                              if (countryCode.isNotEmpty) ...[
+                                const SizedBox(width: 4),
+                                BaristaFlagBadge(
+                                  countryCode: countryCode,
+                                  width: 16,
+                                  height: 11,
+                                ),
+                              ],
+                              if (isSelected) ...[
+                                const SizedBox(width: 4),
                                 const Icon(
                                   Icons.check_circle_rounded,
                                   size: 15,
                                   color: Color(0xFF16A34A),
                                 ),
+                              ],
                             ],
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           Text(
                             title,
                             maxLines: 2,
@@ -1626,10 +1852,45 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                               color: isSelected
                                   ? const Color(0xFF14532D)
                                   : AppTheme.textDark,
-                              fontSize: 12.2,
+                              fontSize: 11.8,
                               fontWeight: FontWeight.w900,
-                              height: 1.2,
+                              height: 1.18,
                             ),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? const Color(0xFF16A34A)
+                                            .withValues(alpha: 0.45)
+                                        : AppTheme.borderWarm,
+                                  ),
+                                ),
+                                child: BaristaAvatar(
+                                  imageUrl: brewerPhotoUrl,
+                                  radius: 13,
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  brewerName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? const Color(0xFF15803D)
+                                        : AppTheme.primaryBrown,
+                                    fontSize: 10.6,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                           const Spacer(),
                           Text(

@@ -19,6 +19,8 @@ import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/smart_
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/table_qr_control_sheet.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/table_qr_manager_modal.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/world_recipe_live_picker_sheet.dart';
+import 'package:coffee_hub_mobile/services/seed_data.dart';
+import 'package:coffee_hub_mobile/utils/barista_utils.dart';
 
 void main() {
   setUp(() {
@@ -514,6 +516,181 @@ void main() {
       await tester.pumpAndSettle();
       expect(brewedSeat?.id, 'seat-out');
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'BrewerLiveStudioTab shows brewer photo & name on World Recipe cards, clears stale Live status via 1-tap badge, and transitions post-live seats cleanly on phone (360x780) & tablet (1200x800)',
+        (tester) async {
+      final defaultRecipes = SeedData.getDefaultRecipes();
+      final firstAuthor = BaristaUtils.cleanName(
+        (defaultRecipes.first['author'] ?? '').toString(),
+      );
+
+      for (final size in const [Size(360, 780), Size(1200, 800)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        SharedPreferences.setMockInitialValues({});
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        const stuckLiveSeat = CafeSeatModel(
+          id: 'seat-live-01',
+          storeId: 'st-1',
+          seatKind: CafeSeatKind.meja,
+          seatLabel: 'Meja 01',
+          seatSlug: 'meja-01',
+          zoneArea: 'Slow Bar Lantai 1',
+          capacityPersons: 2,
+          numericFallbackCode: '7000000000001',
+          brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/cafe/meja-01',
+          deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-01',
+          activeLiveSessionId: 'stale-sess-1',
+        );
+        const freeSeat = CafeSeatModel(
+          id: 'seat-02',
+          storeId: 'st-1',
+          seatKind: CafeSeatKind.meja,
+          seatLabel: 'Meja 02',
+          seatSlug: 'meja-02',
+          zoneArea: 'Slow Bar Lantai 1',
+          capacityPersons: 2,
+          numericFallbackCode: '7000000000002',
+          brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/cafe/meja-02',
+          deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-02',
+        );
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(
+              home: Scaffold(body: BrewerLiveStudioTab()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final ctrl = container.read(liveBrewMirrorProvider.notifier);
+        ctrl.debugSeedSeatsAndTierForTest(seats: const [stuckLiveSeat, freeSeat]);
+        await tester.pumpAndSettle();
+
+        // Scroll into recipe section on phone viewport so lazy ListView builds cards
+        final recipeCard0 = find.byKey(const Key('live_brew_recipe_card_0'));
+        await tester.scrollUntilVisible(
+          recipeCard0,
+          240,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+
+        // World Recipe cards show brewer avatar + brewer name
+        expect(find.byType(BaristaAvatar), findsAtLeastNWidgets(4));
+        if (firstAuthor.isNotEmpty) {
+          expect(find.text(firstAuthor), findsWidgets);
+        }
+
+        // Scroll back to top before tapping seat status badge
+        final badgeFinder = find.byKey(
+          const Key('live_brew_seat_status_seat-live-01'),
+        );
+        await tester.scrollUntilVisible(
+          badgeFinder,
+          -240,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(badgeFinder, findsOneWidget);
+        expect(
+          find.descendant(of: badgeFinder, matching: find.text('Live')),
+          findsOneWidget,
+        );
+
+        await tester.ensureVisible(badgeFinder);
+        await tester.tap(badgeFinder);
+        await tester.pumpAndSettle();
+        expect(find.text('Status Okupansi • Meja 01'), findsOneWidget);
+        await tester.tap(find.text('Terisi').first);
+        await tester.pumpAndSettle();
+
+        final afterOverride = container
+            .read(liveBrewMirrorProvider)
+            .seats
+            .firstWhere((s) => s.id == 'seat-live-01');
+        expect(afterOverride.isLiveBrewingActive, isFalse);
+        expect(afterOverride.effectiveOccupancy, CafeSeatOccupancy.terisi);
+
+        // Post-live default occupancy button configures post-live status & applies on completeAndServe
+        final postLiveBtn = find.byKey(
+          const Key('live_brew_post_live_status_btn'),
+        );
+        await tester.scrollUntilVisible(
+          postLiveBtn,
+          -240,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(postLiveBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Dipesan').last);
+        await tester.pumpAndSettle();
+        expect(
+          container.read(liveBrewMirrorProvider).postLiveOccupancy,
+          CafeSeatOccupancy.dipesan,
+        );
+
+        final activeSnap = const LiveSessionMirrorSnapshot(
+          sessionId: 'live-sess-2',
+          shareCode: '8492019384722',
+          shareUrl: 'https://brewingcoffee.vercel.app/livebrew/cafe/meja-02',
+          deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-02',
+          isBusinessSession: true,
+          storeId: 'st-1',
+          seatId: 'seat-02',
+          brewerDisplayName: 'Barista',
+          customerName: 'Meja 02',
+          phase: LiveBrewMirrorPhase.brewingActive,
+          phaseLabelId: 'Sedang Menyeduh',
+          stateVersion: 2,
+          selectedMethodId: 'v60',
+          selectedMethodName: 'Hario V60',
+          selectedRecipeTitle: 'Metode 4:6',
+          recipeSnapshot: {},
+          beanSnapshot: {},
+          timerStatus: LiveTimerStatus.running,
+          timerAccumulatedMs: 5000,
+          currentStepIndex: 0,
+          currentWeightG: 45,
+          currentFlowRateMlS: 3.0,
+          currentTempC: 92,
+          cheersCount: 0,
+          activeViewersCount: 1,
+          serverEpochMs: 1000000,
+        );
+        ctrl.debugSeedSeatsAndTierForTest(
+          seats: [
+            afterOverride,
+            freeSeat.copyWith(activeLiveSessionId: 'live-sess-2'),
+          ],
+          activeSession: activeSnap,
+        );
+        await ctrl.completeAndServe(finalWeightG: 225);
+        await tester.pumpAndSettle();
+
+        final afterServe = container
+            .read(liveBrewMirrorProvider)
+            .seats
+            .firstWhere((s) => s.id == 'seat-02');
+        expect(afterServe.isLiveBrewingActive, isFalse);
+        expect(afterServe.effectiveOccupancy, CafeSeatOccupancy.dipesan);
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 50));
+      }
     });
   });
 }

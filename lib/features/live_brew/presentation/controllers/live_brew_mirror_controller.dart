@@ -77,6 +77,7 @@ class LiveBrewMirrorState {
   final String draftCustomerName;
   final String? selectedOrderItemId;
   final List<String> recentScannedTargets;
+  final CafeSeatOccupancy postLiveOccupancy;
 
   const LiveBrewMirrorState({
     this.activeSession,
@@ -107,6 +108,7 @@ class LiveBrewMirrorState {
     this.draftCustomerName = 'Tamu Slow Bar',
     this.selectedOrderItemId,
     this.recentScannedTargets = const [],
+    this.postLiveOccupancy = CafeSeatOccupancy.terisi,
   });
 
   /// Backwards-compatible getter.
@@ -156,6 +158,7 @@ class LiveBrewMirrorState {
     String? selectedOrderItemId,
     bool clearSelectedOrderItem = false,
     List<String>? recentScannedTargets,
+    CafeSeatOccupancy? postLiveOccupancy,
   }) {
     return LiveBrewMirrorState(
       activeSession: clearSession ? null : (activeSession ?? this.activeSession),
@@ -196,6 +199,7 @@ class LiveBrewMirrorState {
           ? null
           : (selectedOrderItemId ?? this.selectedOrderItemId),
       recentScannedTargets: recentScannedTargets ?? this.recentScannedTargets,
+      postLiveOccupancy: postLiveOccupancy ?? this.postLiveOccupancy,
     );
   }
 }
@@ -207,9 +211,31 @@ final liveBrewMirrorProvider =
 
 class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
   static const String _seatOccupancyKey = 'live_brew_seat_occupancy_map_v1';
+  static const String _postLiveOccupancyKey = 'live_brew_post_live_occupancy_v1';
   final NtpSyncedTimerEngine timerEngine = NtpSyncedTimerEngine();
+  final Set<String> _endedSessionIds = <String>{};
   WebSocketChannel? _ws;
   StreamSubscription? _wsSub;
+
+  Future<void> _loadPostLiveOccupancy() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_postLiveOccupancyKey);
+      if (raw != null && raw.trim().isNotEmpty) {
+        state = state.copyWith(
+          postLiveOccupancy: CafeSeatOccupancy.fromApi(raw),
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> setPostLiveOccupancy(CafeSeatOccupancy next) async {
+    state = state.copyWith(postLiveOccupancy: next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_postLiveOccupancyKey, next.apiValue);
+    } catch (_) {}
+  }
 
   Future<Map<String, CafeSeatOccupancy>> _loadOccupancyOverrides() async {
     try {
@@ -229,31 +255,29 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
     List<CafeSeatModel> rawSeats,
   ) async {
     final overrides = await _loadOccupancyOverrides();
-    if (overrides.isEmpty) return rawSeats;
+    if (overrides.isEmpty && _endedSessionIds.isEmpty) return rawSeats;
     return rawSeats.map((s) {
+      final sid = s.activeLiveSessionId?.trim();
+      final isEnded = sid != null && _endedSessionIds.contains(sid);
       final occ = overrides[s.id];
-      return occ != null ? s.copyWith(manualOccupancy: occ) : s;
+      if (!isEnded && occ == null) return s;
+      return s.copyWith(
+        clearActiveLiveSession: isEnded,
+        manualOccupancy: occ,
+      );
     }).toList();
   }
 
-  Future<void> setSeatOccupancy({
-    required String seatId,
+  Future<void> _saveOccupancyOverrideToPrefs(
+    String seatId,
     CafeSeatOccupancy? occupancy,
-  }) async {
-    final updated = state.seats.map((s) {
-      if (s.id != seatId) return s;
-      return occupancy == null
-          ? s.copyWith(clearManualOccupancy: true)
-          : s.copyWith(manualOccupancy: occupancy);
-    }).toList();
-    state = state.copyWith(seats: updated);
-
+  ) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final map = Map<String, CafeSeatOccupancy>.from(
         await _loadOccupancyOverrides(),
       );
-      if (occupancy == null || occupancy == CafeSeatOccupancy.tersedia) {
+      if (occupancy == null) {
         map.remove(seatId);
       } else {
         map[seatId] = occupancy;
@@ -263,6 +287,49 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
         jsonEncode(map.map((k, v) => MapEntry(k, v.apiValue))),
       );
     } catch (_) {}
+  }
+
+  Future<void> setSeatOccupancy({
+    required String seatId,
+    CafeSeatOccupancy? occupancy,
+  }) async {
+    String? clearedSessionId;
+    final updated = state.seats.map((s) {
+      if (s.id != seatId) return s;
+      if (s.isLiveBrewingActive) {
+        clearedSessionId = s.activeLiveSessionId?.trim();
+      }
+      return occupancy == null
+          ? s.copyWith(
+              clearManualOccupancy: true,
+              clearActiveLiveSession: true,
+            )
+          : s.copyWith(
+              manualOccupancy: occupancy,
+              clearActiveLiveSession: true,
+            );
+    }).toList();
+
+    final closedSessionId = clearedSessionId;
+    if (closedSessionId != null && closedSessionId.isNotEmpty) {
+      _endedSessionIds.add(closedSessionId);
+    }
+    final clearedActiveSession = closedSessionId != null &&
+        state.activeSession?.sessionId == closedSessionId;
+    if (clearedActiveSession) {
+      await _closeSocket();
+      timerEngine.reset();
+    }
+    state = state.copyWith(
+      seats: updated,
+      clearSession: clearedActiveSession,
+      isWsConnected: clearedActiveSession ? false : null,
+    );
+
+    await _saveOccupancyOverrideToPrefs(seatId, occupancy);
+    if (closedSessionId != null && closedSessionId.isNotEmpty && !_isTestEnv) {
+      unawaited(_api.endRealMirrorSession(closedSessionId));
+    }
   }
   Timer? _wsReconnectTimer;
   Timer? _wsKeepAliveTimer;
@@ -360,6 +427,7 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
 
   Future<void> loadBusinessStudio() async {
     await _loadRecentScannedTargets();
+    await _loadPostLiveOccupancy();
     state = state.copyWith(isLoadingBusiness: true, clearStudioError: true);
     try {
       final token = await AuthService.getToken();
@@ -519,8 +587,19 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
         initialWeightG: initialWeightG,
       );
       timerEngine.applyAuthoritativeSnapshot(snap, forceReset: true);
+      _endedSessionIds.remove(snap.sessionId);
+      final liveSeats = snap.seatId == null
+          ? null
+          : state.seats
+              .map(
+                (s) => s.id == snap.seatId
+                    ? s.copyWith(activeLiveSessionId: snap.sessionId)
+                    : s,
+              )
+              .toList();
       state = state.copyWith(
         activeSession: snap,
+        seats: liveSeats,
         isAuthenticated: true,
         requiresAuthRelogin: false,
         isStartingSession: false,
@@ -740,7 +819,7 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
 
   Future<void> dispatchCommand(Map<String, dynamic> cmd) async {
     final session = state.activeSession;
-    if (session == null) return;
+    if (session == null || _isTestEnv) return;
     try {
       final updated = await _api.sendCommandRest(session.sessionId, cmd);
       if (timerEngine.applyAuthoritativeSnapshot(updated)) {
@@ -816,24 +895,48 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
   }) async {
     final seatId = state.activeSession?.seatId;
     final sessionId = state.activeSession?.sessionId;
+    if (sessionId != null && sessionId.trim().isNotEmpty) {
+      _endedSessionIds.add(sessionId.trim());
+    }
     await dispatchCommand({
       'cmd': 'COMPLETE_AND_SERVE',
       'final_weight_g': finalWeightG,
       'accuracy_score_pct': accuracyScorePct,
     });
+    await _closeSocket();
+    timerEngine.reset();
+    final targetPostLive = state.postLiveOccupancy;
+    final updatedSeatOccupancies = <String, CafeSeatOccupancy>{};
     if (seatId != null || sessionId != null) {
       final seats = state.seats.map((s) {
         final matchSeat = seatId != null && s.id == seatId;
         final matchSession =
             sessionId != null && s.activeLiveSessionId == sessionId;
         if (matchSeat || matchSession) {
-          return s.copyWith(clearActiveLiveSession: true);
+          final nextOcc = (s.manualOccupancy == CafeSeatOccupancy.dipesan &&
+                  targetPostLive == CafeSeatOccupancy.terisi)
+              ? CafeSeatOccupancy.dipesan
+              : targetPostLive;
+          updatedSeatOccupancies[s.id] = nextOcc;
+          return s.copyWith(
+            clearActiveLiveSession: true,
+            manualOccupancy: nextOcc,
+          );
         }
         return s;
       }).toList();
-      state = state.copyWith(seats: seats, clearSession: true);
+      state = state.copyWith(
+        seats: seats,
+        clearSession: true,
+        isWsConnected: false,
+      );
+      for (final entry in updatedSeatOccupancies.entries) {
+        await _saveOccupancyOverrideToPrefs(entry.key, entry.value);
+      }
+    } else {
+      state = state.copyWith(clearSession: true, isWsConnected: false);
     }
-    if (state.isBusinessUser && state.isAuthenticated) {
+    if (state.isBusinessUser && state.isAuthenticated && !_isTestEnv) {
       unawaited(refreshTableOrders());
       unawaited(_refreshSeatsSilently());
     }
@@ -842,6 +945,9 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
   Future<void> stopBroadcast() async {
     final sessionId = state.activeSession?.sessionId;
     final seatId = state.activeSession?.seatId;
+    if (sessionId != null && sessionId.trim().isNotEmpty) {
+      _endedSessionIds.add(sessionId.trim());
+    }
     await _closeSocket();
     timerEngine.reset();
     // Optimistic clear so QR Meja does not keep a stale "Live Brewing" badge.
@@ -862,7 +968,7 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
     if (sessionId != null && !_isTestEnv) {
       unawaited(_api.endRealMirrorSession(sessionId));
     }
-    if (state.isBusinessUser && state.isAuthenticated) {
+    if (state.isBusinessUser && state.isAuthenticated && !_isTestEnv) {
       unawaited(_refreshSeatsSilently());
     }
   }
@@ -1127,7 +1233,8 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
         customerName: customerName,
         itemsSummary: itemsSummary,
       );
-      final all = await _api.listMySeats();
+      final rawAll = await _api.listMySeats();
+      final all = await _applyOccupancyOverrides(rawAll);
       state = state.copyWith(seats: all, clearStudioError: true);
       return true;
     } catch (_) {
@@ -1223,8 +1330,19 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
           beanSnapshot: bean,
         );
         timerEngine.applyAuthoritativeSnapshot(snap, forceReset: true);
+        _endedSessionIds.remove(snap.sessionId);
+        final liveSeats = snap.seatId == null
+            ? null
+            : state.seats
+                .map(
+                  (s) => s.id == snap.seatId
+                      ? s.copyWith(activeLiveSessionId: snap.sessionId)
+                      : s,
+                )
+                .toList();
         state = state.copyWith(
           activeSession: snap,
+          seats: liveSeats,
           isStartingSession: false,
           clearSelectedOrderItem: true,
           clockOffsetMs: timerEngine.clockOffsetMs,
@@ -1265,9 +1383,10 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
     state = state.copyWith(isLoadingOrders: true, clearOrdersError: true);
     try {
       final ws = await _api.getBusinessWorkspace();
+      final mergedSeats = await _applyOccupancyOverrides(ws.seats);
       state = state.copyWith(
         branding: ws.branding,
-        seats: ws.seats,
+        seats: mergedSeats,
         tableOrders: ws.activeOrders,
         isLoadingOrders: false,
       );
@@ -1275,7 +1394,8 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
       if (e.response?.statusCode == 404) {
         try {
           final branding = await _api.getMyBranding();
-          final seats = await _api.listMySeats();
+          final rawSeats = await _api.listMySeats();
+          final seats = await _applyOccupancyOverrides(rawSeats);
           state = state.copyWith(
             branding: branding ?? state.branding,
             seats: seats,
@@ -1403,6 +1523,16 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
   Future<bool> clearSeatWorkspace(String seatId) async {
     state = state.copyWith(isMutatingOrder: true, clearStudioError: true);
     try {
+      for (final s in state.seats.where((s) => s.id == seatId)) {
+        final sid = s.activeLiveSessionId?.trim();
+        if (sid != null && sid.isNotEmpty) {
+          _endedSessionIds.add(sid);
+        }
+      }
+      if (state.activeSession?.seatId == seatId &&
+          state.activeSession?.sessionId != null) {
+        _endedSessionIds.add(state.activeSession!.sessionId);
+      }
       await _api.clearSeat(seatId);
       final nextOrders =
           state.tableOrders.where((o) => o.seatId != seatId).toList();
@@ -1449,11 +1579,15 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
   @visibleForTesting
   void debugSeedSeatsAndTierForTest({
     required List<CafeSeatModel> seats,
+    LiveSessionMirrorSnapshot? activeSession,
+    bool clearSession = false,
     String userTier = 'business',
     bool isBusinessUser = true,
   }) {
     state = state.copyWith(
       seats: seats,
+      activeSession: activeSession,
+      clearSession: clearSession,
       userTier: userTier,
       isBusinessUser: isBusinessUser,
       canBroadcastLiveBrew: true,

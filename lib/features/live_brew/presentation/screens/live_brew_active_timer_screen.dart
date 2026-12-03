@@ -7,17 +7,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../core/utils/external_url_launcher.dart';
+import '../../../../services/audio_service.dart';
+import '../../../../services/language_service.dart';
+import '../../../../services/smart_scale_service.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../brew/timer/utils/brew_method_helper.dart';
+import '../../../brew/timer/widgets/brew_scale_live_badge.dart';
+import '../../../brew/timer/widgets/brew_spec_header_bar.dart';
+import '../../../brew/timer/widgets/brew_step_tile.dart';
+import '../../../brew/timer/widgets/brew_timer_controls.dart';
+import '../../../brew/timer/widgets/brew_timer_side_controls.dart';
+import '../../../brew/timer/widgets/circular_brew_timer.dart';
+import '../../../brew/timer/widgets/segmented_timer_painter.dart';
 import '../../../brew/tts/brewing_tts_service.dart';
 import '../../data/live_brew_v2_api_service.dart';
 import '../../domain/live_brew_mirror_models.dart';
-import '../../domain/services/ntp_synced_timer_engine.dart';
 import '../controllers/live_brew_mirror_controller.dart';
 import '../services/live_brew_qr_card_exporter.dart';
 import '../widgets/live_brew_reaction_overlay.dart';
 
-/// Full-Screen Live Brewing Timer loaded with the barista's selected recipe steps,
-/// target water, 60-120 FPS timer ring, TTS step prompts, floating LIVE pill & QR popup.
+/// Full-Screen Live Brewing Timer using the exact same unified design system as
+/// World Recipes' `BrewTimerScreen` (`BrewSpecHeaderBar`, `CircularBrewTimer`,
+/// `BrewTimerSideControls`, `BrewStepTile`, `BrewTimerControls`, and Landscape Cockpit),
+/// synced 1:1 over `NtpSyncedTimerEngine` with LIVE pill, QR popup & Selesai & Sajikan.
 class LiveBrewActiveTimerScreen extends ConsumerStatefulWidget {
   final LiveSessionMirrorSnapshot? overrideSession;
 
@@ -30,9 +42,68 @@ class LiveBrewActiveTimerScreen extends ConsumerStatefulWidget {
 
 class _LiveBrewActiveTimerScreenState
     extends ConsumerState<LiveBrewActiveTimerScreen> {
+  final ScrollController _stepScrollController = ScrollController();
   final Set<int> _spokenSteps = {};
   bool _completionSpoken = false;
   int _lastSyncedStep = -1;
+  int _extraDurationSec = 0;
+
+  @override
+  void dispose() {
+    AudioService.stopBgm();
+    BrewingTTSService.instance.stop();
+    _stepScrollController.dispose();
+    super.dispose();
+  }
+
+  static int _stepDuration(Map<String, dynamic> step) {
+    final val = step['durationSeconds'] ?? step['timeSeconds'] ?? step['duration'] ?? 30;
+    return (val as num).toInt();
+  }
+
+  static int _stepWater(Map<String, dynamic> step) {
+    final val = step['waterAddedGrams'] ?? step['waterGrams'] ?? 0;
+    return (val as num).toInt();
+  }
+
+  static String _formatTime(int seconds) {
+    final clamped = math.max(0, seconds);
+    final m = (clamped ~/ 60).toString().padLeft(2, '0');
+    final s = (clamped % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  int _computeActiveStepIndex(LiveSessionMirrorSnapshot session, int elapsedMs) {
+    final steps = session.recipeSteps;
+    if (steps.isEmpty) return session.currentStepIndex;
+    final elapsedSec = elapsedMs / 1000.0;
+    if (elapsedSec <= 0.1) return session.currentStepIndex.clamp(0, steps.length - 1);
+    var acc = 0;
+    for (var i = 0; i < steps.length; i++) {
+      acc += _stepDuration(steps[i]);
+      if (elapsedSec < acc) return i;
+    }
+    return steps.length - 1;
+  }
+
+  int _cumulativeWaterUpTo(List<Map<String, dynamic>> steps, int stepIdx) {
+    var sum = 0;
+    for (var i = 0; i <= stepIdx && i < steps.length; i++) {
+      sum += _stepWater(steps[i]);
+    }
+    return sum;
+  }
+
+  void _scrollToStep(int index) {
+    if (!_stepScrollController.hasClients) return;
+    final maxExtent = _stepScrollController.position.maxScrollExtent;
+    final targetOffset = (index * 115.0).clamp(0.0, maxExtent);
+    _stepScrollController.animateTo(
+      targetOffset,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeInOutCubic,
+    );
+  }
 
   void _maybeAnnounceStep(
     LiveSessionMirrorSnapshot session,
@@ -49,30 +120,38 @@ class _LiveBrewActiveTimerScreenState
         title: (st['title'] ?? st['name'] ?? 'Tahap ${stepIdx + 1}').toString(),
         instruction: (st['instruction'] ?? '').toString(),
         stepIndex: stepIdx,
-        stepWaterGrams: ((st['waterAddedGrams'] ?? st['waterGrams']) as num?)?.toInt(),
-        cumulativeWaterGrams: (st['cumulativeWaterGrams'] as num?)?.toInt(),
+        stepWaterGrams: _stepWater(st),
+        cumulativeWaterGrams: _cumulativeWaterUpTo(steps, stepIdx),
         waterTempCelsius: session.currentTempC.round(),
-        durationSeconds: ((st['durationSeconds'] ?? st['timeSeconds'] ?? st['duration'] ?? 30) as num).toInt(),
+        durationSeconds: _stepDuration(st),
       ),
     );
   }
 
-  int _computeActiveStepIndex(LiveSessionMirrorSnapshot session, int elapsedMs) {
-    final steps = session.recipeSteps;
-    if (steps.isEmpty) return session.currentStepIndex;
-    final elapsedSec = elapsedMs / 1000.0;
-    if (elapsedSec <= 0.1) return session.currentStepIndex;
-    var acc = 0;
-    for (var i = 0; i < steps.length; i++) {
-      final dur = ((steps[i]['durationSeconds'] ??
-                  steps[i]['timeSeconds'] ??
-                  steps[i]['duration'] ??
-                  30) as num)
-          .toInt();
-      acc += dur;
-      if (elapsedSec < acc) return i;
-    }
-    return steps.length - 1;
+  Map<String, dynamic> _buildUnifiedRecipeMap(LiveSessionMirrorSnapshot session) {
+    final snap = session.recipeSnapshot;
+    final beanName =
+        (session.beanSnapshot['name'] ?? session.beanSnapshot['bean_name'] ?? '').toString().trim();
+    final methodName = (session.selectedMethodName ?? '').trim();
+    return <String, dynamic>{
+      ...snap,
+      'title': session.selectedRecipeTitle ?? snap['title'] ?? 'Manual Brew Live',
+      'method': methodName.isNotEmpty
+          ? methodName
+          : (snap['method'] ?? 'V60'),
+      'beanName': beanName.isNotEmpty
+          ? beanName
+          : (snap['beanName'] ?? 'Specialty Single Origin'),
+      'coffeeWeightGrams': session.targetDoseG > 0
+          ? session.targetDoseG
+          : (snap['coffeeWeightGrams'] ?? 15),
+      'totalWaterWeightGrams': session.targetWaterMl > 0
+          ? session.targetWaterMl.round()
+          : (snap['totalWaterWeightGrams'] ?? 225),
+      'waterTempCelsius': session.currentTempC > 0
+          ? session.currentTempC.round()
+          : (snap['waterTempCelsius'] ?? 92),
+    };
   }
 
   void _showQrModal(LiveSessionMirrorSnapshot session) {
@@ -205,8 +284,37 @@ class _LiveBrewActiveTimerScreenState
     );
   }
 
+  Future<void> _handleServeComplete(
+    BuildContext context,
+    LiveBrewMirrorController ctrl,
+    LiveSessionMirrorSnapshot session,
+    String? seatLabel,
+  ) async {
+    await ctrl.completeAndServe(finalWeightG: session.targetWaterMl);
+    AudioService.stopBgm();
+    if (!_completionSpoken) {
+      _completionSpoken = true;
+      unawaited(BrewingTTSService.instance.speakCompletion());
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(
+          seatLabel != null
+              ? 'Seduhan selesai & siap disajikan ke $seatLabel!'
+              : 'Seduhan selesai & status Siap Disajikan terkirim!',
+        ),
+      ),
+    );
+    if (widget.overrideSession == null && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isEn = LanguageService.isEnglish;
     final state = ref.watch(liveBrewMirrorProvider);
     final ctrl = ref.read(liveBrewMirrorProvider.notifier);
     final session = widget.overrideSession ?? state.activeSession;
@@ -235,19 +343,39 @@ class _LiveBrewActiveTimerScreenState
     final isRunning = session.timerStatus == LiveTimerStatus.running;
     final isDone = session.timerStatus == LiveTimerStatus.finished ||
         session.phase == LiveBrewMirrorPhase.servingReadyPassport;
-    final targetMs = math.max(1000, session.targetDurationSeconds * 1000);
+    final steps = session.recipeSteps;
+    final unifiedRecipe = _buildUnifiedRecipeMap(session);
+    final family = BrewMethodHelper.detectFamily(
+      method: unifiedRecipe['method']?.toString(),
+      category: unifiedRecipe['category']?.toString(),
+      title: unifiedRecipe['title']?.toString(),
+    );
+
+    final computedStepsSec =
+        steps.fold<int>(0, (sum, s) => sum + _stepDuration(s));
+    final totalSeconds = math.max(
+      1,
+      (computedStepsSec > 0 ? computedStepsSec : session.targetDurationSeconds) +
+          _extraDurationSec,
+    );
+
     final seatMatches =
         state.seats.where((s) => s.id == session.seatId).toList();
     final seatLabel =
         seatMatches.isNotEmpty ? seatMatches.first.seatLabel : null;
-    final beanName =
-        (session.beanSnapshot['name'] ?? session.beanSnapshot['bean_name'] ?? 'Specialty Coffee')
-            .toString();
-    final roasteryName =
-        (session.beanSnapshot['roastery'] ?? 'Coffee Labs Slow Bar').toString();
-    final steps = session.recipeSteps;
 
-    return Scaffold(
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop || widget.overrideSession != null) return;
+        final shouldAutoEndIdle = session.timerStatus == LiveTimerStatus.idle &&
+            session.timerAccumulatedMs == 0 &&
+            ref.read(liveBrewMirrorProvider).activeSession?.sessionId ==
+                session.sessionId;
+        if (shouldAutoEndIdle) {
+          unawaited(ctrl.stopBroadcast());
+        }
+      },
+      child: Scaffold(
       backgroundColor: AppTheme.bgCream,
       appBar: AppBar(
         backgroundColor: AppTheme.bgCream,
@@ -256,7 +384,14 @@ class _LiveBrewActiveTimerScreenState
         elevation: 0,
         leading: IconButton(
           tooltip: 'Kembali ke Setup',
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () {
+            if (widget.overrideSession == null &&
+                session.timerStatus == LiveTimerStatus.idle &&
+                session.timerAccumulatedMs == 0) {
+              unawaited(ctrl.stopBroadcast());
+            }
+            Navigator.of(context).pop();
+          },
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 19),
         ),
         title: Row(
@@ -294,13 +429,13 @@ class _LiveBrewActiveTimerScreenState
             Expanded(
               child: Text(
                 seatLabel != null
-                    ? '$seatLabel • 👁 ${session.activeViewersCount}'
-                    : '👁 ${session.activeViewersCount} Menonton',
+                    ? '$seatLabel • ${session.selectedRecipeTitle ?? 'Live Brew'}'
+                    : (session.selectedRecipeTitle ?? 'Manual Brew Live'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: AppTheme.textDark,
-                  fontSize: 13.5,
+                  fontSize: 14,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -308,603 +443,385 @@ class _LiveBrewActiveTimerScreenState
           ],
         ),
         actions: [
-          ValueListenableBuilder<bool>(
-            valueListenable: BrewingTTSService.instance.isEnabledNotifier,
-            builder: (_, enabled, _) => IconButton(
-              tooltip: enabled ? 'Matikan Panduan Suara' : 'Aktifkan Suara Barista',
-              onPressed: BrewingTTSService.instance.toggleEnabled,
-              icon: Icon(
-                enabled ? CupertinoIcons.speaker_2_fill : CupertinoIcons.speaker_slash_fill,
-                size: 18,
-                color: enabled ? AppTheme.primaryBrown : AppTheme.textMuted,
-              ),
+          Container(
+            margin: const EdgeInsets.only(right: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: AppTheme.borderWarm),
             ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  CupertinoIcons.eye_fill,
+                  size: 12,
+                  color: AppTheme.primaryBrown,
+                ),
+                const SizedBox(width: 3),
+                Text(
+                  '${session.activeViewersCount}',
+                  style: const TextStyle(
+                    color: AppTheme.textDark,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            key: const Key('live_brew_timer_stop_btn'),
+            tooltip: 'Akhiri Live',
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            icon: const Icon(
+              Icons.stop_circle_outlined,
+              size: 20,
+              color: Color(0xFFDC2626),
+            ),
+            onPressed: () async {
+              AudioService.stopBgm();
+              await ctrl.stopBroadcast();
+              if (context.mounted && Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              }
+            },
           ),
           Padding(
             padding: const EdgeInsets.only(right: 10),
-            child: ActionChip(
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: AppTheme.borderWarm),
-              avatar: const Icon(
-                Icons.qr_code_2_rounded,
-                size: 16,
-                color: AppTheme.primaryBrown,
-              ),
-              label: const Text(
-                'QR',
-                style: TextStyle(
-                  color: AppTheme.textDark,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              onPressed: () => _showQrModal(session),
-            ),
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          Column(
-            children: [
-              // Compact Spec Summary Bar
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppTheme.borderWarm),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryBrown.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: const Icon(
-                        CupertinoIcons.drop_fill,
-                        color: AppTheme.primaryBrown,
-                        size: 17,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            session.selectedRecipeTitle ?? 'Manual Brew Live',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textDark,
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            '$beanName ($roasteryName) · ${session.targetDoseG.toStringAsFixed(0)}g:${session.targetWaterMl.toStringAsFixed(0)}ml · ${session.currentTempC.toStringAsFixed(0)}°C',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textMuted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Isolated 60-120 FPS Circular Brew Timer + Active Pour Target
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  children: [
-                    RepaintBoundary(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: AppTheme.borderWarm),
-                        ),
-                        child: ValueListenableBuilder<int>(
-                          valueListenable: ctrl.timerEngine.elapsedMsNotifier,
-                          builder: (_, elapsedMs, _) {
-                            final activeIdx = _computeActiveStepIndex(session, elapsedMs);
-                            if (isRunning && activeIdx != _lastSyncedStep) {
-                              _lastSyncedStep = activeIdx;
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                if (!mounted) return;
-                                _maybeAnnounceStep(session, activeIdx, isRunning);
-                                unawaited(
-                                  ctrl.advanceStepOrTelemetry(
-                                    stepIndex: activeIdx,
-                                    weightG: session.currentWeightG,
-                                    flowRateMlS: session.currentFlowRateMlS,
-                                    tempC: session.currentTempC,
-                                    throttle: true,
-                                  ),
-                                );
-                              });
-                            }
-                            final progress = (elapsedMs / targetMs).clamp(0.0, 1.0);
-                            return Column(
-                              children: [
-                                SizedBox(
-                                  width: 190,
-                                  height: 190,
-                                  child: Stack(
-                                    alignment: Alignment.center,
-                                    children: [
-                                      CustomPaint(
-                                        size: const Size(190, 190),
-                                        painter: _TimerRingPainter(
-                                          progress: progress,
-                                          progressColor: isDone
-                                              ? const Color(0xFF16A34A)
-                                              : AppTheme.primaryBrown,
-                                        ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                                        child: FittedBox(
-                                          fit: BoxFit.scaleDown,
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.baseline,
-                                                textBaseline: TextBaseline.alphabetic,
-                                                children: [
-                                                  Text(
-                                                    NtpSyncedTimerEngine.formatMmSs(
-                                                      elapsedMs,
-                                                    ),
-                                                    style: const TextStyle(
-                                                      color: AppTheme.textDark,
-                                                      fontSize: 38,
-                                                      fontWeight: FontWeight.w900,
-                                                      fontFeatures: [
-                                                        FontFeature.tabularFigures(),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                  Text(
-                                                    NtpSyncedTimerEngine.formatTenths(
-                                                      elapsedMs,
-                                                    ),
-                                                    style: const TextStyle(
-                                                      color: AppTheme.primaryBrown,
-                                                      fontSize: 18,
-                                                      fontWeight: FontWeight.w800,
-                                                      fontFeatures: [
-                                                        FontFeature.tabularFigures(),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                'Target ${NtpSyncedTimerEngine.formatMmSs(targetMs)} · ${session.targetWaterMl.toStringAsFixed(0)} ml',
-                                                style: const TextStyle(
-                                                  color: AppTheme.textMuted,
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (steps.isNotEmpty) ...[
-                                  const SizedBox(height: 12),
-                                  _ActiveStepHighlightBanner(
-                                    stepIndex: activeIdx,
-                                    step: steps[activeIdx],
-                                  ),
-                                ],
-                              ],
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'Tahapan Tuangan Resep',
-                      style: TextStyle(
-                        color: AppTheme.textDark,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (steps.isEmpty)
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppTheme.borderWarm),
-                        ),
-                        child: const Text(
-                          'Timer seduh live tersinkronisasi 1:1 dengan perangkat pelanggan.',
-                          style: TextStyle(color: AppTheme.textMuted, fontSize: 12),
-                        ),
-                      )
-                    else
-                      ...steps.asMap().entries.map((entry) {
-                        final idx = entry.key;
-                        final st = entry.value;
-                        final stTitle = (st['title'] ?? st['name'] ?? 'Tahap ${idx + 1}').toString();
-                        final dur = ((st['durationSeconds'] ?? st['timeSeconds'] ?? st['duration'] ?? 30) as num).toInt();
-                        final water = ((st['waterAddedGrams'] ?? st['waterGrams'] ?? 0) as num).toInt();
-                        final isCurrent = idx == session.currentStepIndex && !isDone;
-                        final isStepDone = isDone || idx < session.currentStepIndex;
-
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => ctrl.advanceStepOrTelemetry(
-                            stepIndex: idx,
-                            weightG: session.currentWeightG,
-                            flowRateMlS: session.currentFlowRateMlS,
-                            tempC: session.currentTempC,
-                          ),
-                          child: Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isCurrent
-                                  ? const Color(0xFFFEF3C7)
-                                  : (isStepDone ? const Color(0xFFF0FDF4) : Colors.white),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: isCurrent
-                                    ? const Color(0xFFF59E0B)
-                                    : (isStepDone
-                                        ? const Color(0xFFBBF7D0)
-                                        : AppTheme.borderWarm),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 13,
-                                  backgroundColor: isStepDone
-                                      ? const Color(0xFF16A34A)
-                                      : (isCurrent
-                                          ? AppTheme.primaryBrown
-                                          : AppTheme.bgCream),
-                                  child: isStepDone
-                                      ? const Icon(Icons.check, size: 14, color: Colors.white)
-                                      : Text(
-                                          '${idx + 1}',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w800,
-                                            color: isCurrent
-                                                ? Colors.white
-                                                : AppTheme.primaryBrown,
-                                          ),
-                                        ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        stTitle,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: AppTheme.textDark,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                      if (water > 0)
-                                        Text(
-                                          '+${water}g air',
-                                          style: const TextStyle(
-                                            color: Color(0xFF2563EB),
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                  '${dur}d',
-                                  style: const TextStyle(
-                                    color: AppTheme.primaryBrown,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }),
-                  ],
-                ),
-              ),
-
-              // Bottom Control Dock
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(top: BorderSide(color: AppTheme.borderWarm)),
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Column(
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(999),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: () => _showQrModal(session),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppTheme.borderWarm),
+                  ),
+                  child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: isRunning
-                                  ? ctrl.timerPause
-                                  : ctrl.timerStartOrResume,
-                              icon: Icon(
-                                isRunning
-                                    ? CupertinoIcons.pause_fill
-                                    : CupertinoIcons.play_fill,
-                                size: 17,
-                              ),
-                              label: Text(
-                                isRunning ? 'Jeda' : 'Mulai / Lanjut',
-                                style: const TextStyle(fontWeight: FontWeight.w800),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppTheme.primaryBrown,
-                                foregroundColor: Colors.white,
-                                elevation: 0,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(13),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          OutlinedButton(
-                            onPressed: () {
-                              _spokenSteps.clear();
-                              _lastSyncedStep = -1;
-                              ctrl.timerReset();
-                            },
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppTheme.primaryBrown,
-                              side: const BorderSide(color: AppTheme.borderWarm),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 12,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(13),
-                              ),
-                            ),
-                            child: const Icon(CupertinoIcons.refresh, size: 18),
-                          ),
-                          if (steps.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            OutlinedButton.icon(
-                              onPressed: () {
-                                final next = math.min(
-                                  steps.length - 1,
-                                  session.currentStepIndex + 1,
-                                );
-                                ctrl.advanceStepOrTelemetry(
-                                  stepIndex: next,
-                                  weightG: session.currentWeightG,
-                                  flowRateMlS: session.currentFlowRateMlS,
-                                  tempC: session.currentTempC,
-                                );
-                              },
-                              icon: const Icon(Icons.skip_next_rounded, size: 17),
-                              label: const Text(
-                                'Tahap',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 12,
-                                ),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: AppTheme.primaryBrown,
-                                side: const BorderSide(color: AppTheme.borderWarm),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 12,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(13),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
+                      Icon(
+                        Icons.qr_code_2_rounded,
+                        size: 15,
+                        color: AppTheme.primaryBrown,
                       ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 44,
-                        child: ElevatedButton.icon(
-                          onPressed: () async {
-                            await ctrl.completeAndServe(
-                              finalWeightG: session.targetWaterMl,
-                            );
-                            if (!_completionSpoken) {
-                              _completionSpoken = true;
-                              unawaited(BrewingTTSService.instance.speakCompletion());
-                            }
-                            if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                behavior: SnackBarBehavior.floating,
-                                content: Text(
-                                  seatLabel != null
-                                      ? 'Seduhan selesai & siap disajikan ke $seatLabel!'
-                                      : 'Seduhan selesai & status Siap Disajikan terkirim!',
-                                ),
-                              ),
-                            );
-                          },
-                          icon: const Icon(CupertinoIcons.checkmark_seal_fill, size: 17),
-                          label: Text(
-                            seatLabel != null
-                                ? 'Selesai & Sajikan ke $seatLabel'
-                                : 'Selesai & Sajikan',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF16A34A),
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(13),
-                            ),
-                          ),
+                      SizedBox(width: 4),
+                      Text(
+                        'QR',
+                        style: TextStyle(
+                          color: AppTheme.textDark,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-            ],
+            ),
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          ValueListenableBuilder<int>(
+            valueListenable: ctrl.timerEngine.elapsedMsNotifier,
+            builder: (context, elapsedMs, _) {
+              final elapsedSec = isDone
+                  ? totalSeconds
+                  : (elapsedMs ~/ 1000).clamp(0, totalSeconds);
+              final activeIdx = _computeActiveStepIndex(session, elapsedMs);
+              final activeTargetWater = steps.isNotEmpty
+                  ? _cumulativeWaterUpTo(steps, activeIdx)
+                  : session.targetWaterMl.round();
+              final remaining = totalSeconds - elapsedSec;
+              final isEndingSoon =
+                  isRunning && remaining > 0 && remaining <= 10;
+
+              if (isRunning && activeIdx != _lastSyncedStep) {
+                _lastSyncedStep = activeIdx;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  _scrollToStep(activeIdx);
+                  _maybeAnnounceStep(session, activeIdx, isRunning);
+                  unawaited(
+                    ctrl.advanceStepOrTelemetry(
+                      stepIndex: activeIdx,
+                      weightG: SmartScaleService.instance.isConnected
+                          ? SmartScaleService.instance.currentWeight
+                          : session.currentWeightG,
+                      flowRateMlS: SmartScaleService.instance.isConnected
+                          ? SmartScaleService.instance.flowRate
+                          : session.currentFlowRateMlS,
+                      tempC: session.currentTempC,
+                      throttle: true,
+                    ),
+                  );
+                });
+              }
+
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final isLandscape =
+                      MediaQuery.of(context).orientation == Orientation.landscape ||
+                          constraints.maxWidth >= 760;
+
+                  final timerWidget = SizedBox(
+                    width: double.infinity,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        RepaintBoundary(
+                          child: CircularBrewTimer(
+                            steps: steps,
+                            totalSeconds: totalSeconds,
+                            elapsedSeconds: elapsedSec,
+                            isPreparing: false,
+                            prepSeconds: 0,
+                            activeTargetWater: activeTargetWater,
+                            isEndingSoon: isEndingSoon,
+                            onSkipCountdown: () {},
+                            formatTime: _formatTime,
+                            methodFamily: family,
+                          ),
+                        ),
+                        Positioned(
+                          right: 8,
+                          child: BrewTimerSideControls(
+                            isEn: isEn,
+                            isBrewingRunning: isRunning,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+
+                  final stepsListWidget = steps.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Container(
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppTheme.borderWarm),
+                              ),
+                              child: const Text(
+                                'Timer seduh live tersinkronisasi 1:1 dengan perangkat pelanggan.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: AppTheme.textMuted, fontSize: 12.5),
+                              ),
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          controller: _stepScrollController,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                          itemCount: steps.length,
+                          itemBuilder: (_, index) {
+                            var runningTime = 0;
+                            var runningWater = 0;
+                            for (var i = 0; i < index; i++) {
+                              runningTime += _stepDuration(steps[i]);
+                              runningWater += _stepWater(steps[i]);
+                            }
+                            final step = steps[index];
+                            final stepWater = _stepWater(step);
+                            final stepDur = _stepDuration(step);
+                            final startSec = runningTime;
+                            final endSec = runningTime + stepDur;
+                            final cumulativeTarget = runningWater + stepWater;
+                            final isStepActive = index == activeIdx &&
+                                (isRunning || elapsedSec > 0) &&
+                                !isDone;
+                            final isStepDone =
+                                isDone || (elapsedSec > 0 && index < activeIdx);
+
+                            return BrewStepTile(
+                              index: index,
+                              step: step,
+                              isActive: isStepActive,
+                              isDone: isStepDone,
+                              stepWater: stepWater,
+                              stepDur: stepDur,
+                              startSec: startSec,
+                              endSec: endSec,
+                              cumulativeTarget: cumulativeTarget,
+                              stepColor: getColorForStep(index),
+                              onTap: () => ctrl.advanceStepOrTelemetry(
+                                stepIndex: index,
+                                weightG: session.currentWeightG,
+                                flowRateMlS: session.currentFlowRateMlS,
+                                tempC: session.currentTempC,
+                              ),
+                              formatTime: _formatTime,
+                              methodFamily: family,
+                            );
+                          },
+                        );
+
+                  final controlsDock = Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      BrewTimerControls(
+                        activeIndex: activeIdx,
+                        stepsCount: steps.length,
+                        isRunning: isRunning,
+                        isPreparing: false,
+                        onPrevStep: activeIdx > 0
+                            ? () => ctrl.advanceStepOrTelemetry(
+                                  stepIndex: activeIdx - 1,
+                                  weightG: session.currentWeightG,
+                                  flowRateMlS: session.currentFlowRateMlS,
+                                  tempC: session.currentTempC,
+                                )
+                            : null,
+                        onNextStep: steps.isNotEmpty && activeIdx < steps.length - 1
+                            ? () => ctrl.advanceStepOrTelemetry(
+                                  stepIndex: activeIdx + 1,
+                                  weightG: session.currentWeightG,
+                                  flowRateMlS: session.currentFlowRateMlS,
+                                  tempC: session.currentTempC,
+                                )
+                            : null,
+                        onReset: () {
+                          _spokenSteps.clear();
+                          _lastSyncedStep = -1;
+                          setState(() => _extraDurationSec = 0);
+                          AudioService.stopBgm();
+                          ctrl.timerReset();
+                        },
+                        onToggle: () {
+                          if (isRunning) {
+                            AudioService.stopBgm();
+                            ctrl.timerPause();
+                          } else {
+                            AudioService.startBgm();
+                            ctrl.timerStartOrResume();
+                          }
+                        },
+                        onAdd10Sec: () {
+                          setState(() => _extraDurationSec += 10);
+                        },
+                      ),
+                      Container(
+                        color: AppTheme.surfaceWhite,
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: SafeArea(
+                          top: false,
+                          child: SizedBox(
+                            width: double.infinity,
+                            height: 44,
+                            child: ElevatedButton.icon(
+                              onPressed: () => _handleServeComplete(
+                                context,
+                                ctrl,
+                                session,
+                                seatLabel,
+                              ),
+                              icon: const Icon(
+                                CupertinoIcons.checkmark_seal_fill,
+                                size: 17,
+                              ),
+                              label: Text(
+                                seatLabel != null
+                                    ? 'Selesai & Sajikan ke $seatLabel'
+                                    : 'Selesai & Sajikan',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF16A34A),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(13),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+
+                  if (isLandscape) {
+                    return Row(
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            children: [
+                              BrewSpecHeaderBar(recipe: unifiedRecipe),
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 4,
+                                  ),
+                                  child: timerWidget,
+                                ),
+                              ),
+                              controlsDock,
+                            ],
+                          ),
+                        ),
+                        const VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: AppTheme.dividerColor,
+                        ),
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            children: [
+                              BrewScaleLiveBadge(
+                                isEn: isEn,
+                                targetWaterGrams: activeTargetWater,
+                              ),
+                              Expanded(child: stepsListWidget),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+
+                  return Column(
+                    children: [
+                      BrewSpecHeaderBar(recipe: unifiedRecipe),
+                      const SizedBox(height: 6),
+                      timerWidget,
+                      const SizedBox(height: 6),
+                      BrewScaleLiveBadge(
+                        isEn: isEn,
+                        targetWaterGrams: activeTargetWater,
+                      ),
+                      const SizedBox(height: 4),
+                      Expanded(child: stepsListWidget),
+                      controlsDock,
+                    ],
+                  );
+                },
+              );
+            },
           ),
           const Positioned.fill(child: LiveBrewReactionOverlay()),
         ],
       ),
-    );
-  }
-}
-
-class _ActiveStepHighlightBanner extends StatelessWidget {
-  final int stepIndex;
-  final Map<String, dynamic> step;
-
-  const _ActiveStepHighlightBanner({
-    required this.stepIndex,
-    required this.step,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final title = (step['title'] ?? step['name'] ?? 'Tahap ${stepIndex + 1}').toString();
-    final water = ((step['waterAddedGrams'] ?? step['waterGrams'] ?? 0) as num).toInt();
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppTheme.bgCream,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.borderWarm),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(
-              color: AppTheme.primaryBrown,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              'Tahap ${stepIndex + 1}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: AppTheme.textDark,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          if (water > 0)
-            Text(
-              '+${water}ml',
-              style: const TextStyle(
-                color: Color(0xFF2563EB),
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-        ],
       ),
     );
   }
-}
-
-class _TimerRingPainter extends CustomPainter {
-  final double progress;
-  final Color progressColor;
-
-  const _TimerRingPainter({
-    required this.progress,
-    required this.progressColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.width / 2) - 10;
-
-    final track = Paint()
-      ..color = AppTheme.borderWarm.withValues(alpha: 0.7)
-      ..strokeWidth = 10
-      ..style = PaintingStyle.stroke;
-    canvas.drawCircle(center, radius, track);
-
-    final arc = Paint()
-      ..color = progressColor
-      ..strokeWidth = 10
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2,
-      2 * math.pi * progress,
-      false,
-      arc,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _TimerRingPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.progressColor != progressColor;
 }
