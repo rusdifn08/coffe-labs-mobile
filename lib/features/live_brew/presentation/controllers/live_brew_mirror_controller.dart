@@ -16,6 +16,7 @@ import '../../../admin_control/models/admin_control_models.dart';
 import '../../data/live_brew_v2_api_service.dart';
 import '../../domain/live_brew_mirror_models.dart';
 import '../../domain/services/ntp_synced_timer_engine.dart';
+import '../../domain/services/smart_brew_template_engine.dart';
 import '../../domain/table_order_models.dart';
 
 class IncomingLiveReaction {
@@ -73,9 +74,12 @@ class LiveBrewMirrorState {
   final bool isMutatingOrder;
   final String? ordersError;
   final Map<String, dynamic>? draftRecipe;
+  final Map<String, dynamic>? baseDraftRecipe;
+  final SmartBrewTemplateProfile smartTemplateProfile;
   final Map<String, dynamic>? draftBean;
   final String draftCustomerName;
   final String? selectedOrderItemId;
+  final bool isSeatPickerExpanded;
   final List<String> recentScannedTargets;
   final CafeSeatOccupancy postLiveOccupancy;
 
@@ -104,9 +108,12 @@ class LiveBrewMirrorState {
     this.isMutatingOrder = false,
     this.ordersError,
     this.draftRecipe,
+    this.baseDraftRecipe,
+    this.smartTemplateProfile = SmartBrewTemplateProfile.original,
     this.draftBean,
     this.draftCustomerName = 'Tamu Slow Bar',
     this.selectedOrderItemId,
+    this.isSeatPickerExpanded = true,
     this.recentScannedTargets = const [],
     this.postLiveOccupancy = CafeSeatOccupancy.terisi,
   });
@@ -153,10 +160,13 @@ class LiveBrewMirrorState {
     String? ordersError,
     bool clearOrdersError = false,
     Map<String, dynamic>? draftRecipe,
+    Map<String, dynamic>? baseDraftRecipe,
+    SmartBrewTemplateProfile? smartTemplateProfile,
     Map<String, dynamic>? draftBean,
     String? draftCustomerName,
     String? selectedOrderItemId,
     bool clearSelectedOrderItem = false,
+    bool? isSeatPickerExpanded,
     List<String>? recentScannedTargets,
     CafeSeatOccupancy? postLiveOccupancy,
   }) {
@@ -193,11 +203,14 @@ class LiveBrewMirrorState {
           ? null
           : (ordersError ?? this.ordersError),
       draftRecipe: draftRecipe ?? this.draftRecipe,
+      baseDraftRecipe: baseDraftRecipe ?? this.baseDraftRecipe,
+      smartTemplateProfile: smartTemplateProfile ?? this.smartTemplateProfile,
       draftBean: draftBean ?? this.draftBean,
       draftCustomerName: draftCustomerName ?? this.draftCustomerName,
       selectedOrderItemId: clearSelectedOrderItem
           ? null
           : (selectedOrderItemId ?? this.selectedOrderItemId),
+      isSeatPickerExpanded: isSeatPickerExpanded ?? this.isSeatPickerExpanded,
       recentScannedTargets: recentScannedTargets ?? this.recentScannedTargets,
       postLiveOccupancy: postLiveOccupancy ?? this.postLiveOccupancy,
     );
@@ -1272,22 +1285,88 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
     state = state.copyWith(draftCustomerName: name);
   }
 
+  void setSeatPickerExpanded(bool expanded) {
+    state = state.copyWith(isSeatPickerExpanded: expanded);
+  }
+
   Future<void> setDraftRecipe(Map<String, dynamic> recipe) async {
-    state = state.copyWith(draftRecipe: recipe);
+    final cleanBase = Map<String, dynamic>.from(recipe);
+    final result = SmartBrewTemplateEngine.apply(
+      baseRecipe: cleanBase,
+      bean: state.draftBean,
+      profile: state.smartTemplateProfile,
+    );
+    state = state.copyWith(
+      baseDraftRecipe: cleanBase,
+      draftRecipe: result.tunedRecipe,
+    );
     if (state.activeSession != null) {
-      final method = (recipe['method'] ?? recipe['category'] ?? 'V60').toString();
-      final title = (recipe['title'] ?? 'Manual Brew').toString();
+      final method =
+          (result.tunedRecipe['method'] ??
+                  result.tunedRecipe['category'] ??
+                  'V60')
+              .toString();
+      final title = (result.tunedRecipe['title'] ?? 'Manual Brew').toString();
       await broadcastRecipeSelection(
         methodId: method.toLowerCase().replaceAll(' ', '_'),
         methodName: method,
         recipeTitle: title,
-        recipeSnapshot: recipe,
+        recipeSnapshot: result.tunedRecipe,
+      );
+    }
+  }
+
+  Future<void> applySmartTemplateProfile(
+    SmartBrewTemplateProfile profile, {
+    required Map<String, dynamic> fallbackRecipe,
+    Map<String, dynamic>? fallbackBean,
+  }) async {
+    final base = Map<String, dynamic>.from(
+      state.baseDraftRecipe ?? state.draftRecipe ?? fallbackRecipe,
+    );
+    final bean = state.draftBean ?? fallbackBean;
+    final result = SmartBrewTemplateEngine.apply(
+      baseRecipe: base,
+      bean: bean,
+      profile: profile,
+    );
+    state = state.copyWith(
+      baseDraftRecipe: base,
+      smartTemplateProfile: profile,
+      draftRecipe: result.tunedRecipe,
+    );
+    if (state.activeSession != null) {
+      final method =
+          (result.tunedRecipe['method'] ??
+                  result.tunedRecipe['category'] ??
+                  'V60')
+              .toString();
+      final title = (result.tunedRecipe['title'] ?? 'Manual Brew').toString();
+      await broadcastRecipeSelection(
+        methodId: method.toLowerCase().replaceAll(' ', '_'),
+        methodName: method,
+        recipeTitle: title,
+        recipeSnapshot: result.tunedRecipe,
       );
     }
   }
 
   Future<void> setDraftBean(Map<String, dynamic> bean) async {
-    state = state.copyWith(draftBean: bean);
+    final base = state.baseDraftRecipe;
+    if (base != null &&
+        state.smartTemplateProfile != SmartBrewTemplateProfile.original) {
+      final result = SmartBrewTemplateEngine.apply(
+        baseRecipe: base,
+        bean: bean,
+        profile: state.smartTemplateProfile,
+      );
+      state = state.copyWith(
+        draftBean: bean,
+        draftRecipe: result.tunedRecipe,
+      );
+    } else {
+      state = state.copyWith(draftBean: bean);
+    }
     if (state.activeSession != null) {
       await broadcastBeanSelection(bean);
     }
@@ -1304,6 +1383,7 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
       selectedOrderItemId: orderItemId,
       clearSelectedOrderItem: orderItemId == null,
       draftCustomerName: customerName ?? state.draftCustomerName,
+      isSeatPickerExpanded: false,
     );
   }
 

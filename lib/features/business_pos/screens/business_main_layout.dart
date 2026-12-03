@@ -21,6 +21,7 @@ import '../../waiter_call/presentation/controllers/waiter_call_controller.dart';
 import '../../waiter_call/presentation/screens/waiter_call_studio_screen.dart';
 import '../providers/business_enterprise_provider.dart';
 import '../services/business_stock_service.dart';
+import '../widgets/business_module_bottom_nav_bar.dart';
 import '../widgets/business_svg_icons.dart';
 import 'business_cashier_screen.dart';
 import 'business_dashboard_home_screen.dart';
@@ -243,7 +244,10 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
 
     final canExpand = mediaQuery.size.width >= 900;
     final isExpanded = canExpand && _sidebarExpanded;
-    final embeddedContent = _buildEmbeddedNavigator();
+    final embeddedContent = BusinessPortraitBottomInsetScope(
+      extraBottomClearance: useSideNav ? 0.0 : 26.0,
+      child: _buildEmbeddedNavigator(),
+    );
 
     return PopScope(
       canPop: false,
@@ -300,29 +304,38 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
       ),
       child: SafeArea(
         right: false,
-        child: Column(
-          children: [
-            const SizedBox(height: 12),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: isExpanded ? 14 : 8),
-              child: Row(
-                mainAxisAlignment: isExpanded
-                    ? MainAxisAlignment.spaceBetween
-                    : MainAxisAlignment.center,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final showExpanded = isExpanded && constraints.maxWidth >= 190;
+            final logoControl = Tooltip(
+              message: canToggle
+                  ? (isExpanded ? 'Ciutkan Sidebar' : 'Buka Sidebar')
+                  : _config.storeName,
+              child: InkWell(
+                key: const Key('biz_sidebar_logo_toggle_btn'),
+                borderRadius: BorderRadius.circular(22),
+                onTap: canToggle
+                    ? () => setState(() => _sidebarExpanded = !_sidebarExpanded)
+                    : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 2,
+                    horizontal: 2,
+                  ),
+                  child: Row(
+                    mainAxisSize:
+                        showExpanded ? MainAxisSize.max : MainAxisSize.min,
                     children: [
-                      BusinessSvgIcon.cafeEmblem(
-                        logoType: _config.logoIconType,
+                      BusinessSvgIcon.storeLogo(
+                        config: _config,
                         size: 38,
                       ),
-                      if (isExpanded) ...[
-                        const SizedBox(width: 10),
-                        SizedBox(
-                          width: 112,
+                      if (showExpanded) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
                                 _config.storeName,
@@ -336,6 +349,8 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
                               ),
                               const Text(
                                 'BUSINESS PRO',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: BusinessTheme.goldAccent,
                                   fontWeight: FontWeight.w900,
@@ -349,220 +364,226 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
                       ],
                     ],
                   ),
-                  if (canToggle && isExpanded)
-                    IconButton(
-                      key: const Key('biz_sidebar_collapse_btn'),
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'Ciutkan Sidebar',
-                      onPressed: () => setState(() => _sidebarExpanded = false),
-                      icon: const Icon(
-                        Icons.menu_open_rounded,
-                        size: 19,
-                        color: BusinessTheme.textMuted,
+                ),
+              ),
+            );
+
+            return Column(
+              children: [
+                const SizedBox(height: 12),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: showExpanded ? 12 : 8),
+                  child: Row(
+                    mainAxisAlignment: showExpanded
+                        ? MainAxisAlignment.spaceBetween
+                        : MainAxisAlignment.center,
+                    children: [
+                      if (showExpanded) Expanded(child: logoControl) else logoControl,
+                      if (canToggle && showExpanded)
+                        IconButton(
+                          key: const Key('biz_sidebar_collapse_btn'),
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Ciutkan Sidebar',
+                          onPressed: () =>
+                              setState(() => _sidebarExpanded = false),
+                          icon: const Icon(
+                            Icons.menu_open_rounded,
+                            size: 19,
+                            color: BusinessTheme.textMuted,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: showExpanded ? 10 : 6,
+                      vertical: 4,
+                    ),
+                    children: [
+                      if (showExpanded) _sectionLabel('OPERASIONAL UTAMA'),
+                      _buildSidebarItem(
+                        index: 0,
+                        icon: CupertinoIcons.home,
+                        activeIcon: CupertinoIcons.house_fill,
+                        label: 'Home',
+                        isExpanded: showExpanded,
+                      ),
+                      _buildSidebarItem(
+                        index: 1,
+                        icon: CupertinoIcons.cart,
+                        activeIcon: CupertinoIcons.cart_fill,
+                        label: 'Kasir',
+                        badgeCount: parkedCount,
+                        badgeColor: BusinessTheme.goldAccent,
+                        isExpanded: showExpanded,
+                      ),
+                      _buildSidebarItem(
+                        index: 11,
+                        icon: CupertinoIcons.square_list,
+                        activeIcon: CupertinoIcons.square_list_fill,
+                        label: 'Menu',
+                        isExpanded: showExpanded,
+                      ),
+                      _buildSidebarItem(
+                        index: 2,
+                        icon: CupertinoIcons.tv,
+                        activeIcon: CupertinoIcons.tv_fill,
+                        label: 'Display',
+                        isExpanded: showExpanded,
+                      ),
+                      _buildSidebarItem(
+                        index: 3,
+                        icon: CupertinoIcons.archivebox,
+                        activeIcon: CupertinoIcons.archivebox_fill,
+                        label: 'Stock',
+                        badgeCount: _lowStockCount,
+                        badgeColor: BusinessTheme.statusWarning,
+                        isExpanded: showExpanded,
+                      ),
+                      const SizedBox(height: 8),
+                      if (showExpanded) _sectionLabel('LAYANAN MEJA & TAMU'),
+                      _buildSidebarItem(
+                        index: 5,
+                        icon: CupertinoIcons.flame,
+                        activeIcon: CupertinoIcons.flame_fill,
+                        label: 'Live Brew',
+                        isExpanded: showExpanded,
+                      ),
+                      _buildSidebarItem(
+                        index: 6,
+                        icon: CupertinoIcons.bell,
+                        activeIcon: CupertinoIcons.bell_fill,
+                        label: 'Waiters Call',
+                        badgeCount: waiterCalls,
+                        badgeColor: BusinessTheme.statusDanger,
+                        isExpanded: showExpanded,
+                      ),
+                      _buildSidebarItem(
+                        index: 13,
+                        icon: Icons.star_outline_rounded,
+                        activeIcon: Icons.star_rounded,
+                        label: 'Google Review',
+                        isExpanded: showExpanded,
+                      ),
+                      _buildSidebarItem(
+                        index: 9,
+                        icon: Icons.qr_code_2_outlined,
+                        activeIcon: Icons.qr_code_2_rounded,
+                        label: 'QR Code 3 in 1',
+                        isExpanded: showExpanded,
+                      ),
+                      _buildSidebarItem(
+                        index: 12,
+                        icon: CupertinoIcons.book,
+                        activeIcon: CupertinoIcons.book_fill,
+                        label: 'World Recipes',
+                        isExpanded: showExpanded,
+                      ),
+                      const SizedBox(height: 8),
+                      if (showExpanded) _sectionLabel('BISNIS & KEUANGAN'),
+                      _buildSidebarItem(
+                        index: 7,
+                        icon: CupertinoIcons.chart_bar,
+                        activeIcon: CupertinoIcons.chart_bar_alt_fill,
+                        label: 'Keuangan',
+                        isExpanded: showExpanded,
+                      ),
+                      _buildSidebarItem(
+                        index: 8,
+                        icon: Icons.radar_outlined,
+                        activeIcon: Icons.radar_rounded,
+                        label: 'Radar System',
+                        isExpanded: showExpanded,
+                      ),
+                      _buildSidebarItem(
+                        index: 10,
+                        icon: Icons.storefront_outlined,
+                        activeIcon: Icons.storefront_rounded,
+                        label: 'Seller Hub',
+                        isExpanded: showExpanded,
+                      ),
+                    ],
+                  ),
+                ),
+
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    showExpanded ? 10 : 6,
+                    2,
+                    showExpanded ? 10 : 6,
+                    2,
+                  ),
+                  child: _buildSidebarItem(
+                    index: 4,
+                    icon: CupertinoIcons.gear_alt,
+                    activeIcon: CupertinoIcons.gear_alt_fill,
+                    label: 'Setting',
+                    isExpanded: showExpanded,
+                  ),
+                ),
+
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    showExpanded ? 10 : 8,
+                    4,
+                    showExpanded ? 10 : 8,
+                    10,
+                  ),
+                  child: Tooltip(
+                    message: 'Beralih ke Mode Personal',
+                    child: InkWell(
+                      onTap: _switchToPersonal,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: showExpanded ? 12 : 8,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: BusinessTheme.bgDark,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: BusinessTheme.borderHighlighted,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: showExpanded
+                              ? MainAxisAlignment.start
+                              : MainAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              CupertinoIcons.person_crop_circle,
+                              size: 18,
+                              color: BusinessTheme.espressoPrimary,
+                            ),
+                            if (showExpanded) ...[
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                child: Text(
+                                  'Mode Personal',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: BusinessTheme.espressoPrimary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ),
-                ],
-              ),
-            ),
-            if (canToggle && !isExpanded) ...[
-              const SizedBox(height: 4),
-              IconButton(
-                key: const Key('biz_sidebar_expand_btn'),
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Lebarkan Sidebar',
-                onPressed: () => setState(() => _sidebarExpanded = true),
-                icon: const Icon(
-                  Icons.chevron_right_rounded,
-                  size: 20,
-                  color: BusinessTheme.goldAccent,
-                ),
-              ),
-            ],
-            const SizedBox(height: 10),
-
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isExpanded ? 10 : 6,
-                  vertical: 4,
-                ),
-                children: [
-                  if (isExpanded) _sectionLabel('OPERASIONAL UTAMA'),
-                  _buildSidebarItem(
-                    index: 0,
-                    icon: CupertinoIcons.home,
-                    activeIcon: CupertinoIcons.house_fill,
-                    label: 'Home',
-                    isExpanded: isExpanded,
-                  ),
-                  _buildSidebarItem(
-                    index: 1,
-                    icon: CupertinoIcons.cart,
-                    activeIcon: CupertinoIcons.cart_fill,
-                    label: 'Kasir',
-                    badgeCount: parkedCount,
-                    badgeColor: BusinessTheme.goldAccent,
-                    isExpanded: isExpanded,
-                  ),
-                  _buildSidebarItem(
-                    index: 11,
-                    icon: CupertinoIcons.square_list,
-                    activeIcon: CupertinoIcons.square_list_fill,
-                    label: 'Menu',
-                    isExpanded: isExpanded,
-                  ),
-                  _buildSidebarItem(
-                    index: 2,
-                    icon: CupertinoIcons.tv,
-                    activeIcon: CupertinoIcons.tv_fill,
-                    label: 'Display',
-                    isExpanded: isExpanded,
-                  ),
-                  _buildSidebarItem(
-                    index: 3,
-                    icon: CupertinoIcons.archivebox,
-                    activeIcon: CupertinoIcons.archivebox_fill,
-                    label: 'Stock',
-                    badgeCount: _lowStockCount,
-                    badgeColor: BusinessTheme.statusWarning,
-                    isExpanded: isExpanded,
-                  ),
-                  const SizedBox(height: 8),
-                  if (isExpanded) _sectionLabel('LAYANAN MEJA & TAMU'),
-                  _buildSidebarItem(
-                    index: 5,
-                    icon: CupertinoIcons.flame,
-                    activeIcon: CupertinoIcons.flame_fill,
-                    label: 'Live Brew',
-                    isExpanded: isExpanded,
-                  ),
-                  _buildSidebarItem(
-                    index: 6,
-                    icon: CupertinoIcons.bell,
-                    activeIcon: CupertinoIcons.bell_fill,
-                    label: 'Waiters Call',
-                    badgeCount: waiterCalls,
-                    badgeColor: BusinessTheme.statusDanger,
-                    isExpanded: isExpanded,
-                  ),
-                  _buildSidebarItem(
-                    index: 13,
-                    icon: Icons.star_outline_rounded,
-                    activeIcon: Icons.star_rounded,
-                    label: 'Google Review',
-                    isExpanded: isExpanded,
-                  ),
-                  _buildSidebarItem(
-                    index: 9,
-                    icon: Icons.qr_code_2_outlined,
-                    activeIcon: Icons.qr_code_2_rounded,
-                    label: 'QR Code 3 in 1',
-                    isExpanded: isExpanded,
-                  ),
-                  _buildSidebarItem(
-                    index: 12,
-                    icon: CupertinoIcons.book,
-                    activeIcon: CupertinoIcons.book_fill,
-                    label: 'World Recipes',
-                    isExpanded: isExpanded,
-                  ),
-                  const SizedBox(height: 8),
-                  if (isExpanded) _sectionLabel('BISNIS & KEUANGAN'),
-                  _buildSidebarItem(
-                    index: 7,
-                    icon: CupertinoIcons.chart_bar,
-                    activeIcon: CupertinoIcons.chart_bar_alt_fill,
-                    label: 'Keuangan',
-                    isExpanded: isExpanded,
-                  ),
-                  _buildSidebarItem(
-                    index: 8,
-                    icon: Icons.radar_outlined,
-                    activeIcon: Icons.radar_rounded,
-                    label: 'Radar System',
-                    isExpanded: isExpanded,
-                  ),
-                  _buildSidebarItem(
-                    index: 10,
-                    icon: Icons.storefront_outlined,
-                    activeIcon: Icons.storefront_rounded,
-                    label: 'Seller Hub',
-                    isExpanded: isExpanded,
-                  ),
-                ],
-              ),
-            ),
-
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                isExpanded ? 10 : 6,
-                2,
-                isExpanded ? 10 : 6,
-                2,
-              ),
-              child: _buildSidebarItem(
-                index: 4,
-                icon: CupertinoIcons.gear_alt,
-                activeIcon: CupertinoIcons.gear_alt_fill,
-                label: 'Setting',
-                isExpanded: isExpanded,
-              ),
-            ),
-
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                isExpanded ? 10 : 8,
-                4,
-                isExpanded ? 10 : 8,
-                10,
-              ),
-              child: Tooltip(
-                message: 'Beralih ke Mode Personal',
-                child: InkWell(
-                  onTap: _switchToPersonal,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isExpanded ? 12 : 8,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: BusinessTheme.bgDark,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: BusinessTheme.borderHighlighted),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: isExpanded
-                          ? MainAxisAlignment.start
-                          : MainAxisAlignment.center,
-                      children: [
-                        const Icon(
-                          CupertinoIcons.person_crop_circle,
-                          size: 18,
-                          color: BusinessTheme.espressoPrimary,
-                        ),
-                        if (isExpanded) ...[
-                          const SizedBox(width: 8),
-                          const Expanded(
-                            child: Text(
-                              'Mode Personal',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: BusinessTheme.espressoPrimary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
                   ),
                 ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );

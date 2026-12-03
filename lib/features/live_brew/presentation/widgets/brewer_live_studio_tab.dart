@@ -16,6 +16,7 @@ import '../../../bean_scanner/widgets/smart_bean_camera_popup_modal.dart';
 import '../../../qris_billing/presentation/screens/subscription_plan_selector_screen.dart';
 import '../../data/live_brew_v2_api_service.dart';
 import '../../domain/live_brew_mirror_models.dart';
+import '../../domain/services/smart_brew_template_engine.dart';
 import '../controllers/live_brew_mirror_controller.dart';
 import '../screens/live_brew_active_timer_screen.dart';
 import '../services/live_brew_qr_card_exporter.dart';
@@ -137,7 +138,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                 ),
                 const SizedBox(height: 12),
                 const Text(
-                  'Pilih Target Meja & Nama Tamu',
+                  'Detail Meja & Nama Tamu',
                   style: TextStyle(
                     color: AppTheme.textDark,
                     fontSize: 16,
@@ -335,10 +336,12 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
             ),
             const SizedBox(height: 14),
 
-            // 2. RESEP & METODE SEDUH (5x1 Card Grid + More / Cari)
+            // 2. RESEP & METODE SEDUH
             _buildRecipeGridSection(
+              state: state,
               ctrl: ctrl,
               selectedRecipe: recipe,
+              selectedBean: bean,
             ),
 
             if (state.broadcastError != null) ...[
@@ -575,8 +578,10 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                   children: [
                     Text(
                       selectedSeat != null
-                          ? 'Target Meja: ${selectedSeat.seatLabel} (${selectedSeat.zoneArea})'
-                          : 'Target Siaran: Siaran Personal (Kode 13-Digit)',
+                          ? '${selectedSeat.seatLabel} • ${selectedSeat.zoneArea}'
+                          : (!state.isSeatPickerExpanded
+                              ? 'Siaran Personal • Kode 13-Digit'
+                              : 'Pilih Meja / Siaran'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -586,7 +591,9 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                       ),
                     ),
                     Text(
-                      'Pilih meja tujuan — kartu aktif & hover menyala hijau',
+                      !state.isSeatPickerExpanded
+                          ? 'Meja sudah dipilih — ketuk Ganti Meja untuk memilih meja lain'
+                          : 'Pilih meja — daftar lain otomatis diringkas setelah dipilih',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -658,351 +665,519 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
               ),
             ],
           ),
-          if (zones.length > 1 || state.seats.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (zones.length > 1)
-                  ...zones.map((zone) {
-                    final selected = zone == activeZone;
-                    return ChoiceChip(
-                      key: Key('live_brew_zone_chip_$zone'),
-                      label: Text(zone),
-                      selected: selected,
-                      onSelected: (_) =>
-                          setState(() => _selectedSeatZoneFilter = zone),
-                      selectedColor: const Color(0xFF15803D),
-                      labelStyle: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: selected ? Colors.white : AppTheme.textDark,
-                      ),
-                      visualDensity: VisualDensity.compact,
-                    );
-                  }),
-                if (state.seats.isNotEmpty)
-                  Material(
-                    color: AppTheme.bgCream,
-                    borderRadius: BorderRadius.circular(999),
-                    child: InkWell(
-                      key: const Key('live_brew_post_live_status_btn'),
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: () => _openPostLiveDefaultSheet(ctrl),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: AppTheme.borderWarm),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.auto_mode_rounded,
-                              size: 13,
-                              color: AppTheme.primaryBrown,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'Setelah Live: ${state.postLiveOccupancy.labelId}',
-                              style: const TextStyle(
-                                color: AppTheme.textDark,
-                                fontSize: 10.8,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            const Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: 14,
-                              color: AppTheme.textMuted,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+          if (!state.isSeatPickerExpanded) ...[
+            const SizedBox(height: 10),
+            _buildCollapsedSelectedSeatCard(
+              state: state,
+              ctrl: ctrl,
+              selectedSeat: selectedSeat,
             ),
-          ],
-          const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final cols = constraints.maxWidth >= 900
-                  ? 5
-                  : (constraints.maxWidth >= 560 ? 3 : 2);
-              return ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 332),
-                child: GridView.builder(
-                  key: const Key('live_brew_seat_card_grid'),
-                  shrinkWrap: true,
-                  physics: totalEntries <= cols * 3
-                      ? const NeverScrollableScrollPhysics()
-                      : null,
-                  itemCount: totalEntries,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: cols,
-                    mainAxisSpacing: 8,
-                    crossAxisSpacing: 8,
-                    mainAxisExtent: 104,
-                  ),
-                  itemBuilder: (context, index) {
-                    final CafeSeatModel? seat =
-                        index == 0 ? null : filteredSeats[index - 1];
-                    final isSelected = seat == null
-                        ? selectedSeat == null
-                        : selectedSeat?.id == seat.id;
-                    final title =
-                        seat == null ? 'Siaran Personal' : seat.seatLabel;
-                    final subtitle =
-                        seat == null ? 'Kode 13-Digit' : seat.zoneArea;
-                    final isLive = seat?.isLiveBrewingActive ?? false;
-                    final occupancy =
-                        seat?.effectiveOccupancy ?? CafeSeatOccupancy.tersedia;
-                    final parsed = seat?.parsedDisplayLabel;
-                    final Color statusColor = seat == null
-                        ? AppTheme.primaryBrown
-                        : (isLive
-                            ? const Color(0xFFDC2626)
-                            : (seat.activeItemsCount > 0
-                                ? const Color(0xFFEA580C)
-                                : (occupancy == CafeSeatOccupancy.dipesan
-                                    ? const Color(0xFFD97706)
-                                    : (occupancy == CafeSeatOccupancy.terisi
-                                        ? const Color(0xFF2563EB)
-                                        : const Color(0xFF16A34A)))));
-                    final String statusText = seat == null
-                        ? 'Publik'
-                        : (isLive
-                            ? 'Live'
-                            : (seat.activeItemsCount > 0
-                                ? '${seat.activeItemsCount} Order'
-                                : occupancy.labelId));
-
-                    return Material(
-                      color: isSelected
-                          ? const Color(0xFFECFDF5)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      child: InkWell(
-                        key: Key(
-                          seat == null
-                              ? 'live_brew_seat_card_personal'
-                              : 'live_brew_seat_card_${seat.id}',
+          ] else ...[
+            if (zones.length > 1 || state.seats.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (zones.length > 1)
+                    ...zones.map((zone) {
+                      final selected = zone == activeZone;
+                      return ChoiceChip(
+                        key: Key('live_brew_zone_chip_$zone'),
+                        label: Text(zone),
+                        selected: selected,
+                        onSelected: (_) =>
+                            setState(() => _selectedSeatZoneFilter = zone),
+                        selectedColor: const Color(0xFF15803D),
+                        labelStyle: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: selected ? Colors.white : AppTheme.textDark,
                         ),
+                        visualDensity: VisualDensity.compact,
+                      );
+                    }),
+                  if (state.seats.isNotEmpty)
+                    _buildPostLiveStatusPill(state: state, ctrl: ctrl),
+                ],
+              ),
+            ],
+            const SizedBox(height: 10),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final cols = constraints.maxWidth >= 900
+                    ? 5
+                    : (constraints.maxWidth >= 560 ? 3 : 2);
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 332),
+                  child: GridView.builder(
+                    key: const Key('live_brew_seat_card_grid'),
+                    shrinkWrap: true,
+                    physics: totalEntries <= cols * 3
+                        ? const NeverScrollableScrollPhysics()
+                        : null,
+                    itemCount: totalEntries,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: cols,
+                      mainAxisSpacing: 8,
+                      crossAxisSpacing: 8,
+                      mainAxisExtent: 104,
+                    ),
+                    itemBuilder: (context, index) {
+                      final CafeSeatModel? seat =
+                          index == 0 ? null : filteredSeats[index - 1];
+                      final isSelected = seat == null
+                          ? selectedSeat == null
+                          : selectedSeat?.id == seat.id;
+                      final title =
+                          seat == null ? 'Siaran Personal' : seat.seatLabel;
+                      final subtitle =
+                          seat == null ? 'Kode 13-Digit' : seat.zoneArea;
+                      final isLive = seat?.isLiveBrewingActive ?? false;
+                      final parsed = seat?.parsedDisplayLabel;
+                      final visual = _seatVisualStatus(seat);
+
+                      return Material(
+                        color: isSelected
+                            ? const Color(0xFFECFDF5)
+                            : Colors.white,
                         borderRadius: BorderRadius.circular(14),
-                        hoverColor: const Color(0xFFD1FAE5),
-                        splashColor: const Color(0xFFA7F3D0),
-                        onTap: () {
-                          if (seat == null) {
-                            ctrl.selectSeatAndOrderItem(seatId: null);
-                          } else {
-                            ctrl.selectSeatAndOrderItem(
-                              seatId: seat.id,
-                              customerName: seat.seatLabel,
-                            );
-                          }
-                        },
-                        onLongPress: seat == null
-                            ? null
-                            : () => _openSeatStatusQuickSheet(seat, ctrl),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 8,
+                        child: InkWell(
+                          key: Key(
+                            seat == null
+                                ? 'live_brew_seat_card_personal'
+                                : 'live_brew_seat_card_${seat.id}',
                           ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: isSelected
-                                  ? const Color(0xFF16A34A)
-                                  : (isLive
-                                      ? const Color(0xFFDC2626)
-                                          .withValues(alpha: 0.45)
-                                      : AppTheme.borderWarm),
-                              width: isSelected ? 2 : 1,
+                          borderRadius: BorderRadius.circular(14),
+                          hoverColor: const Color(0xFFD1FAE5),
+                          splashColor: const Color(0xFFA7F3D0),
+                          onTap: () {
+                            if (seat == null) {
+                              ctrl.selectSeatAndOrderItem(seatId: null);
+                            } else {
+                              ctrl.selectSeatAndOrderItem(
+                                seatId: seat.id,
+                                customerName: seat.seatLabel,
+                              );
+                            }
+                          },
+                          onLongPress: seat == null
+                              ? null
+                              : () => _openSeatStatusQuickSheet(seat, ctrl),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 8,
                             ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    seat == null
-                                        ? Icons.sensors_rounded
-                                        : (seat.seatKind == CafeSeatKind.meja
-                                            ? Icons.table_restaurant_rounded
-                                            : Icons.chair_rounded),
-                                    size: 14,
-                                    color: isSelected
-                                        ? const Color(0xFF15803D)
-                                        : AppTheme.primaryBrown,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Flexible(
-                                    child: Material(
-                                      color: statusColor.withValues(
-                                        alpha: 0.12,
-                                      ),
-                                      borderRadius: BorderRadius.circular(6),
-                                      child: InkWell(
-                                        key: seat == null
-                                            ? null
-                                            : Key(
-                                                'live_brew_seat_status_${seat.id}',
-                                              ),
-                                        borderRadius: BorderRadius.circular(6),
-                                        onTap: seat == null
-                                            ? null
-                                            : () => _openSeatStatusQuickSheet(
-                                                  seat,
-                                                  ctrl,
-                                                ),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 5.5,
-                                            vertical: 2,
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Container(
-                                                width: 5,
-                                                height: 5,
-                                                decoration: BoxDecoration(
-                                                  color: statusColor,
-                                                  shape: BoxShape.circle,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 3),
-                                              Flexible(
-                                                child: Text(
-                                                  statusText,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    color: statusColor,
-                                                    fontSize: 9,
-                                                    fontWeight: FontWeight.w800,
-                                                  ),
-                                                ),
-                                              ),
-                                              if (seat != null) ...[
-                                                const SizedBox(width: 1),
-                                                Icon(
-                                                  Icons
-                                                      .keyboard_arrow_down_rounded,
-                                                  size: 11,
-                                                  color: statusColor,
-                                                ),
-                                              ],
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  if (isSelected) ...[
-                                    const SizedBox(width: 3),
-                                    const Icon(
-                                      Icons.check_circle_rounded,
-                                      size: 15,
-                                      color: Color(0xFF16A34A),
-                                    ),
-                                  ],
-                                ],
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isSelected
+                                    ? const Color(0xFF16A34A)
+                                    : (isLive
+                                        ? const Color(0xFFDC2626)
+                                            .withValues(alpha: 0.45)
+                                        : AppTheme.borderWarm),
+                                width: isSelected ? 2 : 1,
                               ),
-                              if (seat != null &&
-                                  parsed != null &&
-                                  parsed.hasNumber)
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
                                 Row(
-                                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                                  textBaseline: TextBaseline.alphabetic,
                                   children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 5,
-                                        vertical: 1.5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: isSelected
-                                            ? const Color(0xFFD1FAE5)
-                                            : const Color(0xFFF3ECE1),
-                                        borderRadius: BorderRadius.circular(5),
-                                      ),
-                                      child: Text(
-                                        parsed.prefix,
-                                        style: TextStyle(
-                                          color: isSelected
-                                              ? const Color(0xFF15803D)
-                                              : AppTheme.primaryBrown,
-                                          fontSize: 8.8,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 0.5,
-                                        ),
+                                    Icon(
+                                      seat == null
+                                          ? Icons.sensors_rounded
+                                          : (seat.seatKind == CafeSeatKind.meja
+                                              ? Icons.table_restaurant_rounded
+                                              : Icons.chair_rounded),
+                                      size: 14,
+                                      color: isSelected
+                                          ? const Color(0xFF15803D)
+                                          : AppTheme.primaryBrown,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: _buildSeatStatusPill(
+                                        seat: seat,
+                                        statusColor: visual.color,
+                                        statusText: visual.label,
+                                        ctrl: ctrl,
                                       ),
                                     ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        parsed.number,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: isSelected
-                                              ? const Color(0xFF14532D)
-                                              : AppTheme.textDark,
-                                          fontSize: 19,
-                                          fontWeight: FontWeight.w900,
-                                          height: 1.0,
-                                        ),
+                                    if (isSelected) ...[
+                                      const SizedBox(width: 3),
+                                      const Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 15,
+                                        color: Color(0xFF16A34A),
                                       ),
-                                    ),
+                                    ],
                                   ],
-                                )
-                              else
+                                ),
+                                if (seat != null &&
+                                    parsed != null &&
+                                    parsed.hasNumber)
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.baseline,
+                                    textBaseline: TextBaseline.alphabetic,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 5,
+                                          vertical: 1.5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isSelected
+                                              ? const Color(0xFFD1FAE5)
+                                              : const Color(0xFFF3ECE1),
+                                          borderRadius:
+                                              BorderRadius.circular(5),
+                                        ),
+                                        child: Text(
+                                          parsed.prefix,
+                                          style: TextStyle(
+                                            color: isSelected
+                                                ? const Color(0xFF15803D)
+                                                : AppTheme.primaryBrown,
+                                            fontSize: 8.8,
+                                            fontWeight: FontWeight.w900,
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          parsed.number,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: isSelected
+                                                ? const Color(0xFF14532D)
+                                                : AppTheme.textDark,
+                                            fontSize: 19,
+                                            fontWeight: FontWeight.w900,
+                                            height: 1.0,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                else
+                                  Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? const Color(0xFF14532D)
+                                          : AppTheme.textDark,
+                                      fontSize: 12.6,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
                                 Text(
-                                  title,
+                                  subtitle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: isSelected
-                                        ? const Color(0xFF14532D)
-                                        : AppTheme.textDark,
-                                    fontSize: 12.6,
-                                    fontWeight: FontWeight.w900,
+                                        ? const Color(0xFF15803D)
+                                        : AppTheme.textMuted,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                              Text(
-                                subtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: isSelected
-                                      ? const Color(0xFF15803D)
-                                      : AppTheme.textMuted,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  ({Color color, String label}) _seatVisualStatus(CafeSeatModel? seat) {
+    if (seat == null) {
+      return (color: AppTheme.primaryBrown, label: 'Publik');
+    }
+    if (seat.isLiveBrewingActive) {
+      return (color: const Color(0xFFDC2626), label: 'Live');
+    }
+    if (seat.activeItemsCount > 0) {
+      return (
+        color: const Color(0xFFEA580C),
+        label: '${seat.activeItemsCount} Order',
+      );
+    }
+    final occupancy = seat.effectiveOccupancy;
+    switch (occupancy) {
+      case CafeSeatOccupancy.dipesan:
+        return (color: const Color(0xFFD97706), label: occupancy.labelId);
+      case CafeSeatOccupancy.terisi:
+        return (color: const Color(0xFF2563EB), label: occupancy.labelId);
+      case CafeSeatOccupancy.tersedia:
+        return (color: const Color(0xFF16A34A), label: occupancy.labelId);
+    }
+  }
+
+  Widget _buildSeatStatusPill({
+    required CafeSeatModel? seat,
+    required Color statusColor,
+    required String statusText,
+    required LiveBrewMirrorController ctrl,
+  }) {
+    return Material(
+      color: statusColor.withValues(alpha: 0.12),
+      borderRadius: BorderRadius.circular(6),
+      child: InkWell(
+        key: seat == null ? null : Key('live_brew_seat_status_${seat.id}'),
+        borderRadius: BorderRadius.circular(6),
+        onTap: seat == null ? null : () => _openSeatStatusQuickSheet(seat, ctrl),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5.5, vertical: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: statusColor,
+                  shape: BoxShape.circle,
                 ),
-              );
-            },
+              ),
+              const SizedBox(width: 3),
+              Flexible(
+                child: Text(
+                  statusText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (seat != null) ...[
+                const SizedBox(width: 1),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 11,
+                  color: statusColor,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPostLiveStatusPill({
+    required LiveBrewMirrorState state,
+    required LiveBrewMirrorController ctrl,
+  }) {
+    return Material(
+      color: AppTheme.bgCream,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        key: const Key('live_brew_post_live_status_btn'),
+        borderRadius: BorderRadius.circular(999),
+        onTap: () => _openPostLiveDefaultSheet(ctrl),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: AppTheme.borderWarm),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.auto_mode_rounded,
+                size: 13,
+                color: AppTheme.primaryBrown,
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  'Setelah Live: ${state.postLiveOccupancy.labelId}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppTheme.textDark,
+                    fontSize: 10.8,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 2),
+              const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 14,
+                color: AppTheme.textMuted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCollapsedSelectedSeatCard({
+    required LiveBrewMirrorState state,
+    required LiveBrewMirrorController ctrl,
+    required CafeSeatModel? selectedSeat,
+  }) {
+    final visual = _seatVisualStatus(selectedSeat);
+    final parsed = selectedSeat?.parsedDisplayLabel;
+    final bannerKey = Key(
+      selectedSeat != null
+          ? 'live_brew_selected_seat_banner_${selectedSeat.id}'
+          : 'live_brew_selected_seat_banner_personal',
+    );
+    return Container(
+      key: bannerKey,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF16A34A), width: 1.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                selectedSeat == null
+                    ? Icons.sensors_rounded
+                    : (selectedSeat.seatKind == CafeSeatKind.meja
+                        ? Icons.table_restaurant_rounded
+                        : Icons.chair_rounded),
+                size: 18,
+                color: const Color(0xFF15803D),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: selectedSeat != null &&
+                        parsed != null &&
+                        parsed.hasNumber
+                    ? Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD1FAE5),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              parsed.prefix,
+                              style: const TextStyle(
+                                color: Color(0xFF15803D),
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            parsed.number,
+                            style: const TextStyle(
+                              color: Color(0xFF14532D),
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              selectedSeat.zoneArea,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF15803D),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Text(
+                        selectedSeat?.seatLabel ??
+                            'Siaran Personal • Kode 13-Digit',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF14532D),
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+              ),
+              const SizedBox(width: 6),
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 18,
+                color: Color(0xFF16A34A),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _buildSeatStatusPill(
+                seat: selectedSeat,
+                statusColor: visual.color,
+                statusText: visual.label,
+                ctrl: ctrl,
+              ),
+              if (state.seats.isNotEmpty)
+                _buildPostLiveStatusPill(state: state, ctrl: ctrl),
+              OutlinedButton.icon(
+                key: const Key('live_brew_change_seat_btn'),
+                onPressed: () => ctrl.setSeatPickerExpanded(true),
+                icon: const Icon(Icons.swap_horiz_rounded, size: 15),
+                label: const Text(
+                  'Ganti Meja',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                ),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF15803D),
+                  side: const BorderSide(color: Color(0xFF16A34A)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  minimumSize: const Size(0, 30),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1248,7 +1423,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
           alignment: WrapAlignment.spaceBetween,
           children: [
             const _SetupSectionLabel(
-              text: '1. BIJI KOPI YANG DIGUNAKAN (PILIH CARD ATAU SCAN)',
+              text: '1. BIJI KOPI YANG DIGUNAKAN',
             ),
             Row(
               mainAxisSize: MainAxisSize.min,
@@ -1701,10 +1876,195 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
     );
   }
 
-  Widget _buildRecipeGridSection({
+  Future<void> _openSmartTemplateSheet({
+    required LiveBrewMirrorState state,
     required LiveBrewMirrorController ctrl,
     required Map<String, dynamic> selectedRecipe,
+    required Map<String, dynamic> selectedBean,
+  }) async {
+    final base = state.baseDraftRecipe ?? selectedRecipe;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => Consumer(
+        builder: (_, innerRef, _) {
+          final currentProfile = innerRef.watch(
+            liveBrewMirrorProvider.select((s) => s.smartTemplateProfile),
+          );
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: AppTheme.borderWarm,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      'Smart Resep Template',
+                      style: TextStyle(
+                        color: AppTheme.textDark,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    const Text(
+                      'Pilih 1 preferensi rasa — mesin/alat & resep langsung disesuaikan untuk biji kopi aktif.',
+                      style: TextStyle(
+                        color: AppTheme.textMuted,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ...SmartBrewTemplateProfile.values.map((profile) {
+                      final isSelected = currentProfile == profile;
+                      final preview = SmartBrewTemplateEngine.apply(
+                        baseRecipe: base,
+                        bean: selectedBean,
+                        profile: profile,
+                      );
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Material(
+                          color: isSelected
+                              ? profile.accentColor.withValues(alpha: 0.08)
+                              : AppTheme.bgCream,
+                          borderRadius: BorderRadius.circular(14),
+                          child: InkWell(
+                            key: Key('live_brew_sheet_tpl_${profile.key}'),
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () {
+                              ctrl.applySmartTemplateProfile(
+                                profile,
+                                fallbackRecipe: base,
+                                fallbackBean: selectedBean,
+                              );
+                              Navigator.pop(ctx);
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? profile.accentColor
+                                      : AppTheme.borderWarm,
+                                  width: isSelected ? 1.8 : 1,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        profile.icon,
+                                        size: 16,
+                                        color: profile.accentColor,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Text(
+                                        profile.labelId,
+                                        style: TextStyle(
+                                          color: profile.accentColor,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          '• ${profile.taglineId}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: AppTheme.textMuted,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                      if (isSelected)
+                                        Icon(
+                                          Icons.check_circle_rounded,
+                                          size: 17,
+                                          color: profile.accentColor,
+                                        ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    'Mesin/Alat: ${preview.recommendedMachine}',
+                                    style: const TextStyle(
+                                      color: AppTheme.textDark,
+                                      fontSize: 11.4,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${preview.tunedDoseG.round()}g : ${preview.tunedWaterMl.round()}ml (${preview.ratioLabel}) · ${preview.tunedTempC.round()}°C · ${preview.recommendedGrind}',
+                                    style: const TextStyle(
+                                      color: AppTheme.primaryBrown,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    preview.adaptationNote,
+                                    style: const TextStyle(
+                                      color: AppTheme.textMuted,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildRecipeGridSection({
+    required LiveBrewMirrorState state,
+    required LiveBrewMirrorController ctrl,
+    required Map<String, dynamic> selectedRecipe,
+    required Map<String, dynamic> selectedBean,
   }) {
+    final baseForTuning = state.baseDraftRecipe ?? selectedRecipe;
+    final smartResult = SmartBrewTemplateEngine.apply(
+      baseRecipe: baseForTuning,
+      bean: selectedBean,
+      profile: state.smartTemplateProfile,
+    );
     final recipes = _featuredRecipes(selectedRecipe);
     final selectedTitle =
         (selectedRecipe['title'] ?? '').toString().trim().toLowerCase();
@@ -1712,33 +2072,198 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: _SetupSectionLabel(
-                text: '2. RESEP & METODE SEDUH (CARI ALA WORLD RECIPE)',
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              const _SetupSectionLabel(
+                text: '2. RESEP & METODE SEDUH',
               ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('live_brew_smart_template_btn'),
+                    onPressed: () => _openSmartTemplateSheet(
+                      state: state,
+                      ctrl: ctrl,
+                      selectedRecipe: selectedRecipe,
+                      selectedBean: selectedBean,
+                    ),
+                    icon: Icon(
+                      state.smartTemplateProfile.icon,
+                      size: 14,
+                      color: state.smartTemplateProfile.accentColor,
+                    ),
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          state.smartTemplateProfile.labelId,
+                          style: TextStyle(
+                            fontSize: 11.2,
+                            fontWeight: FontWeight.w800,
+                            color: state.smartTemplateProfile.accentColor,
+                          ),
+                        ),
+                        const SizedBox(width: 2),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 15,
+                          color: state.smartTemplateProfile.accentColor,
+                        ),
+                      ],
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: state.smartTemplateProfile.accentColor
+                          .withValues(alpha: 0.08),
+                      side: BorderSide(
+                        color: state.smartTemplateProfile.accentColor
+                            .withValues(alpha: 0.45),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      minimumSize: const Size(0, 32),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  OutlinedButton.icon(
+                    key: const Key('live_brew_recipe_more_btn'),
+                    onPressed: () => _openRecipePickerSheet(selectedRecipe),
+                    icon: const Icon(CupertinoIcons.search, size: 14),
+                    label: const Text(
+                      'More / Cari',
+                      style:
+                          TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.primaryBrown,
+                      side: const BorderSide(color: AppTheme.borderWarm),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 7,
+                      ),
+                      minimumSize: const Size(0, 32),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: SmartBrewTemplateProfile.values.map((profile) {
+              final active = state.smartTemplateProfile == profile;
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  key: Key('live_brew_tpl_chip_${profile.key}'),
+                  avatar: Icon(
+                    profile.icon,
+                    size: 14,
+                    color: active ? Colors.white : profile.accentColor,
+                  ),
+                  label: Text(profile.labelId),
+                  selected: active,
+                  onSelected: (_) => ctrl.applySmartTemplateProfile(
+                    profile,
+                    fallbackRecipe: baseForTuning,
+                    fallbackBean: selectedBean,
+                  ),
+                  selectedColor: profile.accentColor,
+                  backgroundColor: Colors.white,
+                  side: BorderSide(
+                    color: active ? profile.accentColor : AppTheme.borderWarm,
+                  ),
+                  labelStyle: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: active ? Colors.white : AppTheme.textDark,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          key: const Key('live_brew_smart_recommendation_card'),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: smartResult.profile.accentColor.withValues(alpha: 0.06),
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(
+              color: smartResult.profile.accentColor.withValues(alpha: 0.28),
             ),
-            OutlinedButton.icon(
-              key: const Key('live_brew_recipe_more_btn'),
-              onPressed: () => _openRecipePickerSheet(selectedRecipe),
-              icon: const Icon(CupertinoIcons.search, size: 14),
-              label: const Text(
-                'More / Cari',
-                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.precision_manufacturing_rounded,
+                    size: 15,
+                    color: smartResult.profile.accentColor,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Mesin/Alat: ${smartResult.recommendedMachine}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: smartResult.profile.accentColor,
+                        fontSize: 11.6,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppTheme.primaryBrown,
-                side: const BorderSide(color: AppTheme.borderWarm),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-                minimumSize: const Size(0, 32),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
+              const SizedBox(height: 3),
+              Text(
+                '${smartResult.beanContextSummary} • ${smartResult.tunedDoseG.round()}g : ${smartResult.tunedWaterMl.round()}ml (${smartResult.ratioLabel}) · ${smartResult.tunedTempC.round()}°C · ${smartResult.recommendedGrind}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppTheme.textDark,
+                  fontSize: 10.8,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 2),
+              Text(
+                smartResult.adaptationNote,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppTheme.textMuted,
+                  fontSize: 10.3,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 8),
         LayoutBuilder(
@@ -1762,10 +2287,11 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                 final title = (item['title'] ?? 'Manual Brew').toString();
                 final isSelected =
                     title.trim().toLowerCase() == selectedTitle;
-                final method = (item['method'] ?? 'V60').toString();
-                final dose = item['coffeeWeightGrams'] ?? 15;
-                final water = item['totalWaterWeightGrams'] ?? 225;
-                final temp = item['waterTempCelsius'] ?? 92;
+                final displayItem = isSelected ? selectedRecipe : item;
+                final method = (displayItem['method'] ?? 'V60').toString();
+                final dose = displayItem['coffeeWeightGrams'] ?? 15;
+                final water = displayItem['totalWaterWeightGrams'] ?? 225;
+                final temp = displayItem['waterTempCelsius'] ?? 92;
                 final rawAuthor =
                     (item['author'] ?? item['creatorName'] ?? '').toString();
                 final cleanBrewer = BaristaUtils.cleanName(rawAuthor);

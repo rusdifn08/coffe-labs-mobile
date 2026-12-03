@@ -1,6 +1,28 @@
 import 'package:flutter/material.dart';
 import '../../../theme/business_theme.dart';
 
+class BusinessPortraitBottomInsetScope extends InheritedWidget {
+  final double extraBottomClearance;
+
+  const BusinessPortraitBottomInsetScope({
+    super.key,
+    required this.extraBottomClearance,
+    required super.child,
+  });
+
+  static double of(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<
+                BusinessPortraitBottomInsetScope>()
+            ?.extraBottomClearance ??
+        0.0;
+  }
+
+  @override
+  bool updateShouldNotify(BusinessPortraitBottomInsetScope oldWidget) =>
+      extraBottomClearance != oldWidget.extraBottomClearance;
+}
+
 class BusinessModuleNavItem {
   final Key? key;
   final IconData icon;
@@ -38,6 +60,7 @@ class BusinessModuleBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final extraBottom = BusinessPortraitBottomInsetScope.of(context);
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -54,9 +77,11 @@ class BusinessModuleBottomNavBar extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 68,
-          child: Row(
+        child: Padding(
+          padding: EdgeInsets.only(bottom: extraBottom),
+          child: SizedBox(
+            height: 66,
+            child: Row(
             children: List.generate(items.length, (idx) {
               final it = items[idx];
               final selected = idx == currentIndex;
@@ -178,6 +203,7 @@ class BusinessModuleBottomNavBar extends StatelessWidget {
             }),
           ),
         ),
+      ),
       ),
     );
   }

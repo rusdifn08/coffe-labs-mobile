@@ -18,6 +18,8 @@ import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/live_b
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/smart_bean_quick_selector_sheet.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/table_qr_control_sheet.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/table_qr_manager_modal.dart';
+import 'package:coffee_hub_mobile/features/business_pos/widgets/business_module_bottom_nav_bar.dart';
+import 'package:coffee_hub_mobile/features/live_brew/domain/services/smart_brew_template_engine.dart';
 import 'package:coffee_hub_mobile/features/live_brew/presentation/widgets/world_recipe_live_picker_sheet.dart';
 import 'package:coffee_hub_mobile/services/seed_data.dart';
 import 'package:coffee_hub_mobile/utils/barista_utils.dart';
@@ -691,6 +693,230 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(milliseconds: 50));
       }
+    });
+
+    testWidgets(
+        'Selecting a seat or QR Brew collapses remaining table list cleanly, cleans labels, applies 5 smart flavor templates with machine recommendation, and lifts portrait Layer-2 navbar',
+        (tester) async {
+      // 1. Verify portrait Layer-2 navbar lift via BusinessPortraitBottomInsetScope
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BusinessPortraitBottomInsetScope(
+              extraBottomClearance: 26.0,
+              child: Builder(
+                builder: (context) => Scaffold(
+                  body: const Center(child: Text('Body')),
+                  bottomNavigationBar: BusinessModuleBottomNavBar(
+                    currentIndex: 1,
+                    onTap: (_) {},
+                    items: const [
+                      BusinessModuleNavItem(
+                        icon: Icons.qr_code_2_rounded,
+                        activeIcon: Icons.qr_code_2_rounded,
+                        label: 'QR Meja',
+                      ),
+                      BusinessModuleNavItem(
+                        icon: Icons.coffee_maker_rounded,
+                        activeIcon: Icons.coffee_maker_rounded,
+                        label: 'Live Brew',
+                      ),
+                      BusinessModuleNavItem(
+                        icon: Icons.restaurant_rounded,
+                        activeIcon: Icons.restaurant_rounded,
+                        label: 'Meja & Pesanan',
+                      ),
+                      BusinessModuleNavItem(
+                        icon: Icons.qr_code_scanner_rounded,
+                        activeIcon: Icons.qr_code_scanner_rounded,
+                        label: 'Pindai',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final paddingFinder = find.byWidgetPredicate(
+        (w) =>
+            w is Padding &&
+            w.padding == const EdgeInsets.only(bottom: 26.0) &&
+            w.child is SizedBox,
+      );
+      expect(paddingFinder, findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 2. Test seat collapse + QR Brew -> single table + clean labels + 5 smart flavor templates
+      SharedPreferences.setMockInitialValues({});
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      const seat1 = CafeSeatModel(
+        id: 'seat-01',
+        storeId: 'st-1',
+        seatKind: CafeSeatKind.meja,
+        seatLabel: 'Meja 01',
+        seatSlug: 'meja-01',
+        zoneArea: 'Slow Bar Lantai 1',
+        capacityPersons: 2,
+        numericFallbackCode: '7000000000001',
+        brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/cafe/meja-01',
+        deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-01',
+      );
+      const seat5 = CafeSeatModel(
+        id: 'seat-05',
+        storeId: 'st-1',
+        seatKind: CafeSeatKind.meja,
+        seatLabel: 'Meja 05',
+        seatSlug: 'meja-05',
+        zoneArea: 'Slow Bar Lantai 1',
+        capacityPersons: 4,
+        numericFallbackCode: '7000000000005',
+        brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/cafe/meja-05',
+        deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-05',
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            home: Scaffold(body: BrewerLiveStudioTab()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final ctrl = container.read(liveBrewMirrorProvider.notifier);
+      ctrl.debugSeedSeatsAndTierForTest(seats: const [seat1, seat5]);
+      await tester.pumpAndSettle();
+
+      // Clean section titles
+      expect(find.text('1. BIJI KOPI YANG DIGUNAKAN'), findsOneWidget);
+      expect(find.textContaining('PILIH CARD ATAU SCAN'), findsNothing);
+      expect(find.textContaining('CARI ALA WORLD RECIPE'), findsNothing);
+      expect(find.textContaining('Target Meja'), findsNothing);
+
+      // Select Meja 05 -> grid of other seats collapses, only Meja 05 banner + Ganti Meja shown
+      await tester.tap(find.byKey(const Key('live_brew_seat_card_seat-05')));
+      await tester.pumpAndSettle();
+
+      // Now Section 2 can be scrolled into view cleanly cleanly without CARI ALA WORLD RECIPE
+      await tester.scrollUntilVisible(
+        find.text('2. RESEP & METODE SEDUH'),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('2. RESEP & METODE SEDUH'), findsOneWidget);
+      expect(find.textContaining('CARI ALA WORLD RECIPE'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('live_brew_selected_seat_banner_seat-05')),
+        -180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('live_brew_seat_card_grid')), findsNothing);
+      expect(
+        find.byKey(const Key('live_brew_selected_seat_banner_seat-05')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('live_brew_seat_card_seat-01')),
+        findsNothing,
+      );
+
+      // Re-expand via Ganti Meja button
+      await tester.tap(find.byKey(const Key('live_brew_change_seat_btn')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('live_brew_seat_card_grid')), findsOneWidget);
+
+      // Simulate selecting Meja 05 directly from QR Meja "Brew" callback
+      ctrl.selectSeatAndOrderItem(seatId: 'seat-05', customerName: 'Tamu Meja 05');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('live_brew_seat_card_grid')), findsNothing);
+      expect(
+        find.byKey(const Key('live_brew_selected_seat_banner_seat-05')),
+        findsOneWidget,
+      );
+
+      // Verify all 5 smart template options exist & tune draftRecipe + machine recommendation
+      for (final p in SmartBrewTemplateProfile.values) {
+        expect(
+          find.byKey(Key('live_brew_tpl_chip_${p.key}')),
+          findsOneWidget,
+        );
+      }
+
+      final acidChip = find.byKey(
+        Key('live_brew_tpl_chip_${SmartBrewTemplateProfile.brightAcid.key}'),
+      );
+      await tester.scrollUntilVisible(
+        acidChip,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(acidChip);
+      await tester.pumpAndSettle();
+
+      final afterAcid = container.read(liveBrewMirrorProvider);
+      expect(afterAcid.smartTemplateProfile, SmartBrewTemplateProfile.brightAcid);
+      expect(
+        afterAcid.draftRecipe?['smart_recommended_machine']?.toString(),
+        contains('V60'),
+      );
+
+      // Tap Heavy Body template
+      final bodyChip = find.byKey(
+        Key('live_brew_tpl_chip_${SmartBrewTemplateProfile.heavyBody.key}'),
+      );
+      await tester.ensureVisible(bodyChip);
+      await tester.pumpAndSettle();
+      await tester.tap(bodyChip);
+      await tester.pumpAndSettle();
+
+      final afterBody = container.read(liveBrewMirrorProvider);
+      expect(afterBody.smartTemplateProfile, SmartBrewTemplateProfile.heavyBody);
+      expect(
+        afterBody.draftRecipe?['totalWaterWeightGrams'],
+        lessThan(afterAcid.draftRecipe?['totalWaterWeightGrams'] as int),
+      );
+
+      // Top-right "Resep Template" button opens sheet with all 5 choices
+      final smartBtn = find.byKey(const Key('live_brew_smart_template_btn'));
+      await tester.scrollUntilVisible(
+        smartBtn,
+        -180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(smartBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Smart Resep Template'), findsOneWidget);
+      await tester.tap(
+        find.byKey(Key('live_brew_sheet_tpl_${SmartBrewTemplateProfile.sweet.key}')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(liveBrewMirrorProvider).smartTemplateProfile,
+        SmartBrewTemplateProfile.sweet,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 50));
     });
   });
 }
