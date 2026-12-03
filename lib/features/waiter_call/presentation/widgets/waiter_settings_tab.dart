@@ -6,12 +6,16 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../../../theme/app_theme.dart';
 import '../../domain/waiter_call_models.dart';
+import '../controllers/waiter_call_controller.dart';
 
 class WaiterSettingsTab extends StatefulWidget {
   final WaiterCallSettings initialSettings;
   final bool isSaving;
   final Future<void> Function(WaiterCallSettings next) onSave;
   final VoidCallback onTestBell;
+  final WaiterPushDiagnosticsSnapshot? pushDiagnostics;
+  final Future<void> Function()? onSyncPush;
+  final Future<void> Function()? onTestAlarmPush;
 
   const WaiterSettingsTab({
     super.key,
@@ -19,6 +23,9 @@ class WaiterSettingsTab extends StatefulWidget {
     required this.isSaving,
     required this.onSave,
     required this.onTestBell,
+    this.pushDiagnostics,
+    this.onSyncPush,
+    this.onTestAlarmPush,
   });
 
   @override
@@ -29,6 +36,7 @@ class _WaiterSettingsTabState extends State<WaiterSettingsTab> {
   late WaiterCallSettings _draft;
   late TextEditingController _primaryReplyCtrl;
   late TextEditingController _secondaryReplyCtrl;
+  late TextEditingController _staffNameCtrl;
   bool _locating = false;
 
   @override
@@ -39,6 +47,7 @@ class _WaiterSettingsTabState extends State<WaiterSettingsTab> {
         TextEditingController(text: _draft.defaultQuickReplyMessage);
     _secondaryReplyCtrl =
         TextEditingController(text: _draft.secondaryQuickReplyMessage);
+    _staffNameCtrl = TextEditingController(text: _draft.staffDisplayName);
   }
 
   @override
@@ -49,6 +58,7 @@ class _WaiterSettingsTabState extends State<WaiterSettingsTab> {
       _draft = widget.initialSettings;
       _primaryReplyCtrl.text = _draft.defaultQuickReplyMessage;
       _secondaryReplyCtrl.text = _draft.secondaryQuickReplyMessage;
+      _staffNameCtrl.text = _draft.staffDisplayName;
     }
   }
 
@@ -56,6 +66,7 @@ class _WaiterSettingsTabState extends State<WaiterSettingsTab> {
   void dispose() {
     _primaryReplyCtrl.dispose();
     _secondaryReplyCtrl.dispose();
+    _staffNameCtrl.dispose();
     super.dispose();
   }
 
@@ -139,6 +150,21 @@ class _WaiterSettingsTabState extends State<WaiterSettingsTab> {
               ),
               onChanged: (v) =>
                   _draft = _draft.copyWith(secondaryQuickReplyMessage: v),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _staffNameCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Nama Respons ke Tamu',
+                hintText: 'Contoh: Budi / Barista Senja',
+                helperText:
+                    'Tampil sebagai "Direspons oleh …" — bukan username akun.',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+              textCapitalization: TextCapitalization.words,
+              onChanged: (v) =>
+                  _draft = _draft.copyWith(staffDisplayName: v),
             ),
             const SizedBox(height: 10),
             _SwitchRow(
@@ -232,6 +258,13 @@ class _WaiterSettingsTabState extends State<WaiterSettingsTab> {
             ],
           ],
         ),
+        const SizedBox(height: 12),
+        if (widget.pushDiagnostics != null || widget.onSyncPush != null)
+          _PushDiagnosticsSection(
+            diag: widget.pushDiagnostics,
+            onSyncPush: widget.onSyncPush,
+            onTestAlarmPush: widget.onTestAlarmPush,
+          ),
         const SizedBox(height: 16),
         Row(
           children: [
@@ -266,6 +299,7 @@ class _WaiterSettingsTabState extends State<WaiterSettingsTab> {
                                 _secondaryReplyCtrl.text.trim().isEmpty
                                     ? 'Mohon tunggu 2 menit, kami segera datang!'
                                     : _secondaryReplyCtrl.text.trim(),
+                            staffDisplayName: _staffNameCtrl.text.trim(),
                           ),
                         ),
                 icon: const Icon(Icons.save_rounded, size: 17),
@@ -359,6 +393,132 @@ class _SwitchRow extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Switch.adaptive(value: value, onChanged: onChanged),
+      ],
+    );
+  }
+}
+
+class _PushDiagnosticsSection extends StatelessWidget {
+  final WaiterPushDiagnosticsSnapshot? diag;
+  final Future<void> Function()? onSyncPush;
+  final Future<void> Function()? onTestAlarmPush;
+
+  const _PushDiagnosticsSection({
+    required this.diag,
+    required this.onSyncPush,
+    required this.onTestAlarmPush,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final d = diag;
+    final allOk = d != null &&
+        d.osPermissionEnabled &&
+        d.firebaseReady &&
+        d.deviceTokenSynced &&
+        d.serverFcmConfigured == true;
+
+    Widget chip(String label, bool? ok) {
+      final Color fg;
+      final Color bg;
+      final IconData icon;
+      if (ok == true) {
+        fg = const Color(0xFF15803D);
+        bg = const Color(0xFFDCFCE7);
+        icon = Icons.check_circle_rounded;
+      } else if (ok == false) {
+        fg = const Color(0xFFB91C1C);
+        bg = const Color(0xFFFEE2E2);
+        icon = Icons.error_outline_rounded;
+      } else {
+        fg = AppTheme.textMuted;
+        bg = const Color(0xFFF4EFE8);
+        icon = Icons.help_outline_rounded;
+      }
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: fg),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                color: fg,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return _SettingsSectionCard(
+      title: 'Status Alarm Push (Aplikasi Tertutup)',
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            chip('Izin Notif OS', d?.osPermissionEnabled),
+            chip('Firebase App', d?.firebaseReady),
+            chip('Token HP Terkirim', d?.deviceTokenSynced),
+            chip(
+              d?.serverFcmConfigured == true
+                  ? 'FCM Server (${d?.serverProjectId ?? "OK"} · ${d?.serverActiveTokenCount ?? 0} HP)'
+                  : 'FCM Server',
+              d?.serverFcmConfigured,
+            ),
+          ],
+        ),
+        if (!allOk) ...[
+          const SizedBox(height: 8),
+          Text(
+            (d?.lastError != null && d!.lastError!.trim().isNotEmpty)
+                ? 'Kendala terdeteksi: ${d.lastError}'
+                : (d?.serverFcmConfigured == false
+                    ? 'Backend Railway belum memiliki FIREBASE_SERVICE_ACCOUNT_JSON yang valid.'
+                    : 'Ketuk "Sinkron & Izin Push" dan pastikan Baterai diset Tidak Dibatasi agar alarm berbunyi saat aplikasi tertutup.'),
+            style: const TextStyle(
+              fontSize: 11,
+              color: Color(0xFF92400E),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (onSyncPush != null)
+              OutlinedButton.icon(
+                key: const Key('waiter_sync_push_btn'),
+                onPressed: () => onSyncPush!(),
+                icon: const Icon(Icons.sync_rounded, size: 15),
+                label: const Text(
+                  'Sinkron & Izin Push',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+            if (onTestAlarmPush != null)
+              OutlinedButton.icon(
+                key: const Key('waiter_test_alarm_notif_btn'),
+                onPressed: () => onTestAlarmPush!(),
+                icon: const Icon(Icons.notifications_active_rounded, size: 15),
+                label: const Text(
+                  'Tes Alarm Notif',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }

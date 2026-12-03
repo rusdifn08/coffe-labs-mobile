@@ -5,16 +5,40 @@ import 'dart:math' as math;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../../../services/auth_service.dart';
+import '../../../notifications/data/services/device_token_lifecycle_service.dart';
+import '../../../notifications/data/services/local_push_orchestrator.dart';
 import '../../data/waiter_bell_audio_service.dart';
 import '../../data/waiter_call_api_service.dart';
+import '../../data/waiter_call_push_handler.dart';
 import '../../domain/waiter_call_models.dart';
 
 const _kStaffDisplayNamePref = 'waiter_call_staff_display_name_v1';
+
+class WaiterPushDiagnosticsSnapshot {
+  final bool osPermissionEnabled;
+  final bool firebaseReady;
+  final bool deviceTokenSynced;
+  final bool? serverFcmConfigured;
+  final int? serverActiveTokenCount;
+  final String? serverProjectId;
+  final String? lastError;
+
+  const WaiterPushDiagnosticsSnapshot({
+    this.osPermissionEnabled = false,
+    this.firebaseReady = false,
+    this.deviceTokenSynced = false,
+    this.serverFcmConfigured,
+    this.serverActiveTokenCount,
+    this.serverProjectId,
+    this.lastError,
+  });
+}
 
 class WaiterCallState {
   final bool isShiftOnline;
@@ -25,6 +49,7 @@ class WaiterCallState {
   final List<WaiterCallItem> activeCalls;
   final WaiterCallSettings settings;
   final WaiterSlaAnalytics analytics;
+  final WaiterPushDiagnosticsSnapshot? pushDiagnostics;
   final String? lastNotice;
   final String? errorMessage;
 
@@ -37,6 +62,7 @@ class WaiterCallState {
     this.activeCalls = const [],
     this.settings = const WaiterCallSettings(),
     this.analytics = const WaiterSlaAnalytics(),
+    this.pushDiagnostics,
     this.lastNotice,
     this.errorMessage,
   });
@@ -63,6 +89,7 @@ class WaiterCallState {
     List<WaiterCallItem>? activeCalls,
     WaiterCallSettings? settings,
     WaiterSlaAnalytics? analytics,
+    WaiterPushDiagnosticsSnapshot? pushDiagnostics,
     String? lastNotice,
     bool clearNotice = false,
     String? errorMessage,
@@ -77,6 +104,7 @@ class WaiterCallState {
       activeCalls: activeCalls ?? this.activeCalls,
       settings: settings ?? this.settings,
       analytics: analytics ?? this.analytics,
+      pushDiagnostics: pushDiagnostics ?? this.pushDiagnostics,
       lastNotice: clearNotice ? null : (lastNotice ?? this.lastNotice),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
@@ -144,8 +172,86 @@ class WaiterCallNotifier extends Notifier<WaiterCallState> {
     final token = await AuthService.getToken();
     if (token == null || token.trim().isEmpty || _disposed) return;
     _startSyncPolling();
+    unawaited(refreshPushDiagnostics(requestPermission: true));
     await refreshAll();
     await _connectWebSocket();
+  }
+
+  Future<WaiterPushDiagnosticsSnapshot> refreshPushDiagnostics({
+    bool requestPermission = false,
+    bool forceResync = false,
+  }) async {
+    if (_disposed || _isTestEnv) {
+      return state.pushDiagnostics ?? const WaiterPushDiagnosticsSnapshot();
+    }
+    final lifecycle = ref.read(deviceTokenLifecycleServiceProvider);
+    if (requestPermission || forceResync) {
+      await lifecycle.initializeAndSyncToken(
+        requestPermission: requestPermission,
+        forceResync: forceResync,
+      );
+    }
+    final diag = await lifecycle.inspectDiagnostics();
+    bool? serverConfigured;
+    int? serverTokens;
+    String? serverProjectId;
+    try {
+      final serverStatus =
+          await ref.read(notificationApiServiceProvider).getPushDeviceStatus();
+      serverConfigured = serverStatus['fcm_server_configured'] == true;
+      serverTokens = (serverStatus['active_device_tokens'] as num?)?.toInt();
+      serverProjectId = serverStatus['fcm_project_id']?.toString();
+    } catch (_) {}
+
+    final snapshot = WaiterPushDiagnosticsSnapshot(
+      osPermissionEnabled: diag.osPermissionEnabled,
+      firebaseReady: diag.firebaseConfigured,
+      deviceTokenSynced: diag.fcmTokenRegistered,
+      serverFcmConfigured: serverConfigured,
+      serverActiveTokenCount: serverTokens,
+      serverProjectId: serverProjectId,
+      lastError: lifecycle.lastFirebaseError,
+    );
+    if (!_disposed) {
+      state = state.copyWith(
+        pushDiagnostics: snapshot,
+        lastNotice: forceResync
+            ? (diag.fcmTokenRegistered
+                ? 'Token Push HP berhasil disinkronkan ke server!'
+                : 'Sinkronisasi Push selesai (${diag.statusNote})')
+            : null,
+      );
+    }
+    return snapshot;
+  }
+
+  Future<void> triggerLocalAlarmNotificationTest() async {
+    if (_isTestEnv) return;
+    try {
+      await ref.read(localPushOrchestratorProvider).initialize();
+      final plugin = FlutterLocalNotificationsPlugin();
+      await WaiterCallPushHandler.showUrgentWaiterNotification(plugin, {
+        'type': 'WAITER_CALL_RING',
+        'call_id': 'local-alarm-test',
+        'seat_label': 'Meja Uji Alarm',
+        'zone_area': 'Lantai 1',
+        'reason_label': 'Uji Notifikasi Alarm Bel',
+        'guest_note': 'Tes suara alarm saat aplikasi background / terkunci',
+        'is_escalated': 'true',
+      });
+      if (!_disposed) {
+        state = state.copyWith(
+          lastNotice:
+              'Notifikasi Alarm Uji dipicu di channel waiter_call_urgent_bell_v2.',
+        );
+      }
+    } catch (e) {
+      if (!_disposed) {
+        state = state.copyWith(
+          errorMessage: 'Gagal memicu notifikasi alarm lokal: $e',
+        );
+      }
+    }
   }
 
   Future<void> onAppResumed() async {

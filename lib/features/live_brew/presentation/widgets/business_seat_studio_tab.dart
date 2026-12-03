@@ -896,144 +896,211 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
             ),
           ],
 
-          // Compact Branding Summary Header
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppTheme.borderWarm),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        color: AppTheme.primaryBrown.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.storefront_rounded,
-                        color: AppTheme.primaryBrown,
-                        size: 20,
-                      ),
+          // Responsive Branding & Action Command Header (Portrait stacked / Landscape single-row)
+          LayoutBuilder(
+            builder: (context, headerBox) {
+              final isLandscapeHeader = headerBox.maxWidth >= 750;
+              final brandIdentity = Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryBrown.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            branding.cafeDisplayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textDark,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            'brewingcoffee.vercel.app/livebrew/${branding.cafeSlug}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.primaryBrown,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
+                    child: const Icon(
+                      Icons.storefront_rounded,
+                      color: AppTheme.primaryBrown,
+                      size: 20,
                     ),
-                    OutlinedButton.icon(
-                      onPressed: () => _openEditBrandingSheet(ctrl),
-                      icon: const Icon(Icons.settings_rounded, size: 15),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                branding.cafeDisplayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppTheme.textDark,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            if (state.seats.isNotEmpty) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF4EDE4),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: AppTheme.borderWarm),
+                                ),
+                                child: Text(
+                                  '${state.seats.length} Meja',
+                                  style: const TextStyle(
+                                    color: AppTheme.primaryBrown,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        Text(
+                          'brewingcoffee.vercel.app/livebrew/${branding.cafeSlug}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppTheme.primaryBrown,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              );
+
+              final brandingBtn = OutlinedButton.icon(
+                onPressed: () => _openEditBrandingSheet(ctrl),
+                icon: const Icon(Icons.settings_rounded, size: 15),
+                label: const Text(
+                  'Branding',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.primaryBrown,
+                  side: const BorderSide(color: AppTheme.borderWarm),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 9,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                ),
+              );
+
+              final generateBtn = ElevatedButton.icon(
+                onPressed: () => _openCreateSeatSheet(ctrl),
+                icon: const Icon(CupertinoIcons.add_circled_solid, size: 16),
+                label: const FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'Tambah / Generate Meja',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primaryBrown,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                ),
+              );
+
+              final printBtn = state.seats.isNotEmpty
+                  ? OutlinedButton.icon(
+                      onPressed: () => _openPrintDialog(branding, state.seats),
+                      icon: const Icon(Icons.print_rounded, size: 16),
                       label: const Text(
-                        'Branding',
+                        'Cetak',
                         style: TextStyle(
-                          fontSize: 11.5,
                           fontWeight: FontWeight.w800,
+                          fontSize: 12,
                         ),
                       ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppTheme.primaryBrown,
-                        side: const BorderSide(color: AppTheme.borderWarm),
+                        side: const BorderSide(color: AppTheme.primaryBrown),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 7,
+                          horizontal: 12,
+                          vertical: 10,
                         ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(11),
                         ),
                       ),
-                    ),
-                  ],
+                    )
+                  : null;
+
+              return Container(
+                key: const Key('qr_meja_header_card'),
+                padding: EdgeInsets.symmetric(
+                  horizontal: isLandscapeHeader ? 16 : 14,
+                  vertical: isLandscapeHeader ? 12 : 14,
                 ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => _openCreateSeatSheet(ctrl),
-                        icon: const Icon(CupertinoIcons.add_circled_solid, size: 16),
-                        label: const FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            'Tambah / Generate Meja',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primaryBrown,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(11),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (state.seats.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: () => _openPrintDialog(branding, state.seats),
-                        icon: const Icon(Icons.print_rounded, size: 16),
-                        label: const Text(
-                          'Cetak',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12,
-                          ),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppTheme.primaryBrown,
-                          side: const BorderSide(color: AppTheme.primaryBrown),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(11),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppTheme.borderWarm),
                 ),
-              ],
-            ),
+                child: isLandscapeHeader
+                    ? Row(
+                        children: [
+                          Expanded(child: brandIdentity),
+                          const SizedBox(width: 12),
+                          brandingBtn,
+                          const SizedBox(width: 8),
+                          generateBtn,
+                          if (printBtn != null) ...[
+                            const SizedBox(width: 8),
+                            printBtn,
+                          ],
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: brandIdentity),
+                              const SizedBox(width: 8),
+                              brandingBtn,
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(child: generateBtn),
+                              if (printBtn != null) ...[
+                                const SizedBox(width: 8),
+                                printBtn,
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+              );
+            },
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
 
           Builder(
             builder: (context) {
@@ -1052,101 +1119,160 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
                   : state.seats
                       .where((s) => s.zoneArea.trim() == activeZone)
                       .toList();
+              final currentPrintCfg = ref.watch(unifiedQrPrintProvider);
+              final a4PerSheet =
+                  currentPrintCfg.impositionPlan(SheetPaperFormat.a4).totalCount;
+              final seatsForCustomPrint =
+                  filteredSeats.isNotEmpty ? filteredSeats : state.seats;
 
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'GRID MEJA & KURSI (${filteredSeats.length}/${state.seats.length}) — KETUK BREW ATAU ATUR',
-                          style: const TextStyle(
-                            color: AppTheme.textMuted,
-                            fontSize: 10.8,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                      ),
-                    ],
+              final sizeMetaBadge = Container(
+                key: const Key('live_brew_size_meta_badge'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF6F1EB),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFDDD2C6)),
+                ),
+                child: Text(
+                  '${currentPrintCfg.formattedDimensionsCm} • $a4PerSheet/A4',
+                  style: const TextStyle(
+                    color: AppTheme.primaryBrown,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
                   ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                ),
+              );
+
+              final sizeStripWidget = UnifiedQrQuickSizeStrip(
+                key: const Key('live_brew_quick_size_bar'),
+                config: currentPrintCfg,
+                keyPrefix: 'live_brew_quick_',
+                showExtendedPresets: true,
+                onSelectPreset: (p) => ref
+                    .read(unifiedQrPrintProvider.notifier)
+                    .selectPreset(p),
+                onSwapOrientation: () => ref
+                    .read(unifiedQrPrintProvider.notifier)
+                    .swapOrientation(),
+                onOpenCustomSize: () =>
+                    _openPrintDialog(branding, seatsForCustomPrint),
+              );
+
+              return LayoutBuilder(
+                builder: (context, studioBox) {
+                  final isLandscapeStudio = studioBox.maxWidth >= 750;
+                  final sizeToolbarCard = Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(11),
+                      borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppTheme.borderWarm),
                     ),
-                    child: UnifiedQrQuickSizeStrip(
-                      key: const Key('live_brew_quick_size_bar'),
-                      config: ref.watch(unifiedQrPrintProvider),
-                      keyPrefix: 'live_brew_quick_',
-                      onSelectPreset: (p) => ref
-                          .read(unifiedQrPrintProvider.notifier)
-                          .selectPreset(p),
-                      onSwapOrientation: () => ref
-                          .read(unifiedQrPrintProvider.notifier)
-                          .swapOrientation(),
-                    ),
-                  ),
-                  if (zones.length > 1) ...[
-                    const SizedBox(height: 8),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: zones.map((zone) {
-                          final selected = zone == activeZone;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              key: Key('qr_meja_zone_chip_$zone'),
-                              label: Text(zone),
-                              selected: selected,
-                              onSelected: (_) =>
-                                  setState(() => _selectedZoneFilter = zone),
-                              selectedColor: const Color(0xFF15803D),
-                              labelStyle: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: selected
-                                    ? Colors.white
-                                    : AppTheme.textDark,
+                    child: isLandscapeStudio
+                        ? Row(
+                            children: [
+                              Expanded(child: sizeStripWidget),
+                              const SizedBox(width: 8),
+                              sizeMetaBadge,
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              sizeStripWidget,
+                              const SizedBox(height: 6),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [sizeMetaBadge],
                               ),
-                              visualDensity: VisualDensity.compact,
+                            ],
+                          ),
+                  );
+
+                  final zoneChipsStrip = zones.length > 1
+                      ? SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: zones.map((zone) {
+                              final selected = zone == activeZone;
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  key: Key('qr_meja_zone_chip_$zone'),
+                                  label: Text(zone),
+                                  selected: selected,
+                                  onSelected: (_) =>
+                                      setState(() => _selectedZoneFilter = zone),
+                                  selectedColor: const Color(0xFF15803D),
+                                  labelStyle: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: selected
+                                        ? Colors.white
+                                        : AppTheme.textDark,
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        )
+                      : null;
+
+                  final cols = studioBox.maxWidth >= 1120
+                      ? 4
+                      : (studioBox.maxWidth >= 750 ? 3 : 2);
+                  final extent = studioBox.maxWidth >= 1120
+                      ? 250.0
+                      : (studioBox.maxWidth >= 750 ? 256.0 : 246.0);
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (isLandscapeStudio && zoneChipsStrip != null)
+                        Row(
+                          key: const Key('qr_meja_landscape_toolbar'),
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Flexible(flex: 2, child: zoneChipsStrip),
+                            const SizedBox(width: 10),
+                            Expanded(flex: 4, child: sizeToolbarCard),
+                          ],
+                        )
+                      else ...[
+                        sizeToolbarCard,
+                        if (zoneChipsStrip != null) ...[
+                          const SizedBox(height: 8),
+                          zoneChipsStrip,
+                        ],
+                      ],
+                      const SizedBox(height: 10),
+                      if (filteredSeats.isEmpty)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: AppTheme.borderWarm),
+                          ),
+                          child: const Text(
+                            'Belum ada QR Meja di zona ini. Ketuk "Tambah / Generate Meja" untuk membuat barcode meja & kursi bar Anda.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: AppTheme.textMuted,
+                              fontSize: 12,
                             ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  if (filteredSeats.isEmpty)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppTheme.borderWarm),
-                      ),
-                      child: const Text(
-                        'Belum ada QR Meja di zona ini. Ketuk "Tambah / Generate Meja" untuk membuat barcode meja & kursi bar Anda.',
-                        textAlign: TextAlign.center,
-                        style:
-                            TextStyle(color: AppTheme.textMuted, fontSize: 12),
-                      ),
-                    )
-                  else
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final cols = constraints.maxWidth >= 1050
-                            ? 4
-                            : (constraints.maxWidth >= 700 ? 3 : 2);
-                        final extent = constraints.maxWidth < 460 ? 248.0 : 254.0;
-                        return GridView.builder(
+                          ),
+                        )
+                      else
+                        GridView.builder(
                           key: const Key('qr_meja_grid_view'),
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
@@ -1167,10 +1293,10 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
                               ctrl: ctrl,
                             );
                           },
-                        );
-                      },
-                    ),
-                ],
+                        ),
+                    ],
+                  );
+                },
               );
             },
           ),

@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../services/auth_service.dart';
 import '../../../social_chat/domain/chat_protocol.dart';
 import '../../../social_chat/presentation/controllers/chat_controllers.dart';
+import '../../../waiter_call/data/waiter_call_push_handler.dart';
+import '../../../waiter_call/presentation/controllers/waiter_call_controller.dart';
 import '../../data/services/device_token_lifecycle_service.dart';
 import '../../data/services/local_push_orchestrator.dart';
 import '../../domain/models/notification_models.dart';
@@ -85,9 +88,45 @@ class NotificationDeepLinkController {
           unawaited(_navigateFromPayload(_remoteMessageToPayload(msg)));
         });
 
-        // 3. Foreground FCM message -> tampilkan banner lokal bila room belum terbuka
+        // 3. Foreground FCM message -> arahkan Waiters Call alarm vs banner sosial
         _fcmForegroundSub =
             FirebaseMessaging.onMessage.listen((RemoteMessage msg) {
+          final rawType =
+              (msg.data['type'] ?? '').toString().trim().toUpperCase();
+          if (rawType == 'WAITER_CALL_RING') {
+            final plugin = FlutterLocalNotificationsPlugin();
+            unawaited(
+              WaiterCallPushHandler.showUrgentWaiterNotification(plugin, {
+                ...msg.data,
+                if (msg.notification?.title != null)
+                  'title': msg.notification!.title!,
+                if (msg.notification?.body != null)
+                  'body': msg.notification!.body!,
+              }),
+            );
+            unawaited(
+              _ref
+                  .read(waiterCallControllerProvider.notifier)
+                  .syncActiveCallsOnly(),
+            );
+            return;
+          }
+          if (rawType == 'STOP_WAITER_RING') {
+            final callId = (msg.data['call_id'] ?? '').toString();
+            unawaited(
+              WaiterCallPushHandler.cancelCallNotification(
+                FlutterLocalNotificationsPlugin(),
+                callId,
+              ),
+            );
+            unawaited(
+              _ref
+                  .read(waiterCallControllerProvider.notifier)
+                  .syncActiveCallsOnly(),
+            );
+            return;
+          }
+
           final payload = _remoteMessageToPayload(msg);
           unawaited(
             _ref.read(unreadNotificationsCountProvider.notifier).refresh(),
@@ -109,8 +148,15 @@ class NotificationDeepLinkController {
   }
 
   PushDeepLinkPayload _remoteMessageToPayload(RemoteMessage msg) {
+    final rawType = (msg.data['type'] ?? '').toString().trim().toUpperCase();
+    final isWaiter =
+        rawType == 'WAITER_CALL_RING' || rawType == 'STOP_WAITER_RING';
     return PushDeepLinkPayload.fromDataMap({
       ...msg.data,
+      if (isWaiter && !msg.data.containsKey('deep_link_path'))
+        'deep_link_path': '/waiter-call',
+      if (isWaiter && !msg.data.containsKey('category'))
+        'category': 'WAITER_CALL',
       if (msg.notification?.title != null) 'title': msg.notification!.title!,
       if (msg.notification?.body != null) 'body': msg.notification!.body!,
     });

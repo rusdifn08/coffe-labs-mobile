@@ -836,22 +836,26 @@ class _ActionTile extends StatelessWidget {
   }
 }
 
-/// Compact one-tap paper size bar (`A4`, `A5`, `A6` + orientation swap) shared
-/// across all 4 Coffee Labs QR studios so users can switch sizes rapidly.
+/// Compact one-tap paper size bar (`A4`, `A5`, `A6` + optional extended table/sticker sizes + orientation swap)
+/// shared across all 4 Coffee Labs QR studios so users can switch sizes rapidly.
 class UnifiedQrQuickSizeStrip extends StatelessWidget {
   final UnifiedQrPrintConfig config;
   final ValueChanged<UnifiedQrSizePreset> onSelectPreset;
   final VoidCallback onSwapOrientation;
+  final VoidCallback? onOpenCustomSize;
   final String keyPrefix;
   final bool compact;
+  final bool showExtendedPresets;
 
   const UnifiedQrQuickSizeStrip({
     super.key,
     required this.config,
     required this.onSelectPreset,
     required this.onSwapOrientation,
+    this.onOpenCustomSize,
     this.keyPrefix = 'unified_quick_',
     this.compact = false,
+    this.showExtendedPresets = false,
   });
 
   static bool _matchesPaper(double wMm, double hMm, double targetW, double targetH) {
@@ -865,6 +869,20 @@ class UnifiedQrQuickSizeStrip extends StatelessWidget {
     final isA4 = _matchesPaper(config.widthMm, config.heightMm, 210.0, 297.0);
     final isA5 = _matchesPaper(config.widthMm, config.heightMm, 148.0, 210.0);
     final isA6 = _matchesPaper(config.widthMm, config.heightMm, 105.0, 148.0);
+    final isSticker70 = _matchesPaper(config.widthMm, config.heightMm, 70.0, 70.0);
+    final isCashier80x120 =
+        _matchesPaper(config.widthMm, config.heightMm, 80.0, 120.0);
+    final isCr80 = _matchesPaper(config.widthMm, config.heightMm, 54.0, 85.6);
+    final isCounterWide =
+        _matchesPaper(config.widthMm, config.heightMm, 200.0, 90.0);
+    final isCustomDim = config.sizePreset == UnifiedQrSizePreset.custom ||
+        (!isA4 &&
+            !isA5 &&
+            !isA6 &&
+            !isSticker70 &&
+            !isCashier80x120 &&
+            !isCr80 &&
+            !isCounterWide);
     final landscape = config.isLandscape;
 
     Widget buildBtn({
@@ -973,6 +991,36 @@ class UnifiedQrQuickSizeStrip extends StatelessWidget {
                   : UnifiedQrSizePreset.tentA6,
             ),
           ),
+          if (showExtendedPresets) ...[
+            const SizedBox(width: 5),
+            buildBtn(
+              key: Key('${keyPrefix}sticker70'),
+              label: '7×7 cm',
+              active: isSticker70,
+              onTap: () => onSelectPreset(UnifiedQrSizePreset.sticker70),
+            ),
+            const SizedBox(width: 5),
+            buildBtn(
+              key: Key('${keyPrefix}cashier80x120'),
+              label: '8×12 cm',
+              active: isCashier80x120,
+              onTap: () => onSelectPreset(UnifiedQrSizePreset.cashier80x120),
+            ),
+            const SizedBox(width: 5),
+            buildBtn(
+              key: Key('${keyPrefix}cr80Nfc'),
+              label: 'CR80 NFC',
+              active: isCr80,
+              onTap: () => onSelectPreset(UnifiedQrSizePreset.cr80Nfc),
+            ),
+            const SizedBox(width: 5),
+            buildBtn(
+              key: Key('${keyPrefix}counterWide'),
+              label: '20×9 cm',
+              active: isCounterWide,
+              onTap: () => onSelectPreset(UnifiedQrSizePreset.counterWide),
+            ),
+          ],
           const SizedBox(width: 6),
           buildBtn(
             key: Key('${keyPrefix}rotate'),
@@ -981,6 +1029,18 @@ class UnifiedQrQuickSizeStrip extends StatelessWidget {
             icon: Icons.screen_rotation_rounded,
             onTap: onSwapOrientation,
           ),
+          if (onOpenCustomSize != null) ...[
+            const SizedBox(width: 5),
+            buildBtn(
+              key: Key('${keyPrefix}custom'),
+              label: isCustomDim
+                  ? 'Custom (${config.formattedDimensionsCm})'
+                  : 'Custom cm',
+              active: isCustomDim,
+              icon: Icons.tune_rounded,
+              onTap: onOpenCustomSize!,
+            ),
+          ],
         ],
       ),
     );

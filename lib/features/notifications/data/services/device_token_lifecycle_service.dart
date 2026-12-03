@@ -172,7 +172,10 @@ class DeviceTokenLifecycleService {
     );
   }
 
-  Future<void> initializeAndSyncToken({bool requestPermission = false}) async {
+  Future<void> initializeAndSyncToken({
+    bool requestPermission = false,
+    bool forceResync = false,
+  }) async {
     // 1. SELALU minta izin OS Android 13+ / iOS walaupun Firebase belum dikonfigurasi,
     // agar notifikasi pop-up real-time via WebSocket & local notifications tidak diblokir OS!
     if (requestPermission) {
@@ -227,19 +230,31 @@ class DeviceTokenLifecycleService {
         );
         await messaging.register();
         fcmToken = await nextTokenFuture;
-      } catch (_) {}
+      } catch (e) {
+        _lastFirebaseError = 'register() FCM gagal: $e';
+      }
 
       if (fcmToken == null || fcmToken.trim().isEmpty) {
         try {
           // ignore: deprecated_member_use
           fcmToken = await messaging.getToken().timeout(const Duration(seconds: 6));
-        } catch (_) {}
+        } catch (e) {
+          _lastFirebaseError = 'getToken() FCM gagal: $e';
+        }
       }
 
       if (fcmToken != null && fcmToken.trim().isNotEmpty) {
-        await _syncFcmTokenToBackend(fcmToken, apnsToken: apnsToken);
+        await _syncFcmTokenToBackend(
+          fcmToken,
+          apnsToken: apnsToken,
+          forceResync: forceResync,
+        );
+      } else {
+        _lastFirebaseError ??=
+            'Token FCM kosong dari Google Play Services (periksa koneksi / google-services.json).';
       }
     } catch (e) {
+      _lastFirebaseError = 'Sinkronisasi FCM error: $e';
       debugPrint('Sinkronisasi FCM token dilewati: $e');
     }
   }
@@ -247,11 +262,14 @@ class DeviceTokenLifecycleService {
   Future<void> _syncFcmTokenToBackend(
     String fcmToken, {
     String? apnsToken,
+    bool forceResync = false,
   }) async {
     final jwt = await AuthService.getToken();
     if (jwt == null || jwt.trim().isEmpty) return;
     final cleanToken = fcmToken.trim();
-    if (cleanToken.isEmpty || cleanToken == _lastSyncedToken) return;
+    if (cleanToken.isEmpty || (!forceResync && cleanToken == _lastSyncedToken)) {
+      return;
+    }
 
     try {
       final installationId = await getOrCreateDeviceInstallationId();
@@ -264,7 +282,9 @@ class DeviceTokenLifecycleService {
         isKioskAodActive: _isKioskAodActive,
       );
       _lastSyncedToken = cleanToken;
+      _lastFirebaseError = null;
     } catch (e) {
+      _lastFirebaseError = 'Gagal kirim token FCM ke backend: $e';
       debugPrint('Gagal registrasi token FCM ke server: $e');
     }
   }

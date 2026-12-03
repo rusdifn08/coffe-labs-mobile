@@ -31,12 +31,20 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     final plugin = FlutterLocalNotificationsPlugin();
     await plugin.initialize(
       settings: LocalPushOrchestrator.buildInitSettings(),
+      onDidReceiveNotificationResponse: notificationTapBackgroundHandler,
+      onDidReceiveBackgroundNotificationResponse: notificationTapBackgroundHandler,
     );
     if (defaultTargetPlatform == TargetPlatform.android) {
-      await plugin
-          .resolvePlatformSpecificImplementation<
-              AndroidFlutterLocalNotificationsPlugin>()
-          ?.createNotificationChannel(WaiterCallPushHandler.androidChannel);
+      final androidImpl = plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      await androidImpl
+          ?.deleteNotificationChannel(
+            channelId: WaiterCallPushHandler.legacyChannelId,
+          )
+          .catchError((_) {});
+      await androidImpl?.createNotificationChannel(
+        WaiterCallPushHandler.androidChannel,
+      );
     }
     await WaiterCallPushHandler.showUrgentWaiterNotification(
       plugin,
@@ -275,6 +283,11 @@ class LocalPushOrchestrator {
         await androidPlugin.createNotificationChannel(_graphChannel);
         await androidPlugin.createNotificationChannel(_threadsChannel);
         await androidPlugin.createNotificationChannel(_billingChannel);
+        await androidPlugin
+            .deleteNotificationChannel(
+              channelId: WaiterCallPushHandler.legacyChannelId,
+            )
+            .catchError((_) {});
         await androidPlugin.createNotificationChannel(
           WaiterCallPushHandler.androidChannel,
         );
@@ -429,6 +442,11 @@ class LocalPushOrchestrator {
         await androidPlugin.createNotificationChannel(_graphChannel);
         await androidPlugin.createNotificationChannel(_threadsChannel);
         await androidPlugin.createNotificationChannel(_billingChannel);
+        await androidPlugin
+            .deleteNotificationChannel(
+              channelId: WaiterCallPushHandler.legacyChannelId,
+            )
+            .catchError((_) {});
         await androidPlugin.createNotificationChannel(
           WaiterCallPushHandler.androidChannel,
         );

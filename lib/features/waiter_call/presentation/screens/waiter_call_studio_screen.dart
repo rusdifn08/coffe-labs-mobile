@@ -171,6 +171,19 @@ class _WaiterCallStudioScreenState extends ConsumerState<WaiterCallStudioScreen>
                 WaiterSettingsTab(
                   initialSettings: state.settings,
                   isSaving: state.isSavingSettings,
+                  pushDiagnostics: state.pushDiagnostics,
+                  onSyncPush: widget.previewOnly
+                      ? null
+                      : () => ctrl.refreshPushDiagnostics(
+                            requestPermission: true,
+                            forceResync: true,
+                          ),
+                  onTestAlarmPush: widget.previewOnly
+                      ? null
+                      : () async {
+                          await ctrl.triggerLocalAlarmNotificationTest();
+                          await ctrl.triggerTestBell(preferServer: true);
+                        },
                   onSave: (next) async {
                     await ctrl.saveSettings(next);
                   },

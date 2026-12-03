@@ -10,22 +10,40 @@ import '../../../core/network/dio_client.dart';
 class WaiterCallPushHandler {
   WaiterCallPushHandler._();
 
-  static const String channelId = 'waiter_call_urgent_bell';
+  static const String legacyChannelId = 'waiter_call_urgent_bell';
+  static const String channelId = 'waiter_call_urgent_bell_v2';
   static const String iosCategoryId = 'WAITER_CALL_BELL';
   static const String actionAckOnTheWay = 'ACK_ON_THE_WAY';
   static const String actionAckWait2Min = 'ACK_WAIT_2MIN';
 
-  static const AndroidNotificationChannel androidChannel =
+  static final Int64List urgentVibrationPattern = Int64List.fromList(
+    <int>[0, 600, 220, 600, 220, 900],
+  );
+
+  // Android Notification.FLAG_INSISTENT (4): keeps ringing the waiter bell alarm
+  // sound and vibration continuously until a barista opens or acknowledges the call.
+  static final Int32List insistentAudioFlag = Int32List.fromList(<int>[4]);
+
+  static final AndroidNotificationChannel androidChannel =
       AndroidNotificationChannel(
     channelId,
-    'Panggilan Waiters Meja (Prioritas Tinggi)',
-    description: 'Bel panggilan pelanggan dari QR meja kafe dengan balas cepat 1-tap.',
+    'Alarm Bel Waiters Meja (Prioritas Tinggi)',
+    description:
+        'Alarm keras berulang untuk panggilan pelanggan dari QR meja saat aplikasi tertutup.',
     importance: Importance.max,
     playSound: true,
+    sound: const RawResourceAndroidNotificationSound('waiter_bell_chime'),
+    audioAttributesUsage: AudioAttributesUsage.alarm,
     enableVibration: true,
+    vibrationPattern: urgentVibrationPattern,
     enableLights: true,
     showBadge: true,
   );
+
+  static bool isWaiterCallData(Map<String, dynamic> data) {
+    final type = (data['type'] ?? '').toString().trim().toUpperCase();
+    return type == 'WAITER_CALL_RING' || type == 'STOP_WAITER_RING';
+  }
 
   static DarwinNotificationCategory buildIosCategory() {
     return DarwinNotificationCategory(
@@ -88,7 +106,12 @@ class WaiterCallPushHandler {
         visibility: NotificationVisibility.public,
         fullScreenIntent: true,
         playSound: true,
+        sound: const RawResourceAndroidNotificationSound('waiter_bell_chime'),
+        audioAttributesUsage: AudioAttributesUsage.alarm,
         enableVibration: true,
+        vibrationPattern: urgentVibrationPattern,
+        additionalFlags: insistentAudioFlag,
+        timeoutAfter: 90000,
         autoCancel: false,
         ongoing: true,
         tag: 'waiter_$callId',
@@ -112,10 +135,19 @@ class WaiterCallPushHandler {
         presentAlert: true,
         presentBanner: true,
         presentSound: true,
+        sound: 'waiter_bell_chime.wav',
         interruptionLevel: InterruptionLevel.timeSensitive,
         categoryIdentifier: iosCategoryId,
       ),
     );
+
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      await plugin
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(androidChannel)
+          .catchError((_) {});
+    }
 
     await plugin.show(
       id: notifId,
@@ -169,9 +201,12 @@ class WaiterCallPushHandler {
     required String quickReplyMessage,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('coffeehub_auth_token_v1') ??
-        prefs.getString('coffeehub_auth_jwt_token');
-    if (token == null || token.trim().isEmpty) return;
+    final primaryJwt = prefs.getString('coffeehub_auth_jwt_token')?.trim();
+    final legacyJwt = prefs.getString('coffeehub_auth_token_v1')?.trim();
+    final token = (primaryJwt != null && primaryJwt.isNotEmpty)
+        ? primaryJwt
+        : legacyJwt;
+    if (token == null || token.isEmpty) return;
 
     final baseUrl = await AuthAndRefreshInterceptor.resolveActiveBaseUrl();
     final dio = Dio(

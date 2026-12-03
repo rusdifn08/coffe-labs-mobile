@@ -23,6 +23,7 @@ import '../../screens/splash_screen.dart';
 import '../../services/auth_service.dart';
 import '../../services/trial_service.dart';
 import '../../features/business_pos/screens/aod_kiosk_showcase_route_wrapper.dart';
+import '../../features/business_pos/screens/business_main_layout.dart';
 import '../../features/annotation_studio/presentation/studio_ai_hub_screen.dart';
 import '../../features/communities/presentation/screens/community_workspace_screen.dart';
 import '../../features/communities/presentation/screens/invite_token_join_screen.dart';
@@ -43,6 +44,7 @@ import '../../features/live_brew/presentation/screens/customer_live_brew_tracker
 import '../../features/qris_billing/presentation/screens/merchant_qris_bridge_admin_screen.dart';
 import '../../features/qris_billing/presentation/screens/subscription_plan_selector_screen.dart';
 import '../../features/multi_method_brewing/presentation/screens/cold_brew_and_drip_studio_screen.dart';
+import '../../features/waiter_call/presentation/screens/waiter_call_studio_screen.dart';
 import '../../models/business_pos_models.dart';
 import '../services/kiosk_engine_service.dart';
 
@@ -86,6 +88,8 @@ class AppRoutes {
   static const String adminControl = '/admin/control';
   static const String billingPlans = '/billing/plans';
   static const String aodShowcase = '/business/aod-showcase';
+  static const String businessMode = '/business';
+  static const String waiterCall = '/waiter-call';
   static const String inAppTrainer = '/in-app-trainer';
   static const String liveBrew = '/livebrew';
   static const String liveBrewTracker = '/livebrew/:addressCode';
@@ -538,6 +542,14 @@ GoRouter appRouter(Ref ref) {
             seatSlug: seatSlug,
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.businessMode,
+        builder: (context, state) => const BusinessMainLayout(),
+      ),
+      GoRoute(
+        path: AppRoutes.waiterCall,
+        builder: (context, state) => const WaiterCallStudioScreen(),
       ),
       GoRoute(
         path: AppRoutes.aodShowcase,

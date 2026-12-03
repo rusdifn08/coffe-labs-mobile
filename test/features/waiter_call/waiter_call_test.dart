@@ -2,15 +2,19 @@ import 'dart:convert';
 
 import 'package:coffee_hub_mobile/features/auth/controllers/auth_controller.dart';
 import 'package:coffee_hub_mobile/features/plan_hub/presentation/screens/business_plan_hub_screen.dart';
+import 'package:coffee_hub_mobile/features/notifications/domain/models/notification_models.dart';
 import 'package:coffee_hub_mobile/features/waiter_call/data/waiter_call_api_service.dart';
+import 'package:coffee_hub_mobile/features/waiter_call/data/waiter_call_push_handler.dart';
 import 'package:coffee_hub_mobile/features/waiter_call/data/waiter_call_qr_exporter.dart';
 import 'package:coffee_hub_mobile/features/waiter_call/domain/waiter_call_models.dart';
 import 'package:coffee_hub_mobile/features/waiter_call/presentation/controllers/waiter_call_controller.dart';
 import 'package:coffee_hub_mobile/features/waiter_call/presentation/screens/waiter_call_studio_screen.dart';
 import 'package:coffee_hub_mobile/features/waiter_call/presentation/widgets/global_waiter_call_overlay_host.dart';
+import 'package:coffee_hub_mobile/features/waiter_call/presentation/widgets/waiter_settings_tab.dart';
 import 'package:coffee_hub_mobile/services/auth_service.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -394,6 +398,93 @@ void main() {
         await tester.binding.setSurfaceSize(null);
         FlutterError.onError = oldHandler;
       }
+    });
+
+    testWidgets(
+        'WaiterCallPushHandler configures waiter_bell_chime alarm channel v2 & WaiterSettingsTab renders push diagnostics',
+        (tester) async {
+      expect(WaiterCallPushHandler.channelId, 'waiter_call_urgent_bell_v2');
+      expect(
+        WaiterCallPushHandler.androidChannel.sound,
+        const RawResourceAndroidNotificationSound('waiter_bell_chime'),
+      );
+      expect(
+        WaiterCallPushHandler.androidChannel.audioAttributesUsage,
+        AudioAttributesUsage.alarm,
+      );
+      expect(WaiterCallPushHandler.urgentVibrationPattern, isNotEmpty);
+      expect(WaiterCallPushHandler.insistentAudioFlag, [4]);
+      expect(
+        WaiterCallPushHandler.isWaiterCallData({'type': 'WAITER_CALL_RING'}),
+        isTrue,
+      );
+      expect(
+        WaiterCallPushHandler.isWaiterCallData({'type': 'STOP_WAITER_RING'}),
+        isTrue,
+      );
+      expect(
+        PushDeepLinkPayload.normalizeDeepLinkPath('/waiter-call'),
+        '/waiter-call',
+      );
+
+      var syncCalled = false;
+      var testCalled = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: WaiterSettingsTab(
+              initialSettings: const WaiterCallSettings(),
+              isSaving: false,
+              onSave: (_) async {},
+              onTestBell: () {},
+              pushDiagnostics: const WaiterPushDiagnosticsSnapshot(
+                osPermissionEnabled: true,
+                firebaseReady: true,
+                deviceTokenSynced: true,
+                serverFcmConfigured: true,
+                serverActiveTokenCount: 2,
+                serverProjectId: 'coffe-labs',
+              ),
+              onSyncPush: () async {
+                syncCalled = true;
+              },
+              onTestAlarmPush: () async {
+                testCalled = true;
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('Status Alarm Push (Aplikasi Tertutup)'),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.text('Status Alarm Push (Aplikasi Tertutup)'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('FCM Server (coffe-labs · 2 HP)'), findsOneWidget);
+
+      final syncBtn = find.byKey(const Key('waiter_sync_push_btn'));
+      final alarmTestBtn = find.byKey(const Key('waiter_test_alarm_notif_btn'));
+      await tester.scrollUntilVisible(
+        syncBtn,
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(syncBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(syncBtn);
+      await tester.ensureVisible(alarmTestBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(alarmTestBtn);
+      await tester.pump();
+      expect(syncCalled, isTrue);
+      expect(testCalled, isTrue);
+      expect(tester.takeException(), isNull);
     });
   });
 }

@@ -1054,13 +1054,98 @@ void main() {
           expect(zoneRect.top, greaterThan(numRect.bottom));
           expect(brewRect.top, greaterThanOrEqualTo(zoneRect.bottom));
 
-          // Quick A4/A5/A6 preset bar syncs UnifiedQrPrintNotifier directly.
+          // Quick A4/A5/A6 + extended size presets sync UnifiedQrPrintNotifier directly & GRID MEJA label is removed.
+          expect(find.textContaining('GRID MEJA & KURSI'), findsNothing);
           expect(find.byKey(const Key('live_brew_quick_size_bar')), findsOneWidget);
-          await tester.tap(find.byKey(const Key('live_brew_quick_a4')));
+          expect(find.byKey(const Key('live_brew_quick_sticker70')), findsOneWidget);
+          expect(find.byKey(const Key('live_brew_quick_cashier80x120')), findsOneWidget);
+          expect(find.byKey(const Key('live_brew_quick_cr80Nfc')), findsOneWidget);
+          expect(find.byKey(const Key('live_brew_quick_counterWide')), findsOneWidget);
+          expect(find.byKey(const Key('live_brew_quick_custom')), findsOneWidget);
+          expect(find.byKey(const Key('live_brew_size_meta_badge')), findsOneWidget);
+
+          final a4Btn = find.byKey(const Key('live_brew_quick_a4'));
+          await tester.ensureVisible(a4Btn);
+          await tester.tap(a4Btn);
           await tester.pumpAndSettle();
           expect(container.read(unifiedQrPrintProvider).widthMm, anyOf(210.0, 297.0));
 
+          final sticker70Btn = find.byKey(const Key('live_brew_quick_sticker70'));
+          await tester.ensureVisible(sticker70Btn);
+          await tester.tap(sticker70Btn);
+          await tester.pumpAndSettle();
+          expect(container.read(unifiedQrPrintProvider).widthMm, 70.0);
+
           expect(tester.takeException(), isNull);
+        }
+      },
+    );
+
+    testWidgets(
+      'BrewerLiveStudioTab aligns taller Template & More buttons top-right on same row as section title & opens (i) detail popup',
+      (tester) async {
+        for (final size in [const Size(360, 780), const Size(1200, 800)]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.reset);
+
+          final container = ProviderContainer();
+          addTearDown(container.dispose);
+
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: const MaterialApp(
+                home: Scaffold(body: BrewerLiveStudioTab()),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final headerRow = find.byKey(const Key('live_brew_recipe_header_row'));
+          await tester.scrollUntilVisible(
+            headerRow,
+            180,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.pumpAndSettle();
+
+          final titleRect = tester.getRect(find.text('2. RESEP & METODE SEDUH'));
+          final tplBtn = find.byKey(const Key('live_brew_smart_template_btn'));
+          final moreBtn = find.byKey(const Key('live_brew_recipe_more_btn'));
+          final tplRect = tester.getRect(tplBtn);
+          final moreRect = tester.getRect(moreBtn);
+
+          // Top-right same horizontal row as heading (no vertical drop below heading)
+          expect(tplRect.top, lessThan(titleRect.bottom + 2));
+          expect(moreRect.top, lessThan(titleRect.bottom + 2));
+          expect(tplRect.left, greaterThan(titleRect.left));
+          expect(moreRect.left, greaterThan(tplRect.right - 2));
+          expect(tplRect.height, greaterThanOrEqualTo(36.0));
+          expect(moreRect.height, greaterThanOrEqualTo(36.0));
+
+          // Choose a Smart Template -> shows compact 1-line bar with (i) button -> opens full dialog
+          await tester.tap(tplBtn);
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.byKey(
+              Key('live_brew_sheet_tpl_${SmartBrewTemplateProfile.brightAcid.key}'),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final infoBtn = find.byKey(const Key('live_brew_smart_info_btn'));
+          expect(infoBtn, findsOneWidget);
+          await tester.tap(infoBtn);
+          await tester.pumpAndSettle();
+
+          expect(find.byKey(const Key('live_brew_smart_info_dialog')), findsOneWidget);
+          await tester.tap(find.text('Mengerti & Lanjut Seduh'));
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(milliseconds: 50));
         }
       },
     );
