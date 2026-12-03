@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:coffee_hub_mobile/core/qr_export/unified_qr_print_models.dart';
 import 'package:coffee_hub_mobile/features/admin_control/controllers/system_control_sync_controller.dart';
 import 'package:coffee_hub_mobile/features/admin_control/models/admin_control_models.dart';
 import 'package:coffee_hub_mobile/features/live_brew/data/live_brew_v2_api_service.dart';
@@ -996,6 +997,71 @@ void main() {
         expect(find.text('Signature V60 Fugol House'), findsOneWidget);
         expect(find.text('Espresso Normale'), findsNothing);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'BusinessSeatStudioTab fits larger QR, bold MEJA number, zone label above Brew & A4/A5/A6 quick strip at 1200x800 and 360x780',
+      (tester) async {
+        const seat1 = CafeSeatModel(
+          id: 'seat-01',
+          storeId: 'st1',
+          seatKind: CafeSeatKind.meja,
+          seatLabel: 'Meja 01',
+          seatSlug: 'meja-01',
+          zoneArea: 'Slow Bar Lantai 1',
+          capacityPersons: 2,
+          numericFallbackCode: '000001',
+          brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/fugol/meja-01',
+          deepLinkUrl: 'coffeelabs://livebrew/fugol/meja-01',
+        );
+
+        for (final size in [const Size(1200, 800), const Size(360, 780)]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.reset);
+
+          final container = ProviderContainer();
+          addTearDown(container.dispose);
+
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: const MaterialApp(
+                home: Scaffold(body: BusinessSeatStudioTab()),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          container
+              .read(liveBrewMirrorProvider.notifier)
+              .debugSeedSeatsAndTierForTest(seats: const [seat1]);
+          await tester.pumpAndSettle();
+
+          final qrRect = tester.getRect(find.byKey(const Key('qr_meja_qr_img_seat-01')));
+          final numRect = tester.getRect(find.byKey(const Key('qr_meja_number_seat-01')));
+          final zoneRect = tester.getRect(find.byKey(const Key('qr_meja_zone_label_seat-01')));
+          final brewRect = tester.getRect(find.byKey(const Key('qr_meja_brew_btn_seat-01')));
+
+          // QR fits proportionally larger than old fixed 58dp on wide screens & stays safe on phone.
+          if (size.width >= 1000) {
+            expect(qrRect.width, greaterThanOrEqualTo(90.0));
+          } else {
+            expect(qrRect.width, greaterThanOrEqualTo(54.0));
+          }
+
+          // Slow Bar Lantai 1 rests below the big MEJA number/QR and directly above Brew button.
+          expect(zoneRect.top, greaterThan(numRect.bottom));
+          expect(brewRect.top, greaterThanOrEqualTo(zoneRect.bottom));
+
+          // Quick A4/A5/A6 preset bar syncs UnifiedQrPrintNotifier directly.
+          expect(find.byKey(const Key('live_brew_quick_size_bar')), findsOneWidget);
+          await tester.tap(find.byKey(const Key('live_brew_quick_a4')));
+          await tester.pumpAndSettle();
+          expect(container.read(unifiedQrPrintProvider).widthMm, anyOf(210.0, 297.0));
+
+          expect(tester.takeException(), isNull);
+        }
       },
     );
   });

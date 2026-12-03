@@ -129,24 +129,37 @@ class PrintImpositionMath {
     final countRot = colsRot * rowsRot;
 
     final useRotated = countRot > countNormal;
-    final cols = useRotated ? colsRot : colsNormal;
-    final rows = useRotated ? rowsRot : rowsNormal;
-    final count = math.max(countNormal, countRot);
+    var cols = useRotated ? colsRot : colsNormal;
+    var rows = useRotated ? rowsRot : rowsNormal;
+    var count = math.max(countNormal, countRot);
 
-    final cellW = useRotated ? h : w;
-    final cellH = useRotated ? w : h;
+    var rotated = useRotated;
+    if (count == 0) {
+      // Card fills or matches sheet edges (e.g. A4 card on A4 sheet): pack 1 per sheet cleanly.
+      final normalIsOrientationMatch =
+          (sheetWidthMm >= sheetHeightMm) == (itemWidthMm >= itemHeightMm);
+      rotated = !normalIsOrientationMatch &&
+          itemHeightMm <= sheetWidthMm + 0.5 &&
+          itemWidthMm <= sheetHeightMm + 0.5;
+      cols = 1;
+      rows = 1;
+      count = 1;
+    }
 
-    final usedW = cols > 0 ? (cols * cellW) + ((cols - 1) * gutterMm) : 0.0;
-    final usedH = rows > 0 ? (rows * cellH) + ((rows - 1) * gutterMm) : 0.0;
+    final cellW = rotated ? h : w;
+    final cellH = rotated ? w : h;
 
-    final startX = math.max(marginMm, (sheetWidthMm - usedW) / 2.0);
-    final startY = math.max(marginMm, (sheetHeightMm - usedH) / 2.0);
+    final usedW = (cols * cellW) + ((cols - 1) * gutterMm);
+    final usedH = (rows * cellH) + ((rows - 1) * gutterMm);
+
+    final startX = math.max(0.0, (sheetWidthMm - usedW) / 2.0);
+    final startY = math.max(0.0, (sheetHeightMm - usedH) / 2.0);
 
     return GridImpositionPlan(
       columns: cols,
       rows: rows,
       totalCount: count,
-      rotated: useRotated,
+      rotated: rotated,
       sheetWidthMm: sheetWidthMm,
       sheetHeightMm: sheetHeightMm,
       itemWidthMm: w,

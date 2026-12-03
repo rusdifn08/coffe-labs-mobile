@@ -60,6 +60,20 @@ enum UnifiedQrSizePreset {
     widthMm: 210.0,
     heightMm: 148.0,
   ),
+  displayA4(
+    code: 'DISPLAY_A4_PORTRAIT',
+    label: 'A4 (21×29.7)',
+    shortLabel: 'A4 Port',
+    widthMm: 210.0,
+    heightMm: 297.0,
+  ),
+  displayA4Landscape(
+    code: 'DISPLAY_A4_LANDSCAPE',
+    label: 'A4 Land (29.7×21)',
+    shortLabel: 'A4 Land',
+    widthMm: 297.0,
+    heightMm: 210.0,
+  ),
   counterWide(
     code: 'COUNTER_WIDE_BAR',
     label: 'Counter 20×9 cm',
@@ -97,6 +111,12 @@ enum UnifiedQrSizePreset {
     return switch (normalized) {
       'STANDEE_A6_105X148' => UnifiedQrSizePreset.tentA6,
       'STANDEE_A5_148X210' => UnifiedQrSizePreset.displayA5,
+      'STANDEE_A4' ||
+      'A4_PORTRAIT' ||
+      'DISPLAY_A4' ||
+      'A4' =>
+        UnifiedQrSizePreset.displayA4,
+      'A4_LANDSCAPE' => UnifiedQrSizePreset.displayA4Landscape,
       'CUSTOM_CM' => UnifiedQrSizePreset.custom,
       _ => UnifiedQrSizePreset.tentA6,
     };

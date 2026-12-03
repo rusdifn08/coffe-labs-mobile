@@ -373,5 +373,41 @@ void main() {
         FlutterError.onError = oldHandler;
       }
     });
+
+    test('A4 Portrait & Landscape synchronize across all 4 modules & compute 1-up imposition without division by zero', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      container.read(unifiedQrPrintProvider);
+      container.read(reviewStudioProvider);
+      container.read(tableQrSuiteProvider);
+
+      container
+          .read(unifiedQrPrintProvider.notifier)
+          .selectPreset(UnifiedQrSizePreset.displayA4);
+
+      final u = container.read(unifiedQrPrintProvider);
+      final r = container.read(reviewStudioProvider).draft;
+      final t = container.read(tableQrSuiteProvider).config;
+
+      expect(u.widthMm, 210.0);
+      expect(u.heightMm, 297.0);
+      expect(r.sizePreset, ReviewSizePreset.standeeA4);
+      expect(r.widthMm, 210.0);
+      expect(r.heightMm, 297.0);
+      expect(t.sizePreset, TableQrPrintSizePreset.a4Portrait);
+      expect(t.widthMm, 210.0);
+      expect(t.heightMm, 297.0);
+
+      final a4Imposition = u.impositionPlan(SheetPaperFormat.a4);
+      expect(a4Imposition.columns, 1);
+      expect(a4Imposition.rows, 1);
+      expect(a4Imposition.totalCount, 1);
+      expect(a4Imposition.rotated, isFalse);
+
+      container.read(unifiedQrPrintProvider.notifier).swapOrientation();
+      expect(container.read(unifiedQrPrintProvider).sizePreset, UnifiedQrSizePreset.displayA4Landscape);
+      expect(container.read(tableQrSuiteProvider).config.sizePreset, TableQrPrintSizePreset.a4Landscape);
+    });
   });
 }

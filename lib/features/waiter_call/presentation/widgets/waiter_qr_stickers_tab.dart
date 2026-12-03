@@ -670,6 +670,15 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
               _waiterSpecBadge('A4: ${a4Plan.totalCount} kartu'),
             ],
           ),
+          const SizedBox(height: 8),
+          UnifiedQrQuickSizeStrip(
+            config: printConfig,
+            keyPrefix: 'waiter_quick_',
+            onSelectPreset: (p) =>
+                ref.read(unifiedQrPrintProvider.notifier).selectPreset(p),
+            onSwapOrientation: () =>
+                ref.read(unifiedQrPrintProvider.notifier).swapOrientation(),
+          ),
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),

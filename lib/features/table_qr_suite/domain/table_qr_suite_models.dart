@@ -315,6 +315,22 @@ enum TableQrPrintSizePreset {
     heightMm: 180,
     recommendedArrangement: TableQrLayoutArrangement.verticalCompactStack,
   ),
+  a4Portrait(
+    code: 'a4_portrait',
+    label: 'Poster / Standee A4 Portrait (21×29.7 cm)',
+    shortLabel: 'A4 Port',
+    widthMm: 210,
+    heightMm: 297,
+    recommendedArrangement: TableQrLayoutArrangement.oneFeaturedTwoSecondary,
+  ),
+  a4Landscape(
+    code: 'a4_landscape',
+    label: 'Poster / Standee A4 Landscape (29.7×21 cm)',
+    shortLabel: 'A4 Land',
+    widthMm: 297,
+    heightMm: 210,
+    recommendedArrangement: TableQrLayoutArrangement.threeColumnsHorizontal,
+  ),
   custom(
     code: 'custom',
     label: 'Ukuran Custom (mm)',
@@ -582,6 +598,25 @@ class TableQrSuiteConfig {
     final count = activeQrs.length;
     final usableW = math.max(24.0, widthMm - 16.0);
     final usableH = math.max(30.0, heightMm - 42.0);
+    final landscape = widthMm > heightMm * 1.05;
+
+    if (count == 1) {
+      return landscape
+          ? math.max(12.0, math.min(usableW * 0.44, usableH * 0.72))
+          : math.max(12.0, math.min(usableW * 0.72, usableH * 0.62));
+    }
+    if (count == 2) {
+      final useVerticalStack =
+          arrangement == TableQrLayoutArrangement.verticalCompactStack ||
+              (arrangement == TableQrLayoutArrangement.oneFeaturedTwoSecondary &&
+                  heightMm >= widthMm);
+      if (useVerticalStack) {
+        final rowH = (usableH - 4.0) / 2;
+        return math.max(10.0, math.min(rowH - 4.0, usableW * 0.44));
+      }
+      final colW = (usableW - 5.0) / 2;
+      return math.max(10.0, math.min(colW - 5.0, usableH * 0.64));
+    }
 
     switch (arrangement) {
       case TableQrLayoutArrangement.threeColumnsHorizontal:
@@ -591,13 +626,6 @@ class TableQrSuiteConfig {
         final byHeight = usableH * 0.62;
         return math.max(8.0, math.min(byWidth, byHeight));
       case TableQrLayoutArrangement.oneFeaturedTwoSecondary:
-        if (count == 1) {
-          return math.max(12.0, math.min(usableW * 0.64, usableH * 0.68));
-        }
-        if (count == 2) {
-          final colW = (usableW - 5.0) / 2;
-          return math.max(10.0, math.min(colW - 5.0, usableH * 0.62));
-        }
         final secondaryH = usableH * 0.44;
         final secondaryColW = (usableW - 5.0) / 2;
         return math.max(
@@ -765,13 +793,22 @@ class TableQrSuiteConfig {
       }
     }
 
+    final rawCafeName = json['cafe_display_name']?.toString().trim() ?? '';
+    final sanitizedCafeName =
+        (rawCafeName.isEmpty || rawCafeName.toLowerCase().contains('bisnis123'))
+            ? 'Coffee Labs Slow Bar'
+            : rawCafeName;
+    final rawCafeSlug = json['cafe_slug']?.toString().trim() ?? '';
+    final sanitizedCafeSlug =
+        (rawCafeSlug.isEmpty || rawCafeSlug.toLowerCase().contains('bisnis123'))
+            ? (sanitizedCafeName == 'Coffee Labs Slow Bar'
+                ? 'coffee-labs'
+                : sanitizeTableSlug(sanitizedCafeName))
+            : rawCafeSlug;
+
     return TableQrSuiteConfig(
-      cafeDisplayName: json['cafe_display_name']?.toString().isNotEmpty == true
-          ? json['cafe_display_name'].toString()
-          : 'Coffee Labs Slow Bar',
-      cafeSlug: json['cafe_slug']?.toString().isNotEmpty == true
-          ? json['cafe_slug'].toString()
-          : 'coffee-labs',
+      cafeDisplayName: sanitizedCafeName,
+      cafeSlug: sanitizedCafeSlug,
       tagline: json['tagline']?.toString() ??
           'ALL-IN-ONE SMART TABLE EXPERIENCE',
       headlineText: json['headline_text']?.toString() ??

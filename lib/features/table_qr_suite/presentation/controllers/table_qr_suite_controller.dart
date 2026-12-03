@@ -2,12 +2,13 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show VoidCallback, kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/qr_export/unified_qr_print_models.dart';
+import '../../../../services/business_pos_api_service.dart';
 import '../../../live_brew/data/live_brew_v2_api_service.dart';
 import '../../../live_brew/domain/live_brew_mirror_models.dart';
 import '../../../live_brew/presentation/controllers/live_brew_mirror_controller.dart';
@@ -60,13 +61,63 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
   static const String _prefsKey = 'table_qr_suite_config_v1';
   bool _disposed = false;
   bool _syncingUnified = false;
+  VoidCallback? _storeConfigListener;
+
+  static bool _isPlaceholderCafeName(String raw) {
+    final low = raw.trim().toLowerCase();
+    return low.isEmpty ||
+        low.contains('bisnis123') ||
+        low == 'coffee labs slow bar' ||
+        low == 'coffee labs' ||
+        low == 'coffee labs bar' ||
+        low == 'coffee labs bar & roastery';
+  }
+
+  static String _pickPreferredCafeName({
+    required String candidate,
+    required String current,
+    String storeName = '',
+  }) {
+    final cleanStore = storeName.trim();
+    final cleanCand = candidate.trim();
+    final cleanCurr = current.trim();
+    if (!_isPlaceholderCafeName(cleanStore)) {
+      return cleanStore;
+    }
+    if (!_isPlaceholderCafeName(cleanCurr) &&
+        _isPlaceholderCafeName(cleanCand)) {
+      return cleanCurr;
+    }
+    if (!_isPlaceholderCafeName(cleanCand)) {
+      return cleanCand;
+    }
+    if (!_isPlaceholderCafeName(cleanCurr)) {
+      return cleanCurr;
+    }
+    return 'Coffee Labs Slow Bar';
+  }
 
   @override
   TableQrSuiteState build() {
     _disposed = false;
-    ref.onDispose(() => _disposed = true);
     final isFlutterTest =
         !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+    if (!isFlutterTest) {
+      _storeConfigListener = () {
+        if (_disposed) return;
+        syncStoreBrandingFromSettings();
+      };
+      BusinessPosApiService.storeConfigChangeNotifier
+          .addListener(_storeConfigListener!);
+    }
+    ref.onDispose(() {
+      _disposed = true;
+      if (_storeConfigListener != null) {
+        BusinessPosApiService.storeConfigChangeNotifier
+            .removeListener(_storeConfigListener!);
+      }
+    });
 
     ref.listen<UnifiedQrPrintConfig>(unifiedQrPrintProvider, (prev, next) {
       if (_disposed || _syncingUnified) return;
@@ -109,12 +160,37 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
     return TableQrSuiteState(config: TableQrSuiteConfig.defaults());
   }
 
+  Future<void> syncStoreBrandingFromSettings() async {
+    try {
+      final storeCfg = await BusinessPosApiService.fetchStoreConfig();
+      if (_disposed || storeCfg == null) return;
+      final storeName = storeCfg.storeName.trim();
+      if (_isPlaceholderCafeName(storeName)) return;
+      final current = state.config;
+      final nextSlug = sanitizeTableSlug(storeName);
+      if (current.cafeDisplayName == storeName && current.cafeSlug == nextSlug) {
+        return;
+      }
+      final next = current.copyWith(
+        cafeDisplayName: storeName,
+        cafeSlug: nextSlug,
+      );
+      state = state.copyWith(config: next);
+      await _saveToPrefs(next);
+    } catch (_) {}
+  }
+
   void _mergeReviewDraft(ReviewStudioCardConfig draft) {
     final current = state.config;
+    final preferredName = _pickPreferredCafeName(
+      candidate: draft.cafeDisplayName,
+      current: current.cafeDisplayName,
+    );
     final next = current.copyWith(
-      cafeDisplayName: draft.cafeDisplayName.trim().isNotEmpty
-          ? draft.cafeDisplayName.trim()
-          : current.cafeDisplayName,
+      cafeDisplayName: preferredName,
+      cafeSlug: preferredName != current.cafeDisplayName
+          ? sanitizeTableSlug(preferredName)
+          : current.cafeSlug,
       googleReviewUrl: draft.activeQrUrl.trim().isNotEmpty
           ? draft.activeQrUrl.trim()
           : current.googleReviewUrl,
@@ -152,12 +228,16 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
         ? current.selectedSeatIndex.clamp(0, mappedSeats.length - 1)
         : current.selectedSeatIndex;
 
-    final nextName = (branding != null && branding.cafeDisplayName.trim().isNotEmpty)
-        ? branding.cafeDisplayName.trim()
-        : current.cafeDisplayName;
-    final nextSlug = (branding != null && branding.cafeSlug.trim().isNotEmpty)
-        ? sanitizeTableSlug(branding.cafeSlug)
-        : current.cafeSlug;
+    final nextName = _pickPreferredCafeName(
+      candidate: branding?.cafeDisplayName ?? '',
+      current: current.cafeDisplayName,
+    );
+    final candSlug = branding?.cafeSlug.trim() ?? '';
+    final nextSlug = (candSlug.isNotEmpty &&
+            !candSlug.toLowerCase().contains('bisnis123') &&
+            nextName == branding?.cafeDisplayName.trim())
+        ? sanitizeTableSlug(candSlug)
+        : sanitizeTableSlug(nextName);
 
     final next = current.copyWith(
       cafeDisplayName: nextName,
@@ -547,10 +627,15 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
 
     try {
       final reviewDraft = ref.read(reviewStudioProvider).draft;
+      final preferredName = _pickPreferredCafeName(
+        candidate: reviewDraft.cafeDisplayName,
+        current: next.cafeDisplayName,
+      );
       next = next.copyWith(
-        cafeDisplayName: reviewDraft.cafeDisplayName.isNotEmpty
-            ? reviewDraft.cafeDisplayName
-            : next.cafeDisplayName,
+        cafeDisplayName: preferredName,
+        cafeSlug: preferredName != next.cafeDisplayName
+            ? sanitizeTableSlug(preferredName)
+            : next.cafeSlug,
         googleReviewUrl: reviewDraft.activeQrUrl.isNotEmpty
             ? reviewDraft.activeQrUrl
             : next.googleReviewUrl,
@@ -581,14 +666,18 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
               ),
             )
             .toList();
+        final resolvedLbName = _pickPreferredCafeName(
+          candidate: lb.branding?.cafeDisplayName ?? '',
+          current: next.cafeDisplayName,
+        );
+        final lbSlug = lb.branding?.cafeSlug.trim() ?? '';
         next = next.copyWith(
-          cafeDisplayName:
-              (lb.branding?.cafeDisplayName.trim().isNotEmpty ?? false)
-                  ? lb.branding!.cafeDisplayName.trim()
-                  : next.cafeDisplayName,
-          cafeSlug: (lb.branding?.cafeSlug.trim().isNotEmpty ?? false)
-              ? sanitizeTableSlug(lb.branding!.cafeSlug)
-              : next.cafeSlug,
+          cafeDisplayName: resolvedLbName,
+          cafeSlug: (lbSlug.isNotEmpty &&
+                  !lbSlug.toLowerCase().contains('bisnis123') &&
+                  resolvedLbName == lb.branding?.cafeDisplayName.trim())
+              ? sanitizeTableSlug(lbSlug)
+              : sanitizeTableSlug(resolvedLbName),
           seats: mappedLocal.isNotEmpty ? mappedLocal : next.seats,
           selectedSeatIndex: 0,
         );
@@ -599,6 +688,11 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
     final isFlutterTest =
         !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
     if (!isFlutterTest) {
+      String storeName = '';
+      try {
+        final storeCfg = await BusinessPosApiService.fetchStoreConfig();
+        storeName = storeCfg?.storeName.trim() ?? '';
+      } catch (_) {}
       try {
         final ws = await ref.read(liveBrewV2ApiProvider).getBusinessWorkspace();
         if (_disposed) return;
@@ -611,19 +705,30 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
               ),
             )
             .toList();
+        final resolvedWsName = _pickPreferredCafeName(
+          candidate: ws.branding.cafeDisplayName,
+          current: next.cafeDisplayName,
+          storeName: storeName,
+        );
+        final wsSlug = ws.branding.cafeSlug.trim();
         next = next.copyWith(
-          cafeDisplayName: ws.branding.cafeDisplayName.trim().isNotEmpty
-              ? ws.branding.cafeDisplayName.trim()
-              : next.cafeDisplayName,
-          cafeSlug: ws.branding.cafeSlug.trim().isNotEmpty
-              ? sanitizeTableSlug(ws.branding.cafeSlug)
-              : sanitizeTableSlug(next.cafeDisplayName),
+          cafeDisplayName: resolvedWsName,
+          cafeSlug: (wsSlug.isNotEmpty &&
+                  !wsSlug.toLowerCase().contains('bisnis123') &&
+                  resolvedWsName == ws.branding.cafeDisplayName.trim())
+              ? sanitizeTableSlug(wsSlug)
+              : sanitizeTableSlug(resolvedWsName),
           seats: mappedSeats.isNotEmpty ? mappedSeats : next.seats,
           selectedSeatIndex: 0,
         );
         syncedWorkspace = true;
       } catch (_) {
-        // Fallback offline/no-cafe workspace gracefully.
+        if (storeName.isNotEmpty && !_isPlaceholderCafeName(storeName)) {
+          next = next.copyWith(
+            cafeDisplayName: storeName,
+            cafeSlug: sanitizeTableSlug(storeName),
+          );
+        }
       }
     }
 

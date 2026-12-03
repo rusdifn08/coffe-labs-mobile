@@ -132,6 +132,13 @@ enum ReviewSizePreset {
     widthMm: 148.0,
     heightMm: 210.0,
   ),
+  standeeA4(
+    code: 'STANDEE_A4',
+    labelId: 'A4 (21.0×29.7)',
+    labelEn: 'A4 (21.0×29.7)',
+    widthMm: 210.0,
+    heightMm: 297.0,
+  ),
   custom(
     code: 'CUSTOM',
     labelId: 'Ukuran Custom',

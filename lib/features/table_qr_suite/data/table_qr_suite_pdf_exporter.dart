@@ -134,6 +134,7 @@ class TableQrSuitePdfExporter {
         : <TableQrSeatItem>[config.activeSeat];
 
     final perPage = math.max(1, plan.totalCount);
+    final colsSafe = math.max(1, plan.columns);
     final pageCount = math.max(1, (queue.length / perPage).ceil());
 
     for (var pageIdx = 0; pageIdx < pageCount; pageIdx++) {
@@ -143,8 +144,8 @@ class TableQrSuitePdfExporter {
           build: (context) {
             final positioned = <pw.Widget>[];
             for (var slot = 0; slot < perPage; slot++) {
-              final r = slot ~/ plan.columns;
-              final c = slot % plan.columns;
+              final r = slot ~/ colsSafe;
+              final c = slot % colsSafe;
               final seatIdx = pageIdx * perPage + slot;
               final seat = (seatsToPack != null && seatsToPack.isNotEmpty)
                   ? (seatIdx < queue.length ? queue[seatIdx] : null)
@@ -179,6 +180,13 @@ class TableQrSuitePdfExporter {
                 ),
               );
 
+              final placedCard = plan.rotated
+                  ? pw.Transform.rotateBox(
+                      angle: math.pi / 2,
+                      child: cardWidget,
+                    )
+                  : cardWidget;
+
               positioned.add(
                 pw.Positioned(
                   left: leftPt,
@@ -186,12 +194,10 @@ class TableQrSuitePdfExporter {
                   child: pw.SizedBox(
                     width: cellW,
                     height: cellH,
-                    child: plan.rotated
-                        ? pw.Transform.rotateBox(
-                            angle: math.pi / 2,
-                            child: cardWidget,
-                          )
-                        : cardWidget,
+                    child: pw.FittedBox(
+                      fit: pw.BoxFit.contain,
+                      child: placedCard,
+                    ),
                   ),
                 ),
               );
@@ -491,6 +497,102 @@ class TableQrSuitePdfExporter {
     required bool isDark,
     required double unitSize,
   }) {
+    if (activeQrs.length == 1) {
+      final only = activeQrs.first;
+      if (config.widthMm > config.heightMm * 1.12) {
+        return _buildPdfHorizontalTile(
+          config,
+          kind: only,
+          seat: seat,
+          surface: surface,
+          border: border,
+          textPrimary: textPrimary,
+          textMuted: textMuted,
+          unitSize: unitSize,
+          isFeatured: true,
+          accent: accent,
+        );
+      }
+      return _buildPdfVerticalTile(
+        config,
+        kind: only,
+        seat: seat,
+        surface: surface,
+        border: border,
+        textPrimary: textPrimary,
+        textMuted: textMuted,
+        unitSize: unitSize,
+      );
+    }
+
+    if (activeQrs.length == 2) {
+      final useVerticalStack =
+          config.arrangement == TableQrLayoutArrangement.verticalCompactStack ||
+              (config.arrangement ==
+                      TableQrLayoutArrangement.oneFeaturedTwoSecondary &&
+                  config.heightMm >= config.widthMm);
+      if (useVerticalStack) {
+        return pw.Column(
+          children: [
+            pw.Expanded(
+              child: _buildPdfHorizontalTile(
+                config,
+                kind: activeQrs[0],
+                seat: seat,
+                surface: surface,
+                border: border,
+                textPrimary: textPrimary,
+                textMuted: textMuted,
+                unitSize: unitSize,
+              ),
+            ),
+            pw.SizedBox(height: unitSize * 0.024),
+            pw.Expanded(
+              child: _buildPdfHorizontalTile(
+                config,
+                kind: activeQrs[1],
+                seat: seat,
+                surface: surface,
+                border: border,
+                textPrimary: textPrimary,
+                textMuted: textMuted,
+                unitSize: unitSize,
+              ),
+            ),
+          ],
+        );
+      }
+      return pw.Row(
+        children: [
+          pw.Expanded(
+            child: _buildPdfVerticalTile(
+              config,
+              kind: activeQrs[0],
+              seat: seat,
+              surface: surface,
+              border: border,
+              textPrimary: textPrimary,
+              textMuted: textMuted,
+              unitSize: unitSize,
+            ),
+          ),
+          pw.SizedBox(width: unitSize * 0.024),
+          pw.Expanded(
+            child: _buildPdfVerticalTile(
+              config,
+              kind: activeQrs[1],
+              seat: seat,
+              surface: surface,
+              border: border,
+              textPrimary: textPrimary,
+              textMuted: textMuted,
+              unitSize: unitSize,
+            ),
+          ),
+        ],
+      );
+    }
+
     if (config.arrangement == TableQrLayoutArrangement.verticalCompactStack) {
       return pw.Column(
         children: [

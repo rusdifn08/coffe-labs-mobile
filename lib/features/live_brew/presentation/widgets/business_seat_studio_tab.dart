@@ -1071,6 +1071,27 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(color: AppTheme.borderWarm),
+                    ),
+                    child: UnifiedQrQuickSizeStrip(
+                      key: const Key('live_brew_quick_size_bar'),
+                      config: ref.watch(unifiedQrPrintProvider),
+                      keyPrefix: 'live_brew_quick_',
+                      onSelectPreset: (p) => ref
+                          .read(unifiedQrPrintProvider.notifier)
+                          .selectPreset(p),
+                      onSwapOrientation: () => ref
+                          .read(unifiedQrPrintProvider.notifier)
+                          .swapOrientation(),
+                    ),
+                  ),
                   if (zones.length > 1) ...[
                     const SizedBox(height: 8),
                     SingleChildScrollView(
@@ -1124,7 +1145,7 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
                         final cols = constraints.maxWidth >= 1050
                             ? 4
                             : (constraints.maxWidth >= 700 ? 3 : 2);
-                        final extent = constraints.maxWidth < 460 ? 236.0 : 228.0;
+                        final extent = constraints.maxWidth < 460 ? 248.0 : 254.0;
                         return GridView.builder(
                           key: const Key('qr_meja_grid_view'),
                           shrinkWrap: true,
@@ -1240,42 +1261,56 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
             children: [
               Row(
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: badgeColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: badgeColor,
-                            shape: BoxShape.circle,
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: badgeColor,
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          badgeLabel,
-                          style: TextStyle(
-                            color: badgeColor,
-                            fontSize: 9.8,
-                            fontWeight: FontWeight.w800,
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              badgeLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: badgeColor,
+                                fontSize: 9.8,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 4),
                   IconButton(
+                    style: IconButton.styleFrom(
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(26, 26),
+                    ),
                     visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints(minWidth: 26, minHeight: 26),
+                    constraints: const BoxConstraints.tightFor(
+                      width: 26,
+                      height: 26,
+                    ),
                     tooltip: 'Cetak QR Meja',
                     onPressed: () => _openPrintDialog(branding, [seat]),
                     icon: const Icon(
@@ -1287,71 +1322,103 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
                 ],
               ),
               const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFEDE4D7)),
-                    ),
-                    child: QrImageView(data: seatUrl, size: 58),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final maxH = box.maxHeight - 8.0;
+                    final maxWFrac = box.maxWidth * 0.47;
+                    final rawQrSide = maxH < maxWFrac ? maxH : maxWFrac;
+                    final qrSide = rawQrSide < 56.0
+                        ? 56.0
+                        : (rawQrSide > 118.0 ? 118.0 : rawQrSide);
+                    final isWideCard = box.maxWidth >= 200;
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
+                          padding: EdgeInsets.all(qrSide >= 84 ? 5 : 3.5),
                           decoration: BoxDecoration(
-                            color: AppTheme.bgCream,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppTheme.borderWarm),
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: const Color(0xFFEDE4D7)),
                           ),
-                          child: Text(
-                            parsed.prefix,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.primaryBrown,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.6,
-                            ),
+                          child: QrImageView(
+                            key: Key('qr_meja_qr_img_${seat.id}'),
+                            data: seatUrl,
+                            size: qrSide,
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          parsed.number,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: AppTheme.textDark,
-                            fontWeight: FontWeight.w900,
-                            fontSize: parsed.hasNumber ? 24 : 13.5,
-                            height: 1.05,
+                        SizedBox(width: isWideCard ? 12 : 8),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Container(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: isWideCard ? 9 : 7,
+                                    vertical: 2.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.bgCream,
+                                    borderRadius: BorderRadius.circular(7),
+                                    border:
+                                        Border.all(color: AppTheme.borderWarm),
+                                  ),
+                                  child: Text(
+                                    parsed.prefix,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: AppTheme.primaryBrown,
+                                      fontSize: isWideCard ? 11 : 9.5,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.7,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  parsed.number,
+                                  key: Key('qr_meja_number_${seat.id}'),
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: AppTheme.textDark,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: parsed.hasNumber
+                                        ? (isWideCard ? 44.0 : 30.0)
+                                        : 16.0,
+                                    height: 0.96,
+                                    letterSpacing: -0.6,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                ],
+                    );
+                  },
+                ),
               ),
               const SizedBox(height: 6),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                key: Key('qr_meja_zone_label_${seat.id}'),
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFFFDF8F2),
                   borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: const Color(0xFFF0E6D8),
+                    width: 0.7,
+                  ),
                 ),
                 child: Text(
                   seat.zoneArea,
@@ -1360,12 +1427,12 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: AppTheme.textMuted,
-                    fontSize: 10.5,
+                    fontSize: 10.8,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(height: 6),
               Row(
                 children: [
                   Expanded(

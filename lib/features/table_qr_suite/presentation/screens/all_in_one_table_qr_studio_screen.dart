@@ -5,12 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/qr_export/unified_qr_print_models.dart';
+import '../../../../core/qr_export/unified_qr_print_widgets.dart';
 import '../../../../models/subscription_plan.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../business_pos/services/brand_logo_palette_service.dart';
 import '../../../business_pos/widgets/business_module_bottom_nav_bar.dart';
 import '../../../profile/widgets/subscription_checkout_sheet.dart';
-import '../../../review_studio/domain/print_imposition_math.dart';
 import '../../../review_studio/presentation/controllers/review_studio_controller.dart';
 import '../../../review_studio/presentation/widgets/radar_cafe_picker_sheet.dart';
 import '../../data/table_qr_suite_pdf_exporter.dart';
@@ -463,7 +464,9 @@ class _AllInOneTableQrStudioScreenState
                             studioState.statusMessage != null)
                           _buildStatusAlert(studioState, ctrl),
                         _buildSeatSwitcherBar(cfg, studioState, ctrl),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
+                        _buildQuickQrAndSizeBar(cfg, ctrl),
+                        const SizedBox(height: 8),
                         Expanded(
                           child: _buildLivePreviewCardStage(
                             cfg: cfg,
@@ -768,6 +771,157 @@ class _AllInOneTableQrStudioScreenState
     );
   }
 
+  TableQrPrintSizePreset _mapUnifiedToTablePreset(UnifiedQrSizePreset p) {
+    return switch (p) {
+      UnifiedQrSizePreset.displayA4 => TableQrPrintSizePreset.a4Portrait,
+      UnifiedQrSizePreset.displayA4Landscape =>
+        TableQrPrintSizePreset.a4Landscape,
+      UnifiedQrSizePreset.displayA5 => TableQrPrintSizePreset.tentA5Portrait,
+      UnifiedQrSizePreset.displayA5Landscape =>
+        TableQrPrintSizePreset.tentA5Landscape,
+      UnifiedQrSizePreset.tentA6 => TableQrPrintSizePreset.tentA6Portrait,
+      UnifiedQrSizePreset.tentA6Landscape =>
+        TableQrPrintSizePreset.tentA6Landscape,
+      _ => TableQrPrintSizePreset.custom,
+    };
+  }
+
+  Widget _buildQuickQrAndSizeBar(
+    TableQrSuiteConfig cfg,
+    TableQrSuiteController ctrl,
+  ) {
+    final activeCount = cfg.activeQrs.length;
+    final unifiedView = UnifiedQrPrintConfig(
+      widthMm: cfg.widthMm,
+      heightMm: cfg.heightMm,
+      includeBleedAndCropMarks: cfg.includeBleedCropMarks,
+    );
+
+    final qrTogglesRow = Wrap(
+      spacing: 5,
+      runSpacing: 5,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF6F1EB),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            '$activeCount QR Aktif',
+            style: const TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.primaryBrown,
+            ),
+          ),
+        ),
+        for (final kind in TableQrKind.values)
+          Builder(
+            builder: (context) {
+              final enabled = cfg.activeQrs.contains(kind);
+              final pillColor = Color(kind.defaultColorHex);
+              return InkWell(
+                key: Key('table_qr_quick_toggle_${kind.code}'),
+                onTap: () => ctrl.toggleQr(kind),
+                borderRadius: BorderRadius.circular(8),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8.5,
+                    vertical: 4.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: enabled
+                        ? pillColor.withValues(alpha: 0.14)
+                        : const Color(0xFFF5F3F0),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: enabled ? pillColor : const Color(0xFFD6D3CD),
+                      width: enabled ? 1.3 : 1.0,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        enabled
+                            ? Icons.check_circle_rounded
+                            : Icons.add_circle_outline_rounded,
+                        size: 13,
+                        color: enabled ? pillColor : AppTheme.textMuted,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        kind.label,
+                        style: TextStyle(
+                          fontSize: 10.8,
+                          fontWeight: FontWeight.w800,
+                          color: enabled
+                              ? AppTheme.textDark
+                              : AppTheme.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
+    );
+
+    final sizeStrip = UnifiedQrQuickSizeStrip(
+      key: const Key('table_qr_quick_size_bar'),
+      config: unifiedView,
+      keyPrefix: 'table_qr_quick_',
+      onSelectPreset: (preset) {
+        final mapped = _mapUnifiedToTablePreset(preset);
+        if (mapped != TableQrPrintSizePreset.custom) {
+          ctrl.selectSizePreset(mapped);
+        } else {
+          ctrl.updateCustomDimensions(
+            widthMm: preset.widthMm,
+            heightMm: preset.heightMm,
+          );
+        }
+      },
+      onSwapOrientation: ctrl.swapOrientation,
+    );
+
+    return Container(
+      key: const Key('table_qr_quick_customize_bar'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceWhite,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFFECE2D6)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth >= 720) {
+            return Row(
+              children: [
+                Expanded(child: qrTogglesRow),
+                const SizedBox(width: 10),
+                sizeStrip,
+              ],
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              qrTogglesRow,
+              const SizedBox(height: 6),
+              Align(alignment: Alignment.centerLeft, child: sizeStrip),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildLivePreviewCardStage({
     required TableQrSuiteConfig cfg,
     required double minQrMm,
@@ -806,8 +960,8 @@ class _AllInOneTableQrStudioScreenState
                     }
                     return Center(
                       child: SizedBox(
-                        width: cardW.clamp(120.0, maxW),
-                        height: cardH.clamp(120.0, maxH),
+                        width: maxW < 120.0 ? maxW : cardW.clamp(120.0, maxW),
+                        height: maxH < 120.0 ? maxH : cardH.clamp(120.0, maxH),
                         child: previewCard,
                       ),
                     );

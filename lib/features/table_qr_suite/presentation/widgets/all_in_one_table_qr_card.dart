@@ -213,6 +213,74 @@ class AllInOneTableQrCard extends StatelessWidget {
     required Color accent,
     required double unitSize,
   }) {
+    if (activeQrs.length == 1) {
+      final only = activeQrs.first;
+      if (config.widthMm > config.heightMm * 1.12) {
+        return _buildHorizontalTile(
+          kind: only,
+          seat: seat,
+          unitSize: unitSize,
+          accent: accent,
+          isFeatured: true,
+        );
+      }
+      return _buildVerticalTile(
+        kind: only,
+        seat: seat,
+        unitSize: unitSize,
+      );
+    }
+
+    if (activeQrs.length == 2) {
+      final useVerticalStack =
+          config.arrangement == TableQrLayoutArrangement.verticalCompactStack ||
+              (config.arrangement ==
+                      TableQrLayoutArrangement.oneFeaturedTwoSecondary &&
+                  config.heightMm >= config.widthMm);
+      if (useVerticalStack) {
+        return Column(
+          children: [
+            Expanded(
+              child: _buildHorizontalTile(
+                kind: activeQrs[0],
+                seat: seat,
+                unitSize: unitSize,
+                accent: accent,
+              ),
+            ),
+            SizedBox(height: unitSize * 0.024),
+            Expanded(
+              child: _buildHorizontalTile(
+                kind: activeQrs[1],
+                seat: seat,
+                unitSize: unitSize,
+                accent: accent,
+              ),
+            ),
+          ],
+        );
+      }
+      return Row(
+        children: [
+          Expanded(
+            child: _buildVerticalTile(
+              kind: activeQrs[0],
+              seat: seat,
+              unitSize: unitSize,
+            ),
+          ),
+          SizedBox(width: unitSize * 0.024),
+          Expanded(
+            child: _buildVerticalTile(
+              kind: activeQrs[1],
+              seat: seat,
+              unitSize: unitSize,
+            ),
+          ),
+        ],
+      );
+    }
+
     if (config.arrangement == TableQrLayoutArrangement.verticalCompactStack) {
       return Column(
         children: [
@@ -549,16 +617,19 @@ class AllInOneTableQrCard extends StatelessWidget {
           ),
         if (config.showFooterBranding) ...[
           SizedBox(width: unitSize * 0.025),
-          Text(
-            config.instagramHandle.trim().isNotEmpty
-                ? '${config.instagramHandle.trim()} • Coffee Labs'
-                : 'Coffee Labs Smart Table',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: (unitSize * 0.025).clamp(5.5, 9.5),
-              fontWeight: FontWeight.w800,
-              color: accent,
+          Flexible(
+            child: Text(
+              config.instagramHandle.trim().isNotEmpty
+                  ? '${config.instagramHandle.trim()} • Coffee Labs'
+                  : 'Coffee Labs Smart Table',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: (unitSize * 0.025).clamp(5.5, 9.5),
+                fontWeight: FontWeight.w800,
+                color: accent,
+              ),
             ),
           ),
         ],

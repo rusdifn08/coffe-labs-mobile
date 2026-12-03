@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/qr_export/unified_qr_print_models.dart';
+import '../../../../core/qr_export/unified_qr_print_widgets.dart';
 import '../../../../core/utils/external_url_launcher.dart';
 import '../../../../models/subscription_plan.dart';
 import '../../../../theme/app_theme.dart';
@@ -11,7 +13,6 @@ import '../../../business_pos/widgets/business_module_bottom_nav_bar.dart';
 import '../../../profile/widgets/subscription_checkout_sheet.dart';
 import '../../../table_qr_suite/presentation/screens/all_in_one_table_qr_studio_screen.dart';
 import '../../data/services/review_card_image_exporter.dart';
-import '../../domain/print_imposition_math.dart';
 import '../../domain/review_studio_models.dart';
 import '../controllers/review_studio_controller.dart';
 import '../painters/google_review_card_painter.dart';
@@ -748,6 +749,15 @@ class _GoogleReviewQrStudioScreenState
                   onPressed: ctrl.toggleCardSide,
                 ),
             ],
+          ),
+          const SizedBox(height: 8),
+          UnifiedQrQuickSizeStrip(
+            config: ref.watch(unifiedQrPrintProvider),
+            keyPrefix: 'review_quick_',
+            onSelectPreset: (p) =>
+                ref.read(unifiedQrPrintProvider.notifier).selectPreset(p),
+            onSwapOrientation: () =>
+                ref.read(unifiedQrPrintProvider.notifier).swapOrientation(),
           ),
           if (qrSmallWarn) ...[
             const SizedBox(height: 6),

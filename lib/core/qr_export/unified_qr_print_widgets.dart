@@ -835,3 +835,154 @@ class _ActionTile extends StatelessWidget {
     );
   }
 }
+
+/// Compact one-tap paper size bar (`A4`, `A5`, `A6` + orientation swap) shared
+/// across all 4 Coffee Labs QR studios so users can switch sizes rapidly.
+class UnifiedQrQuickSizeStrip extends StatelessWidget {
+  final UnifiedQrPrintConfig config;
+  final ValueChanged<UnifiedQrSizePreset> onSelectPreset;
+  final VoidCallback onSwapOrientation;
+  final String keyPrefix;
+  final bool compact;
+
+  const UnifiedQrQuickSizeStrip({
+    super.key,
+    required this.config,
+    required this.onSelectPreset,
+    required this.onSwapOrientation,
+    this.keyPrefix = 'unified_quick_',
+    this.compact = false,
+  });
+
+  static bool _matchesPaper(double wMm, double hMm, double targetW, double targetH) {
+    final norm = (wMm - targetW).abs() < 1.2 && (hMm - targetH).abs() < 1.2;
+    final rot = (wMm - targetH).abs() < 1.2 && (hMm - targetW).abs() < 1.2;
+    return norm || rot;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isA4 = _matchesPaper(config.widthMm, config.heightMm, 210.0, 297.0);
+    final isA5 = _matchesPaper(config.widthMm, config.heightMm, 148.0, 210.0);
+    final isA6 = _matchesPaper(config.widthMm, config.heightMm, 105.0, 148.0);
+    final landscape = config.isLandscape;
+
+    Widget buildBtn({
+      required Key key,
+      required String label,
+      required bool active,
+      required VoidCallback onTap,
+      IconData? icon,
+    }) {
+      return InkWell(
+        key: key,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(8),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 8 : 10,
+            vertical: compact ? 4 : 5,
+          ),
+          decoration: BoxDecoration(
+            color: active ? AppTheme.primaryBrown : const Color(0xFFF6F1EB),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: active ? AppTheme.primaryBrown : const Color(0xFFDDD2C6),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 12.5,
+                  color: active ? Colors.white : AppTheme.primaryBrown,
+                ),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: compact ? 10.5 : 11,
+                  fontWeight: FontWeight.w800,
+                  color: active ? Colors.white : AppTheme.textDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!compact) ...[
+            const Icon(
+              Icons.straighten_rounded,
+              size: 14,
+              color: AppTheme.primaryBrown,
+            ),
+            const SizedBox(width: 5),
+            const Text(
+              'Ukuran:',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.textMuted,
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          buildBtn(
+            key: Key('${keyPrefix}a4'),
+            label: 'A4',
+            active: isA4,
+            onTap: () => onSelectPreset(
+              landscape
+                  ? UnifiedQrSizePreset.displayA4Landscape
+                  : UnifiedQrSizePreset.displayA4,
+            ),
+          ),
+          const SizedBox(width: 5),
+          buildBtn(
+            key: Key('${keyPrefix}a5'),
+            label: 'A5',
+            active: isA5,
+            onTap: () => onSelectPreset(
+              landscape
+                  ? UnifiedQrSizePreset.displayA5Landscape
+                  : UnifiedQrSizePreset.displayA5,
+            ),
+          ),
+          const SizedBox(width: 5),
+          buildBtn(
+            key: Key('${keyPrefix}a6'),
+            label: 'A6',
+            active: isA6,
+            onTap: () => onSelectPreset(
+              landscape
+                  ? UnifiedQrSizePreset.tentA6Landscape
+                  : UnifiedQrSizePreset.tentA6,
+            ),
+          ),
+          const SizedBox(width: 6),
+          buildBtn(
+            key: Key('${keyPrefix}rotate'),
+            label: landscape ? 'Land' : 'Port',
+            active: false,
+            icon: Icons.screen_rotation_rounded,
+            onTap: onSwapOrientation,
+          ),
+        ],
+      ),
+    );
+  }
+}

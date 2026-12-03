@@ -82,8 +82,15 @@ class ReviewStudioController extends Notifier<ReviewStudioState> {
       if (_disposed || _syncingUnified) return;
       applyUnifiedPrintConfig(next);
     });
+    final unified = ref.read(unifiedQrPrintProvider);
+    final initialDraft = ReviewStudioCardConfig.defaults().copyWith(
+      sizePreset: _matchReviewPreset(unified.widthMm, unified.heightMm),
+      widthMm: unified.widthMm.clamp(35.0, 420.0),
+      heightMm: unified.heightMm.clamp(35.0, 594.0),
+      includeBleedCropMarks: unified.includeBleedAndCropMarks,
+    );
     Future.microtask(loadSavedCards);
-    return ReviewStudioState(draft: ReviewStudioCardConfig.defaults());
+    return ReviewStudioState(draft: initialDraft);
   }
 
   void _pushUnifiedSync(ReviewStudioCardConfig draft) {

@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:coffee_hub_mobile/core/qr_export/unified_qr_print_models.dart';
 import 'package:coffee_hub_mobile/features/plan_hub/presentation/screens/business_plan_hub_screen.dart';
-import 'package:coffee_hub_mobile/features/review_studio/domain/print_imposition_math.dart';
 import 'package:coffee_hub_mobile/features/table_qr_suite/data/table_qr_suite_pdf_exporter.dart';
 import 'package:coffee_hub_mobile/features/table_qr_suite/domain/table_qr_suite_models.dart';
 import 'package:coffee_hub_mobile/features/table_qr_suite/presentation/controllers/table_qr_suite_controller.dart';
@@ -295,6 +295,109 @@ void main() {
         greaterThan(450),
       );
       expect(tester.takeException(), isNull);
+    });
+
+    test('Supports 1-QR, 2-QR & A4 preset PDF exports plus legacy bisnis123 name sanitization', () async {
+      final restored = TableQrSuiteConfig.fromJson(const {
+        'cafe_display_name': 'bisnis123 Coffee Bar',
+        'cafe_slug': 'cafe-bisnis123',
+        'enabled_qrs': ['waiter_call', 'google_review'],
+        'size_preset': 'a4_portrait',
+        'width_mm': 210,
+        'height_mm': 297,
+      });
+      expect(restored.cafeDisplayName, 'Coffee Labs Slow Bar');
+      expect(restored.cafeSlug, 'coffee-labs');
+      expect(restored.sizePreset, TableQrPrintSizePreset.a4Portrait);
+      expect(restored.activeQrs, equals([TableQrKind.waiterCall, TableQrKind.googleReview]));
+
+      final a4Plan = restored.a4ImpositionPlan();
+      expect(a4Plan.columns, 1);
+      expect(a4Plan.rows, 1);
+      expect(a4Plan.totalCount, 1);
+
+      for (final enabled in [
+        [TableQrKind.googleReview],
+        [TableQrKind.waiterCall, TableQrKind.googleReview],
+      ]) {
+        final cfg = TableQrSuiteConfig(
+          cafeDisplayName: 'Fugol Coffee',
+          cafeSlug: 'fugol-coffee',
+          enabledQrs: enabled,
+          sizePreset: TableQrPrintSizePreset.a4Portrait,
+          widthMm: 210,
+          heightMm: 297,
+        );
+        final exactPdf = await TableQrSuitePdfExporter.buildExactSizePdf(cfg);
+        expect(utf8.decode(exactPdf.sublist(0, 5)), '%PDF-');
+
+        final sheetA4 = await TableQrSuitePdfExporter.buildAutoImpositionSheetPdf(
+          cfg,
+          sheetFormat: SheetPaperFormat.a4,
+          seatsToPack: cfg.seats,
+        );
+        expect(utf8.decode(sheetA4.sublist(0, 5)), '%PDF-');
+      }
+    });
+
+    testWidgets(
+        'Quick QR toggles (1/2/3 QR) & A4/A5/A6 buttons work directly on QR Code tab across 360x780 & 1024x768',
+        (tester) async {
+      for (final size in [const Size(1024, 768), const Size(360, 780)]) {
+        SharedPreferences.setMockInitialValues({});
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: const MaterialApp(home: AllInOneTableQrStudioScreen()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('table_qr_quick_customize_bar')), findsOneWidget);
+        expect(find.byType(QrImageView), findsNWidgets(3));
+
+        // Turn off Live Brew -> 2 QRs (Waiters Call + Google Review)
+        await tester.tap(find.byKey(const Key('table_qr_quick_toggle_live_brew')));
+        await tester.pumpAndSettle();
+        expect(find.byType(QrImageView), findsNWidgets(2));
+        expect(find.text('2 QR Aktif'), findsOneWidget);
+
+        // Turn off Waiters Call -> 1 QR only (Google Review)
+        await tester.tap(find.byKey(const Key('table_qr_quick_toggle_waiter_call')));
+        await tester.pumpAndSettle();
+        expect(find.byType(QrImageView), findsNWidgets(1));
+        expect(find.text('1 QR Aktif'), findsOneWidget);
+
+        // Switch size quickly to A4 & rotate
+        await tester.tap(find.byKey(const Key('table_qr_quick_a4')));
+        await tester.pumpAndSettle();
+        final a4W = container.read(tableQrSuiteProvider).config.widthMm;
+        expect(a4W, anyOf(210.0, 297.0));
+        expect(container.read(unifiedQrPrintProvider).widthMm, a4W);
+
+        await tester.tap(find.byKey(const Key('table_qr_quick_rotate')));
+        await tester.pumpAndSettle();
+        final rotatedW = container.read(tableQrSuiteProvider).config.widthMm;
+        expect(rotatedW, a4W == 297.0 ? 210.0 : 297.0);
+        expect(
+          find.textContaining(a4W == 297.0 ? '210×297 mm' : '297×210 mm'),
+          findsOneWidget,
+        );
+
+        // Switch quickly to A6
+        await tester.tap(find.byKey(const Key('table_qr_quick_a6')));
+        await tester.pumpAndSettle();
+        expect(container.read(unifiedQrPrintProvider).heightMm, anyOf(105.0, 148.0));
+
+        expect(tester.takeException(), isNull);
+      }
     });
   });
 }

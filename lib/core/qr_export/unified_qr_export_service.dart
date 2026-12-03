@@ -379,9 +379,10 @@ class UnifiedQrExportService {
               ),
             ];
 
+            final colsSafe = math.max(1, plan.columns);
             for (int idx = 0; idx < pageSlice.length; idx++) {
-              final r = idx ~/ plan.columns;
-              final c = idx % plan.columns;
+              final r = idx ~/ colsSafe;
+              final c = idx % colsSafe;
               final x = startX + c * (slotW + gapPt);
               final y = startY + r * (slotH + gapPt);
 
@@ -405,6 +406,13 @@ class UnifiedQrExportService {
                 );
               }
 
+              final placedCard = plan.rotated
+                  ? pw.Transform.rotateBox(
+                      angle: math.pi / 2,
+                      child: rawCard,
+                    )
+                  : rawCard;
+
               children.add(
                 pw.Positioned(
                   left: x,
@@ -418,14 +426,10 @@ class UnifiedQrExportService {
                         width: 0.4,
                       ),
                     ),
-                    child: plan.rotated
-                        ? pw.Center(
-                            child: pw.Transform.rotateBox(
-                              angle: math.pi / 2,
-                              child: rawCard,
-                            ),
-                          )
-                        : rawCard,
+                    child: pw.FittedBox(
+                      fit: pw.BoxFit.contain,
+                      child: placedCard,
+                    ),
                   ),
                 ),
               );
