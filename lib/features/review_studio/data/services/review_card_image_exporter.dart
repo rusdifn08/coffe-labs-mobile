@@ -1,11 +1,7 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:gal/gal.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
-
+import '../../../../core/qr_export/unified_qr_export_service.dart';
 import '../../domain/print_imposition_math.dart';
 import '../../domain/review_studio_models.dart';
 import '../../presentation/painters/google_review_card_painter.dart';
@@ -26,7 +22,7 @@ class ReviewImageExportResult {
 
 /// Renders true 300 DPI offscreen images (`ui.PictureRecorder` + `Canvas`)
 /// directly from exact millimeter dimensions and saves them to the phone
-/// gallery (`Coffee Labs Studio` album) or shares them to a print shop.
+/// gallery (`Coffee Labs Studio` album) / local file or shares them to a print shop.
 class ReviewCardImageExporter {
   ReviewCardImageExporter._();
 
@@ -71,23 +67,35 @@ class ReviewCardImageExporter {
     final pxW = config.pixelWidth300Dpi;
     final pxH = config.pixelHeight300Dpi;
 
+    String? lastSavedPath;
+    var anySavedToGallery = false;
     for (final side in sides) {
       final bytes = await renderPngAt300Dpi(config, side: side);
       final sideTag = side == ReviewCardSide.front ? 'depan' : 'belakang';
-      await Gal.putImageBytes(
-        bytes,
-        album: 'Coffee Labs Studio',
-        name: 'CoffeeLabs_GoogleReview_${slug}_$sideTag',
+      final saved = await UnifiedQrExportService.savePngBytes(
+        bytes: bytes,
+        pixelWidth: pxW,
+        pixelHeight: pxH,
+        albumName: 'Coffee Labs Studio',
+        fileName: 'CoffeeLabs_GoogleReview_${slug}_$sideTag',
       );
+      anySavedToGallery = anySavedToGallery || saved.savedToGallery;
+      lastSavedPath = saved.savedPath ?? lastSavedPath;
     }
+
+    final summary = anySavedToGallery
+        ? (sides.length > 1
+            ? '2 sisi kartu NFC ($pxW × $pxH px • 300 DPI) disimpan ke Galeri!'
+            : 'Gambar ultra-tajam $pxW × $pxH px (300 DPI) disimpan ke Galeri!')
+        : (lastSavedPath != null
+            ? 'PNG 300 DPI ($pxW × $pxH px) disimpan: $lastSavedPath'
+            : 'PNG 300 DPI ($pxW × $pxH px) siap dicetak!');
 
     return ReviewImageExportResult(
       pixelWidth: pxW,
       pixelHeight: pxH,
       savedCount: sides.length,
-      summaryMessage: sides.length > 1
-          ? '2 sisi kartu NFC ($pxW × $pxH px • 300 DPI) disimpan ke Galeri!'
-          : 'Gambar ultra-tajam $pxW × $pxH px (300 DPI) disimpan ke Galeri!',
+      summaryMessage: summary,
     );
   }
 
@@ -96,16 +104,13 @@ class ReviewCardImageExporter {
     ReviewCardSide side = ReviewCardSide.front,
   }) async {
     final bytes = await renderPngAt300Dpi(config, side: side);
-    final dir = await getTemporaryDirectory();
     final slug = _safeFileSlug(config.cafeDisplayName);
-    final file = File('${dir.path}/GoogleReview_${slug}_300dpi.png');
-    await file.writeAsBytes(bytes);
-
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(file.path, mimeType: 'image/png')],
-        text: 'Stiker QR Google Review (${config.cafeDisplayName}) • 300 DPI',
-      ),
+    await UnifiedQrExportService.sharePngBytes(
+      bytes: bytes,
+      fileName: 'GoogleReview_${slug}_300dpi',
+      subject: 'QR Google Review ${config.cafeDisplayName} • 300 DPI',
+      text:
+          'Stiker QR Google Review (${config.cafeDisplayName}) • ${config.pixelWidth300Dpi}×${config.pixelHeight300Dpi} px (300 DPI)',
     );
   }
 

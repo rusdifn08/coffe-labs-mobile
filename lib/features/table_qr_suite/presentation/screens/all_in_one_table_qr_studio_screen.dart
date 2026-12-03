@@ -225,8 +225,10 @@ class _AllInOneTableQrStudioScreenState
               ),
               const SizedBox(height: 4),
               Text(
-                'Ukuran ${cfg.widthMm.toStringAsFixed(0)} × ${cfg.heightMm.toStringAsFixed(0)} mm • ${cfg.seats.length} meja terdaftar',
-                style: const TextStyle(fontSize: 12, color: AppTheme.textMuted),
+                '${(cfg.widthMm / 10).toStringAsFixed(1)} × ${(cfg.heightMm / 10).toStringAsFixed(1)} cm '
+                '(${cfg.widthMm.toStringAsFixed(0)} × ${cfg.heightMm.toStringAsFixed(0)} mm) • '
+                '300 DPI: ${cfg.pixelWidth300Dpi}×${cfg.pixelHeight300Dpi} px • ${cfg.seats.length} meja',
+                style: const TextStyle(fontSize: 11.5, color: AppTheme.textMuted),
               ),
               const SizedBox(height: 14),
               _ExportOptionTile(
@@ -328,20 +330,42 @@ class _AllInOneTableQrStudioScreenState
               _ExportOptionTile(
                 icon: Icons.photo_library_outlined,
                 iconColor: const Color(0xFF7C3AED),
-                title: 'Simpan PNG Resolusi Tinggi ke Galeri',
+                title:
+                    'Simpan PNG 300 DPI (${cfg.pixelWidth300Dpi}×${cfg.pixelHeight300Dpi} px)',
                 subtitle:
-                    'Album Coffee Labs Studio untuk desain cepat atau WhatsApp',
+                    'Rasio tepat 1:1 ke galeri/file untuk cetak cepat & desain',
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  final messenger = ScaffoldMessenger.of(context);
+                  _runPdfAction(
+                    ctrl,
+                    () async {
+                      final msg =
+                          await TableQrSuitePdfExporter.savePreviewPngToGallery(
+                        _cardBoundaryKey,
+                        cfg,
+                      );
+                      if (mounted) {
+                        messenger.showSnackBar(SnackBar(content: Text(msg)));
+                      }
+                    },
+                  );
+                },
+              ),
+              _ExportOptionTile(
+                icon: Icons.ios_share_rounded,
+                iconColor: const Color(0xFF0369A1),
+                title: 'Bagikan PNG 300 DPI',
+                subtitle:
+                    'Kirim file PNG rasio presisi ke WhatsApp atau percetakan',
                 onTap: () {
                   Navigator.pop(sheetCtx);
                   _runPdfAction(
                     ctrl,
-                    () async {
-                      await TableQrSuitePdfExporter.savePreviewPngToGallery(
-                        _cardBoundaryKey,
-                        cfg,
-                      );
-                    },
-                    successMessage: 'PNG 3-in-1 disimpan ke Galeri!',
+                    () => TableQrSuitePdfExporter.sharePreviewPng(
+                      _cardBoundaryKey,
+                      cfg,
+                    ),
                   );
                 },
               ),
@@ -1517,7 +1541,32 @@ class _AllInOneTableQrStudioScreenState
 
     return _SectionPanel(
       children: [
-        const _PanelHeading('1. Preset Ukuran Fisik Kartu / Tent'),
+        Row(
+          children: [
+            const Expanded(
+              child: _PanelHeading('1. Preset Ukuran Fisik Kartu / Tent'),
+            ),
+            OutlinedButton.icon(
+              key: const Key('table_qr_swap_orientation_btn'),
+              onPressed: (cfg.widthMm - cfg.heightMm).abs() < 1.0
+                  ? null
+                  : ctrl.swapOrientation,
+              icon: const Icon(Icons.screen_rotation_alt_rounded, size: 14),
+              label: const Text('Putar', style: TextStyle(fontSize: 11)),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.primaryBrown,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                minimumSize: const Size(0, 30),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              ),
+            ),
+          ],
+        ),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,

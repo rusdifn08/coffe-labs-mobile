@@ -303,6 +303,14 @@ class ReviewStudioCardConfig {
         sheetHeightMm: SheetPaperFormat.a4.heightMm,
       );
 
+  GridImpositionPlan a3ImpositionPlan() =>
+      PrintImpositionMath.computeAutoImposition(
+        itemWidthMm: widthMm,
+        itemHeightMm: heightMm,
+        sheetWidthMm: SheetPaperFormat.a3Plus.widthMm,
+        sheetHeightMm: SheetPaperFormat.a3Plus.heightMm,
+      );
+
   Color get accentColor {
     final cleaned = accentHex.replaceAll('#', '').trim();
     if (cleaned.length == 6) {

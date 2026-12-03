@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../../core/qr_export/unified_qr_print_models.dart';
+import '../../../../core/qr_export/unified_qr_print_widgets.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../admin_control/controllers/system_control_sync_controller.dart';
 import '../../../admin_control/models/admin_control_models.dart';
@@ -437,113 +439,314 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
     BusinessBrandingModel branding,
     List<CafeSeatModel> targetSeats,
   ) {
+    final previewBoundaryKey = GlobalKey();
+    final safeSeats = targetSeats;
+    final previewSeat = safeSeats.isNotEmpty
+        ? safeSeats.first
+        : CafeSeatModel(
+            id: 'preview-meja-01',
+            storeId: branding.cafeSlug,
+            seatKind: CafeSeatKind.meja,
+            seatLabel: 'Meja 01',
+            seatSlug: 'meja-01',
+            zoneArea: 'Slow Bar',
+            capacityPersons: 2,
+            numericFallbackCode: '000001',
+            brandedUrl:
+                'https://brewingcoffee.vercel.app/b/${branding.cafeSlug}/meja-01',
+            deepLinkUrl: 'coffeelabs://livebrew/${branding.cafeSlug}/meja-01',
+          );
+    var exporting = false;
+
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: AppTheme.bgCream,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 42,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppTheme.borderWarm,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Cetak Barcode (${targetSeats.length} Meja)',
-              style: const TextStyle(
-                color: AppTheme.textDark,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 10),
-            ...SeatQrPrintLayout.values.map(
-              (layout) => Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.borderWarm),
-                ),
-                child: ListTile(
-                  leading: const Icon(
-                    Icons.picture_as_pdf_rounded,
-                    color: AppTheme.primaryBrown,
-                  ),
-                  title: Text(
-                    layout.label,
-                    style: const TextStyle(
-                      color: AppTheme.textDark,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  trailing: IconButton(
-                    icon: const Icon(
-                      CupertinoIcons.share,
-                      color: AppTheme.primaryBrown,
-                      size: 18,
-                    ),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      CafeSeatQrPrintService.sharePdfFile(
-                        branding: branding,
-                        seats: targetSeats,
-                        layout: layout,
-                      );
-                    },
-                  ),
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    CafeSeatQrPrintService.openNativePdfPrintDialog(
+      builder: (ctx) => Consumer(
+        builder: (ctx, modalRef, _) {
+          final printConfig = modalRef.watch(unifiedQrPrintProvider);
+          final a4Plan = printConfig.impositionPlan(SheetPaperFormat.a4);
+          final a3Plan = printConfig.impositionPlan(SheetPaperFormat.a3Plus);
+
+          return StatefulBuilder(
+            builder: (ctx, setModalState) {
+              Future<void> runSavePng({bool shareOnly = false}) async {
+                final messenger = ScaffoldMessenger.of(context);
+                setModalState(() => exporting = true);
+                try {
+                  if (shareOnly) {
+                    await CafeSeatQrPrintService.shareSeatPng300Dpi(
+                      boundaryKey: previewBoundaryKey,
                       branding: branding,
-                      seats: targetSeats,
-                      layout: layout,
+                      seat: previewSeat,
+                      config: printConfig,
                     );
-                  },
-                ),
-              ),
-            ),
-            if (targetSeats.isNotEmpty)
-              Container(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF0FDF4),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFBBF7D0)),
-                ),
-                child: ListTile(
-                  leading: const Icon(
-                    Icons.print_rounded,
-                    color: Color(0xFF16A34A),
-                  ),
-                  title: const Text(
-                    'Printer Thermal Bluetooth (58mm/80mm)',
-                    style: TextStyle(
-                      color: AppTheme.textDark,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  onTap: () async {
+                  } else {
+                    final msg = await CafeSeatQrPrintService.saveSeatPng300Dpi(
+                      boundaryKey: previewBoundaryKey,
+                      branding: branding,
+                      seat: previewSeat,
+                      config: printConfig,
+                    );
+                    if (ctx.mounted) {
+                      messenger.showSnackBar(SnackBar(content: Text(msg)));
+                    }
+                  }
+                } catch (e) {
+                  if (ctx.mounted) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text('Gagal ekspor PNG: $e')),
+                    );
+                  }
+                } finally {
+                  if (ctx.mounted) setModalState(() => exporting = false);
+                }
+              }
+
+              Future<void> runPdfPrint({
+                SheetPaperFormat? sheetPaper,
+                List<CafeSeatModel>? overrideSeats,
+              }) async {
+                final messenger = ScaffoldMessenger.of(context);
+                setModalState(() => exporting = true);
+                try {
+                  await CafeSeatQrPrintService.openNativePdfPrintDialog(
+                    branding: branding,
+                    seats: overrideSeats ?? safeSeats,
+                    layout: sheetPaper == SheetPaperFormat.a4
+                        ? SeatQrPrintLayout.a4MultiGrid
+                        : SeatQrPrintLayout.tableTentA6,
+                    printConfig: printConfig,
+                    sheetPaper: sheetPaper,
+                  );
+                } catch (e) {
+                  if (ctx.mounted) {
+                    messenger.showSnackBar(
+                      SnackBar(content: Text('Gagal cetak PDF: $e')),
+                    );
+                  }
+                } finally {
+                  if (ctx.mounted) setModalState(() => exporting = false);
+                }
+              }
+
+              void openAllExportSheet() {
+                UnifiedQrExportSheet.show(
+                  ctx,
+                  studioTitle: 'Live Brew (${safeSeats.length} Meja)',
+                  config: printConfig,
+                  batchItemCount: safeSeats.isEmpty ? 1 : safeSeats.length,
+                  showThermalOption: safeSeats.isNotEmpty,
+                  onOpenThermal: () {
                     Navigator.pop(ctx);
-                    await _openThermalBluetoothPicker(branding, targetSeats.first);
+                    _openThermalBluetoothPicker(branding, safeSeats.first);
                   },
+                  onSelectChoice: (choice) async {
+                    switch (choice) {
+                      case UnifiedQrExportChoice.savePng300Dpi:
+                        await runSavePng(shareOnly: false);
+                        break;
+                      case UnifiedQrExportChoice.sharePng300Dpi:
+                        await runSavePng(shareOnly: true);
+                        break;
+                      case UnifiedQrExportChoice.singleExactPdf:
+                        await runPdfPrint(overrideSeats: [previewSeat]);
+                        break;
+                      case UnifiedQrExportChoice.batchAllPdf:
+                        await runPdfPrint(overrideSeats: safeSeats);
+                        break;
+                      case UnifiedQrExportChoice.sheetA4Pdf:
+                        await runPdfPrint(sheetPaper: SheetPaperFormat.a4);
+                        break;
+                      case UnifiedQrExportChoice.sheetA3PlusPdf:
+                        await runPdfPrint(sheetPaper: SheetPaperFormat.a3Plus);
+                        break;
+                      case UnifiedQrExportChoice.directPrintPdf:
+                        await runPdfPrint();
+                        break;
+                      case UnifiedQrExportChoice.thermalBluetooth:
+                        if (safeSeats.isNotEmpty) {
+                          Navigator.pop(ctx);
+                          await _openThermalBluetoothPicker(
+                            branding,
+                            safeSeats.first,
+                          );
+                        }
+                        break;
+                    }
+                  },
+                );
+              }
+
+              return ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(ctx).size.height * 0.9,
                 ),
-              ),
-          ],
-        ),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 42,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppTheme.borderWarm,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Cetak & Export QR Live Brew (${safeSeats.length} Meja)',
+                              style: const TextStyle(
+                                color: AppTheme.textDark,
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            icon: const Icon(Icons.close_rounded, size: 20),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 14,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppTheme.borderWarm),
+                        ),
+                        child: Center(
+                          child: RepaintBoundary(
+                            key: previewBoundaryKey,
+                            child: LiveBrewPrintableSeatCard(
+                              branding: branding,
+                              seat: previewSeat,
+                              config: printConfig,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      UnifiedQrSizePanel(
+                        config: printConfig,
+                        presetKeyPrefix: 'live_brew_qr_size_',
+                        onSelectPreset: (p) => modalRef
+                            .read(unifiedQrPrintProvider.notifier)
+                            .selectPreset(p),
+                        onApplyCustomCm: (wCm, hCm) => modalRef
+                            .read(unifiedQrPrintProvider.notifier)
+                            .setCustomSizeCm(widthCm: wCm, heightCm: hCm),
+                        onSwapOrientation: () => modalRef
+                            .read(unifiedQrPrintProvider.notifier)
+                            .swapOrientation(),
+                        onToggleBleedCrop: (v) => modalRef
+                            .read(unifiedQrPrintProvider.notifier)
+                            .setBleedAndCropMarks(v),
+                      ),
+                      const SizedBox(height: 10),
+                      UnifiedQrExportActionBar(
+                        busy: exporting,
+                        pngButtonKey: const Key('live_brew_export_png_btn'),
+                        pdfButtonKey: const Key('live_brew_export_pdf_btn'),
+                        onSavePng: () => runSavePng(shareOnly: false),
+                        onSharePng: () => runSavePng(shareOnly: true),
+                        onOpenPdfExport: openAllExportSheet,
+                        onDirectPrint: () => runPdfPrint(),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: exporting
+                                ? null
+                                : () => runPdfPrint(
+                                      overrideSeats: [previewSeat],
+                                    ),
+                            icon: const Icon(
+                              Icons.crop_portrait_rounded,
+                              size: 16,
+                            ),
+                            label: Text(
+                              'PDF ${printConfig.formattedDimensionsCm}',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: exporting
+                                ? null
+                                : () => runPdfPrint(
+                                      sheetPaper: SheetPaperFormat.a4,
+                                    ),
+                            icon: const Icon(Icons.grid_view_rounded, size: 16),
+                            label: Text(
+                              'A4 (${a4Plan.totalCount}/lbr)',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: exporting
+                                ? null
+                                : () => runPdfPrint(
+                                      sheetPaper: SheetPaperFormat.a3Plus,
+                                    ),
+                            icon: const Icon(
+                              Icons.view_module_rounded,
+                              size: 16,
+                            ),
+                            label: Text(
+                              'A3+ (${a3Plan.totalCount}/lbr)',
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                          ),
+                          if (safeSeats.isNotEmpty)
+                            OutlinedButton.icon(
+                              onPressed: exporting
+                                  ? null
+                                  : () async {
+                                      Navigator.pop(ctx);
+                                      await _openThermalBluetoothPicker(
+                                        branding,
+                                        safeSeats.first,
+                                      );
+                                    },
+                              icon: const Icon(
+                                Icons.receipt_long_rounded,
+                                size: 16,
+                                color: Color(0xFF16A34A),
+                              ),
+                              label: const Text(
+                                'Thermal 58/80mm',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }

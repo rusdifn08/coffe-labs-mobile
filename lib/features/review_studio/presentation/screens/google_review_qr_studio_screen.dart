@@ -904,6 +904,9 @@ class _GoogleReviewQrStudioScreenState
     ReviewStudioCardConfig draft,
     ReviewStudioController ctrl,
   ) {
+    final a4 = draft.a4ImpositionPlan();
+    final a3 = draft.a3ImpositionPlan();
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -914,6 +917,40 @@ class _GoogleReviewQrStudioScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Ukuran Cetak & Rasio Kartu',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.textDark,
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const Key('review_swap_orientation_btn'),
+                onPressed: (draft.widthMm - draft.heightMm).abs() < 1.0
+                    ? null
+                    : ctrl.swapOrientation,
+                icon: const Icon(Icons.screen_rotation_alt_rounded, size: 14),
+                label: const Text('Putar', style: TextStyle(fontSize: 11)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.primaryBrown,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  minimumSize: const Size(0, 30),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -993,6 +1030,52 @@ class _GoogleReviewQrStudioScreenState
                   );
                 },
                 child: const Text('Pakai', style: TextStyle(fontSize: 12)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF9F5EF),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Bleed 3mm & Garis Potong (Crop Marks)',
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Switch.adaptive(
+                  value: draft.includeBleedCropMarks,
+                  activeTrackColor: AppTheme.primaryBrown,
+                  onChanged: ctrl.setBleedAndCropMarks,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Text(
+                '300 DPI: ${draft.pixelWidth300Dpi}×${draft.pixelHeight300Dpi} px',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.textMuted,
+                ),
+              ),
+              Text(
+                '• A4: ${a4.totalCount}/lbr • A3+: ${a3.totalCount}/lbr',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.textMuted,
+                ),
               ),
             ],
           ),
@@ -1328,6 +1411,25 @@ class _GoogleReviewQrStudioScreenState
                     config: draft,
                     directPrintOnSubmit: true,
                   );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.share_rounded,
+                    color: Color(0xFF0369A1)),
+                title: const Text('Bagikan PNG 300 DPI'),
+                subtitle: const Text(
+                    'Kirim file PNG resolusi cetak ke WhatsApp / percetakan'),
+                onTap: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  Navigator.pop(sheetCtx);
+                  try {
+                    await ReviewCardImageExporter.share300DpiPng(draft);
+                  } catch (e) {
+                    if (!mounted) return;
+                    messenger.showSnackBar(
+                      SnackBar(content: Text('Gagal bagikan PNG: $e')),
+                    );
+                  }
                 },
               ),
               ListTile(

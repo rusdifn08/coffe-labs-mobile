@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
 
+import '../../../../core/qr_export/unified_qr_print_models.dart';
+import '../../../../core/qr_export/unified_qr_print_widgets.dart';
 import '../../../../services/business_pos_api_service.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../business_pos/services/brand_logo_palette_service.dart';
@@ -236,17 +238,27 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
     }
   }
 
-  Future<void> _exportPng() async {
+  Future<void> _exportPng({bool shareOnly = false}) async {
     final seat = _selectedSeat ?? _fallbackSeat;
+    final printConfig = ref.read(unifiedQrPrintProvider);
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _exporting = true);
     try {
-      final msg = await WaiterCallQrExporter.saveStickerPngFromKey(
-        _stickerBoundaryKey,
-        seat.seatSlug,
-      );
-      if (!mounted) return;
-      messenger.showSnackBar(SnackBar(content: Text(msg)));
+      if (shareOnly) {
+        await WaiterCallQrExporter.shareStickerPngFromKey(
+          _stickerBoundaryKey,
+          seat.seatSlug,
+          printConfig: printConfig,
+        );
+      } else {
+        final msg = await WaiterCallQrExporter.saveStickerPngFromKey(
+          _stickerBoundaryKey,
+          seat.seatSlug,
+          printConfig: printConfig,
+        );
+        if (!mounted) return;
+        messenger.showSnackBar(SnackBar(content: Text(msg)));
+      }
     } catch (e) {
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text('Gagal ekspor PNG: $e')));
@@ -275,11 +287,13 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
     return (name: effectiveCafeName, slug: effectiveCafeSlug);
   }
 
-  Future<void> _exportPdf({required bool bulkA4}) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final branding = _resolvedCafeBranding();
+  List<WaiterStickerPrintSpec> _buildSpecs({
+    required bool allSeats,
+    required ({String name, String slug}) branding,
+  }) {
     final seat = _selectedSeat ?? _fallbackSeat;
-    final specs = (bulkA4 ? _seats : [seat])
+    final source = allSeats && _seats.isNotEmpty ? _seats : [seat];
+    return source
         .map(
           (s) => WaiterStickerPrintSpec(
             seatLabel: s.seatLabel,
@@ -288,6 +302,26 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
           ),
         )
         .toList();
+  }
+
+  Future<void> _exportPdf({
+    required bool bulkA4,
+    SheetPaperFormat? sheetPaper,
+    bool batchAll = false,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final branding = _resolvedCafeBranding();
+    final printConfig = ref.read(unifiedQrPrintProvider);
+    final resolvedSheet = sheetPaper ?? (bulkA4 ? SheetPaperFormat.a4 : null);
+    final specs = _buildSpecs(
+      allSeats: batchAll || resolvedSheet != null,
+      branding: branding,
+    );
+    final cardRadius = switch (_layoutStyle) {
+      'mewah' => 28.0,
+      'tegas' => 12.0,
+      _ => 20.0,
+    };
     setState(() => _exporting = true);
     try {
       await WaiterCallQrExporter.printPdf(
@@ -297,7 +331,13 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
         customBgColor: _customBgColor,
         customFgColor: _customFgColor,
         customAccentColor: _customAccentColor,
+        headlineText: _headlinePreset,
+        showZoneBadge: _showZoneBadge,
+        cardRadius: cardRadius,
+        showAccentFrame: _layoutStyle == 'tegas',
         bulkGridA4: bulkA4,
+        sheetPaper: resolvedSheet,
+        printConfig: printConfig,
       );
     } catch (e) {
       if (!mounted) return;
@@ -305,6 +345,53 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
+  }
+
+  Future<void> _openUnifiedExportSheet() {
+    final printConfig = ref.read(unifiedQrPrintProvider);
+    final seat = _selectedSeat ?? _fallbackSeat;
+    return UnifiedQrExportSheet.show(
+      context,
+      studioTitle: 'Waiters Call (${seat.seatLabel})',
+      config: printConfig,
+      batchItemCount: _seats.isEmpty ? 1 : _seats.length,
+      showThermalOption: true,
+      onOpenThermal: _printThermal,
+      onSelectChoice: (choice) async {
+        switch (choice) {
+          case UnifiedQrExportChoice.savePng300Dpi:
+            await _exportPng(shareOnly: false);
+            break;
+          case UnifiedQrExportChoice.sharePng300Dpi:
+            await _exportPng(shareOnly: true);
+            break;
+          case UnifiedQrExportChoice.singleExactPdf:
+            await _exportPdf(bulkA4: false);
+            break;
+          case UnifiedQrExportChoice.batchAllPdf:
+            await _exportPdf(bulkA4: false, batchAll: true);
+            break;
+          case UnifiedQrExportChoice.sheetA4Pdf:
+            await _exportPdf(
+              bulkA4: true,
+              sheetPaper: SheetPaperFormat.a4,
+            );
+            break;
+          case UnifiedQrExportChoice.sheetA3PlusPdf:
+            await _exportPdf(
+              bulkA4: true,
+              sheetPaper: SheetPaperFormat.a3Plus,
+            );
+            break;
+          case UnifiedQrExportChoice.directPrintPdf:
+            await _exportPdf(bulkA4: false);
+            break;
+          case UnifiedQrExportChoice.thermalBluetooth:
+            await _printThermal();
+            break;
+        }
+      },
+    );
   }
 
   Future<void> _printThermal() async {
@@ -377,12 +464,26 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
   Widget build(BuildContext context) {
     final seat = _selectedSeat ?? _fallbackSeat;
     final liveBrand = ref.watch(liveBrewMirrorProvider.select((s) => s.branding));
+    final printConfig = ref.watch(unifiedQrPrintProvider);
     final branding = _resolvedCafeBranding(watchedBrand: liveBrand);
     final callUrl = buildPublicWaiterCallUrl(branding.slug, seat.seatSlug);
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final isTablet = constraints.maxWidth >= 700;
+        final sizePanel = UnifiedQrSizePanel(
+          config: printConfig,
+          presetKeyPrefix: 'waiter_qr_size_',
+          onSelectPreset: (p) =>
+              ref.read(unifiedQrPrintProvider.notifier).selectPreset(p),
+          onApplyCustomCm: (wCm, hCm) => ref
+              .read(unifiedQrPrintProvider.notifier)
+              .setCustomSizeCm(widthCm: wCm, heightCm: hCm),
+          onSwapOrientation: () =>
+              ref.read(unifiedQrPrintProvider.notifier).swapOrientation(),
+          onToggleBleedCrop: (v) =>
+              ref.read(unifiedQrPrintProvider.notifier).setBleedAndCropMarks(v),
+        );
         if (isTablet) {
           return Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -397,6 +498,7 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
                     child: _buildQrPreviewPanel(
                       seat,
                       callUrl,
+                      printConfig: printConfig,
                       cafeDisplayName: branding.name,
                       expandToFill: true,
                     ),
@@ -413,7 +515,9 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
                       const SizedBox(height: 10),
                       _buildThemeCustomizationCard(),
                       const SizedBox(height: 10),
-                      _buildExportActionsCard(),
+                      sizePanel,
+                      const SizedBox(height: 10),
+                      _buildExportActionsCard(printConfig),
                       const SizedBox(height: 10),
                       _buildStudio3In1Banner(context),
                     ],
@@ -432,12 +536,15 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
             _buildQrPreviewPanel(
               seat,
               callUrl,
+              printConfig: printConfig,
               cafeDisplayName: branding.name,
             ),
             const SizedBox(height: 14),
             _buildThemeCustomizationCard(),
             const SizedBox(height: 14),
-            _buildExportActionsCard(),
+            sizePanel,
+            const SizedBox(height: 14),
+            _buildExportActionsCard(printConfig),
             const SizedBox(height: 14),
             _buildStudio3In1Banner(context),
           ],
@@ -449,6 +556,7 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
   Widget _buildQrPreviewPanel(
     CafeSeatModel seat,
     String callUrl, {
+    required UnifiedQrPrintConfig printConfig,
     required String cafeDisplayName,
     bool expandToFill = false,
   }) {
@@ -476,8 +584,12 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
         roundedQrModules: _roundedQrModules,
         cardRadius: cardRadius,
         showAccentFrame: _layoutStyle == 'tegas',
+        widthMm: printConfig.widthMm,
+        heightMm: printConfig.heightMm,
       ),
     );
+
+    final a4Plan = printConfig.impositionPlan(SheetPaperFormat.a4);
 
     return Container(
       padding: EdgeInsets.all(expandToFill ? 14 : 16),
@@ -547,7 +659,18 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
             )
           else
             Center(child: stickerPreview),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            alignment: WrapAlignment.center,
+            children: [
+              _waiterSpecBadge(printConfig.formattedDimensionsCm),
+              _waiterSpecBadge('300 DPI: ${printConfig.formatted300DpiPx}'),
+              _waiterSpecBadge('A4: ${a4Plan.totalCount} kartu'),
+            ],
+          ),
+          const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
@@ -664,16 +787,17 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Expanded(
-                child: Text(
-                  'Tema Stiker / Tent-Card Meja',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.textDark,
-                  ),
+              const Text(
+                'Tema Stiker / Tent-Card Meja',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.textDark,
                 ),
               ),
               OutlinedButton.icon(
@@ -940,7 +1064,28 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
     );
   }
 
-  Widget _buildExportActionsCard() {
+  Widget _waiterSpecBadge(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFE5DCD3)),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w700,
+          color: AppTheme.textDark,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExportActionsCard(UnifiedQrPrintConfig printConfig) {
+    final a4Plan = printConfig.impositionPlan(SheetPaperFormat.a4);
+    final a3Plan = printConfig.impositionPlan(SheetPaperFormat.a3Plus);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -951,64 +1096,84 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Ekspor & Cetak Stiker QR',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.textDark,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Ekspor & Cetak Stiker QR',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.textDark,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _exporting ? null : _openUnifiedExportSheet,
+                icon: const Icon(Icons.tune_rounded, size: 15),
+                label: const Text(
+                  'Semua Format',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
+          UnifiedQrExportActionBar(
+            busy: _exporting,
+            pngButtonKey: const Key('waiter_export_png_btn'),
+            pdfButtonKey: const Key('waiter_export_pdf_a6_btn'),
+            onSavePng: () => _exportPng(shareOnly: false),
+            onSharePng: () => _exportPng(shareOnly: true),
+            onOpenPdfExport: _openUnifiedExportSheet,
+            onDirectPrint: () => _exportPdf(bulkA4: false),
+          ),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              FilledButton.icon(
-                key: const Key('waiter_export_png_btn'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppTheme.primaryBrown,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                ),
-                onPressed: _exporting ? null : _exportPng,
-                icon: const Icon(Icons.image_rounded, size: 17),
-                label: const Text(
-                  'Simpan PNG 300 DPI',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              OutlinedButton.icon(
-                key: const Key('waiter_export_pdf_a6_btn'),
-                onPressed:
-                    _exporting ? null : () => _exportPdf(bulkA4: false),
-                icon: const Icon(Icons.picture_as_pdf_rounded, size: 17),
-                label: const Text(
-                  'PDF A6 Meja Ini',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
               OutlinedButton.icon(
                 key: const Key('waiter_export_pdf_a4_btn'),
-                onPressed: _exporting ? null : () => _exportPdf(bulkA4: true),
-                icon: const Icon(Icons.grid_view_rounded, size: 17),
+                onPressed: _exporting
+                    ? null
+                    : () => _exportPdf(
+                          bulkA4: true,
+                          sheetPaper: SheetPaperFormat.a4,
+                        ),
+                icon: const Icon(Icons.grid_view_rounded, size: 16),
                 label: Text(
-                  'Cetak Massal A4 (${_seats.length})',
+                  'A4 (${a4Plan.totalCount}/lbr • ${_seats.length} meja)',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11.5),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: _exporting
+                    ? null
+                    : () => _exportPdf(
+                          bulkA4: true,
+                          sheetPaper: SheetPaperFormat.a3Plus,
+                        ),
+                icon: const Icon(Icons.view_module_rounded, size: 16),
+                label: Text(
+                  'A3+ (${a3Plan.totalCount}/lbr)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11.5),
                 ),
               ),
               OutlinedButton.icon(
                 key: const Key('waiter_export_thermal_btn'),
                 onPressed: _exporting ? null : _printThermal,
-                icon: const Icon(Icons.print_rounded, size: 17),
+                icon: const Icon(Icons.receipt_long_rounded, size: 16),
                 label: const Text(
                   'Thermal 58/80mm',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5),
                 ),
               ),
             ],

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/qr_export/unified_qr_print_models.dart';
 import '../../../live_brew/data/live_brew_v2_api_service.dart';
 import '../../../live_brew/domain/live_brew_mirror_models.dart';
 import '../../../live_brew/presentation/controllers/live_brew_mirror_controller.dart';
@@ -58,6 +59,7 @@ final tableQrSuiteProvider =
 class TableQrSuiteController extends Notifier<TableQrSuiteState> {
   static const String _prefsKey = 'table_qr_suite_config_v1';
   bool _disposed = false;
+  bool _syncingUnified = false;
 
   @override
   TableQrSuiteState build() {
@@ -65,6 +67,11 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
     ref.onDispose(() => _disposed = true);
     final isFlutterTest =
         !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+    ref.listen<UnifiedQrPrintConfig>(unifiedQrPrintProvider, (prev, next) {
+      if (_disposed || _syncingUnified) return;
+      applyUnifiedPrintConfig(next);
+    });
 
     if (!isFlutterTest) {
       ref.listen<ReviewStudioState>(reviewStudioProvider, (prev, next) {
@@ -201,7 +208,58 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
     }
   }
 
+  void _pushUnifiedSync(TableQrSuiteConfig config) {
+    _syncingUnified = true;
+    try {
+      ref.read(unifiedQrPrintProvider.notifier).syncFromExternal(
+            widthMm: config.widthMm,
+            heightMm: config.heightMm,
+            includeBleedAndCropMarks: config.includeBleedCropMarks,
+          );
+    } finally {
+      _syncingUnified = false;
+    }
+  }
+
+  static TableQrPrintSizePreset _matchTablePreset(double wMm, double hMm) {
+    for (final p in TableQrPrintSizePreset.values) {
+      if (p == TableQrPrintSizePreset.custom) continue;
+      if ((p.widthMm - wMm).abs() < 0.6 && (p.heightMm - hMm).abs() < 0.6) {
+        return p;
+      }
+    }
+    return TableQrPrintSizePreset.custom;
+  }
+
+  void applyUnifiedPrintConfig(UnifiedQrPrintConfig unified) {
+    final preset = _matchTablePreset(unified.widthMm, unified.heightMm);
+    final nextArrangement = preset != TableQrPrintSizePreset.custom
+        ? preset.recommendedArrangement
+        : (unified.widthMm > unified.heightMm * 1.1
+            ? TableQrLayoutArrangement.threeColumnsHorizontal
+            : TableQrLayoutArrangement.oneFeaturedTwoSecondary);
+    final nextCfg = state.config.copyWith(
+      sizePreset: preset,
+      widthMm: unified.widthMm.clamp(35.0, 420.0),
+      heightMm: unified.heightMm.clamp(35.0, 594.0),
+      includeBleedCropMarks: unified.includeBleedAndCropMarks,
+      arrangement: nextArrangement,
+    );
+    if ((nextCfg.widthMm - state.config.widthMm).abs() < 0.05 &&
+        (nextCfg.heightMm - state.config.heightMm).abs() < 0.05 &&
+        nextCfg.includeBleedCropMarks == state.config.includeBleedCropMarks &&
+        nextCfg.sizePreset == state.config.sizePreset) {
+      return;
+    }
+    state = state.copyWith(config: nextCfg);
+    _saveToPrefs(nextCfg);
+  }
+
   void updateConfig(TableQrSuiteConfig next, {String? status}) {
+    final sizeOrBleedChanged =
+        (next.widthMm - state.config.widthMm).abs() >= 0.05 ||
+            (next.heightMm - state.config.heightMm).abs() >= 0.05 ||
+            next.includeBleedCropMarks != state.config.includeBleedCropMarks;
     state = state.copyWith(
       config: next,
       statusMessage: status,
@@ -209,6 +267,9 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
       clearError: true,
     );
     _saveToPrefs(next);
+    if (sizeOrBleedChanged) {
+      _pushUnifiedSync(next);
+    }
   }
 
   void selectTheme(TableQrSuiteTheme theme, {bool resetCustomAccent = true}) {
@@ -277,11 +338,32 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
     required double widthMm,
     required double heightMm,
   }) {
+    final w = widthMm.clamp(35.0, 420.0);
+    final h = heightMm.clamp(35.0, 594.0);
     updateConfig(
       state.config.copyWith(
         sizePreset: TableQrPrintSizePreset.custom,
-        widthMm: widthMm.clamp(60.0, 420.0),
-        heightMm: heightMm.clamp(60.0, 594.0),
+        widthMm: w,
+        heightMm: h,
+      ),
+    );
+  }
+
+  void swapOrientation() {
+    final nextW = state.config.heightMm;
+    final nextH = state.config.widthMm;
+    final preset = _matchTablePreset(nextW, nextH);
+    final nextArrangement = preset != TableQrPrintSizePreset.custom
+        ? preset.recommendedArrangement
+        : (nextW > nextH * 1.1
+            ? TableQrLayoutArrangement.threeColumnsHorizontal
+            : TableQrLayoutArrangement.oneFeaturedTwoSecondary);
+    updateConfig(
+      state.config.copyWith(
+        sizePreset: preset,
+        widthMm: nextW.clamp(35.0, 420.0),
+        heightMm: nextH.clamp(35.0, 594.0),
+        arrangement: nextArrangement,
       ),
     );
   }

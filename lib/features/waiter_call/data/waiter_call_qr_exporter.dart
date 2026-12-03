@@ -1,20 +1,15 @@
-import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:esc_pos_utils_plus/esc_pos_utils_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
-import 'package:gal/gal.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:print_bluetooth_thermal/print_bluetooth_thermal.dart';
-import 'package:printing/printing.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:share_plus/share_plus.dart';
 
-import '../../review_studio/domain/print_imposition_math.dart';
+import '../../../core/qr_export/unified_qr_export_service.dart';
+import '../../../core/qr_export/unified_qr_print_models.dart';
 import '../domain/waiter_call_models.dart';
 
 class WaiterCallStickerWidget extends StatelessWidget {
@@ -33,6 +28,8 @@ class WaiterCallStickerWidget extends StatelessWidget {
   final bool roundedQrModules;
   final double cardRadius;
   final bool showAccentFrame;
+  final double widthMm;
+  final double heightMm;
 
   const WaiterCallStickerWidget({
     super.key,
@@ -51,6 +48,8 @@ class WaiterCallStickerWidget extends StatelessWidget {
     this.roundedQrModules = false,
     this.cardRadius = 20,
     this.showAccentFrame = false,
+    this.widthMm = 105.0,
+    this.heightMm = 148.0,
   });
 
   @override
@@ -61,137 +60,294 @@ class WaiterCallStickerWidget extends StatelessWidget {
     final badgeTextColor = accentColor.computeLuminance() > 0.55
         ? const Color(0xFF16120F)
         : Colors.white;
+    final ratio = math.max(35.0, widthMm) / math.max(35.0, heightMm);
+    final isLandscape = widthMm > heightMm * 1.12;
+    final isSquare = (widthMm - heightMm).abs() / math.max(widthMm, heightMm) < 0.1;
 
-    return Container(
-      width: 264,
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(cardRadius),
-        border: Border.all(
-          color: accentColor.withValues(alpha: showAccentFrame ? 0.85 : 0.45),
-          width: showAccentFrame ? 2.4 : 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.14),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: isLandscape ? 360.0 : 280.0,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: accentColor.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(headerIcon, size: 13, color: accentColor),
-                const SizedBox(width: 5),
-                Flexible(
-                  child: Text(
-                    cafeName.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.7,
-                      color: accentColor,
+      child: AspectRatio(
+        aspectRatio: ratio,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final cardW = constraints.maxWidth;
+            final cardH = constraints.maxHeight;
+            final unit = math.min(cardW, cardH);
+            final pad = (unit * 0.072).clamp(10.0, 22.0);
+            final radiusScale = (unit / 240.0).clamp(0.55, 1.35);
+            final resolvedRadius = cardRadius * radiusScale;
+            final seatBadgeText = showZoneBadge && zoneArea.trim().isNotEmpty
+                ? '${seatLabel.toUpperCase()} • ${zoneArea.toUpperCase()}'
+                : seatLabel.toUpperCase();
+
+            Widget brandPill({double fontSize = 9.5}) {
+              return Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: pad * 0.65,
+                  vertical: pad * 0.25,
+                ),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(headerIcon, size: fontSize + 2.5, color: accentColor),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        cafeName.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: fontSize,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                          color: accentColor,
+                        ),
+                      ),
                     ),
+                  ],
+                ),
+              );
+            }
+
+            Widget seatBadge({double fontSize = 10.5}) {
+              return Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: pad * 0.85,
+                  vertical: pad * 0.36,
+                ),
+                decoration: BoxDecoration(
+                  color: accentColor,
+                  borderRadius: BorderRadius.circular(8 * radiusScale),
+                ),
+                child: Text(
+                  seatBadgeText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w900,
+                    color: badgeTextColor,
                   ),
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            headlineText,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.4,
-              color: fgColor,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitleText,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: fgColor.withValues(alpha: 0.75),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: showAccentFrame
-                  ? Border.all(
-                      color: accentColor.withValues(alpha: 0.35),
-                      width: 1.2,
+              );
+            }
+
+            Widget qrBox(double qrSize) {
+              final safeQr = qrSize.clamp(36.0, 220.0);
+              return Container(
+                padding: EdgeInsets.all((safeQr * 0.06).clamp(3.0, 10.0)),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12 * radiusScale),
+                  border: showAccentFrame
+                      ? Border.all(
+                          color: accentColor.withValues(alpha: 0.4),
+                          width: 1.2,
+                        )
+                      : null,
+                ),
+                child: QrImageView(
+                  data: callUrl,
+                  version: QrVersions.auto,
+                  size: safeQr,
+                  gapless: false,
+                  errorCorrectionLevel: QrErrorCorrectLevel.H,
+                  eyeStyle: QrEyeStyle(
+                    eyeShape: roundedQrModules
+                        ? QrEyeShape.circle
+                        : QrEyeShape.square,
+                    color: const Color(0xFF16120F),
+                  ),
+                  dataModuleStyle: QrDataModuleStyle(
+                    dataModuleShape: roundedQrModules
+                        ? QrDataModuleShape.circle
+                        : QrDataModuleShape.square,
+                    color: const Color(0xFF16120F),
+                  ),
+                ),
+              );
+            }
+
+            Widget adaptiveQrArea({double maxTarget = 165.0}) {
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: pad * 0.28),
+                  child: LayoutBuilder(
+                    builder: (_, box) {
+                      final side = math.min(
+                        maxTarget,
+                        math.max(36.0, math.min(box.maxWidth, box.maxHeight) - pad * 0.75),
+                      );
+                      return Center(child: qrBox(side));
+                    },
+                  ),
+                ),
+              );
+            }
+
+            return Container(
+              padding: EdgeInsets.all(pad),
+              decoration: BoxDecoration(
+                color: bgColor,
+                borderRadius: BorderRadius.circular(resolvedRadius),
+                border: Border.all(
+                  color: accentColor.withValues(
+                    alpha: showAccentFrame ? 0.85 : 0.45,
+                  ),
+                  width: showAccentFrame ? 2.2 : 1.4,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.14),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: isLandscape
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          flex: 11,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              brandPill(
+                                fontSize: (unit * 0.052).clamp(8.0, 11.0),
+                              ),
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      headlineText,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: (unit * 0.092).clamp(11.5, 18.0),
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.08,
+                                        color: fgColor,
+                                      ),
+                                    ),
+                                    SizedBox(height: pad * 0.16),
+                                    Text(
+                                      subtitleText,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: (unit * 0.052).clamp(8.0, 11.5),
+                                        fontWeight: FontWeight.w600,
+                                        color: fgColor.withValues(alpha: 0.78),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  seatBadge(
+                                    fontSize: (unit * 0.054).clamp(8.5, 11.5),
+                                  ),
+                                  SizedBox(height: pad * 0.2),
+                                  Text(
+                                    'Coffee Labs Instant Concierge',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: (unit * 0.042).clamp(7.5, 9.5),
+                                      fontWeight: FontWeight.w600,
+                                      color: fgColor.withValues(alpha: 0.55),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(width: pad * 0.65),
+                        Center(
+                          child: LayoutBuilder(
+                            builder: (_, _) => qrBox(
+                              (unit * 0.60).clamp(64.0, 160.0),
+                            ),
+                          ),
+                        ),
+                      ],
                     )
-                  : null,
-            ),
-            child: QrImageView(
-              data: callUrl,
-              version: QrVersions.auto,
-              size: 146,
-              errorCorrectionLevel: QrErrorCorrectLevel.H,
-              eyeStyle: QrEyeStyle(
-                eyeShape:
-                    roundedQrModules ? QrEyeShape.circle : QrEyeShape.square,
-                color: const Color(0xFF16120F),
-              ),
-              dataModuleStyle: QrDataModuleStyle(
-                dataModuleShape: roundedQrModules
-                    ? QrDataModuleShape.circle
-                    : QrDataModuleShape.square,
-                color: const Color(0xFF16120F),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              color: accentColor,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              showZoneBadge && zoneArea.trim().isNotEmpty
-                  ? '${seatLabel.toUpperCase()} • ${zoneArea.toUpperCase()}'
-                  : seatLabel.toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w900,
-                color: badgeTextColor,
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Coffee Labs Instant Concierge',
-            style: TextStyle(
-              fontSize: 9,
-              fontWeight: FontWeight.w600,
-              color: fgColor.withValues(alpha: 0.55),
-            ),
-          ),
-        ],
+                  : Column(
+                      children: [
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            brandPill(
+                              fontSize: (unit * 0.043).clamp(7.5, 10.5),
+                            ),
+                            SizedBox(height: pad * 0.3),
+                            Text(
+                              headlineText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: (unit * 0.07).clamp(11.0, 17.5),
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.3,
+                                color: fgColor,
+                              ),
+                            ),
+                            if (!isSquare) ...[
+                              SizedBox(height: pad * 0.12),
+                              Text(
+                                subtitleText,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: (unit * 0.042).clamp(8.0, 10.5),
+                                  fontWeight: FontWeight.w600,
+                                  color: fgColor.withValues(alpha: 0.75),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        adaptiveQrArea(maxTarget: 160.0),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            seatBadge(
+                              fontSize: (unit * 0.045).clamp(8.5, 11.5),
+                            ),
+                            SizedBox(height: pad * 0.18),
+                            Text(
+                              'Coffee Labs Instant Concierge',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: (unit * 0.035).clamp(7.0, 9.0),
+                                fontWeight: FontWeight.w600,
+                                color: fgColor.withValues(alpha: 0.55),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -202,36 +358,58 @@ class WaiterCallQrExporter {
 
   static Future<String> saveStickerPngFromKey(
     GlobalKey repaintKey,
-    String seatSlug,
-  ) async {
-    final boundary = repaintKey.currentContext?.findRenderObject()
-        as RenderRepaintBoundary?;
-    if (boundary == null) {
+    String seatSlug, {
+    UnifiedQrPrintConfig printConfig = const UnifiedQrPrintConfig(),
+  }) async {
+    final capture = await UnifiedQrExportService.captureExact300DpiPngFromKey(
+      repaintKey,
+      config: printConfig,
+    );
+    if (capture == null) {
       throw StateError('Pratinjau stiker belum siap.');
     }
-    final image = await boundary.toImage(pixelRatio: 4.0);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    if (byteData == null) throw StateError('Gagal merender gambar stiker PNG.');
-    final bytes = byteData.buffer.asUint8List();
-
     final safeSlug = seatSlug.replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_');
-    try {
-      await Gal.putImageBytes(
-        bytes,
-        album: 'Coffee Labs Studio',
-        name: 'CoffeeLabs_PanggilWaiters_$safeSlug',
-      );
-      return 'Stiker QR 300 DPI disimpan ke Galeri!';
-    } catch (_) {
-      final dir = await getTemporaryDirectory();
-      final f = File('${dir.path}/waiter_sticker_$safeSlug.png');
-      await f.writeAsBytes(bytes);
-      await SharePlus.instance.share(
-        ShareParams(files: [XFile(f.path)], text: 'Stiker QR Panggil Waiters'),
-      );
-      return 'Stiker QR siap dibagikan/dicetak!';
+    final saved = await UnifiedQrExportService.savePngBytes(
+      bytes: capture.bytes,
+      pixelWidth: capture.pixelWidth,
+      pixelHeight: capture.pixelHeight,
+      fileName: 'CoffeeLabs_PanggilWaiters_$safeSlug',
+      albumName: 'Coffee Labs Studio',
+    );
+    if (saved.savedToGallery) {
+      return 'PNG 300 DPI (${capture.pixelWidth}×${capture.pixelHeight} px) disimpan ke Galeri!';
     }
+    if (saved.savedPath != null) {
+      return 'PNG 300 DPI disimpan: ${saved.savedPath}';
+    }
+    await UnifiedQrExportService.sharePngBytes(
+      bytes: capture.bytes,
+      fileName: 'waiter_sticker_$safeSlug',
+      text: 'Stiker QR Panggil Waiters (${printConfig.formattedDimensionsCm})',
+    );
+    return 'PNG 300 DPI siap dibagikan/dicetak!';
+  }
+
+  static Future<void> shareStickerPngFromKey(
+    GlobalKey repaintKey,
+    String seatSlug, {
+    UnifiedQrPrintConfig printConfig = const UnifiedQrPrintConfig(),
+  }) async {
+    final capture = await UnifiedQrExportService.captureExact300DpiPngFromKey(
+      repaintKey,
+      config: printConfig,
+    );
+    if (capture == null) {
+      throw StateError('Pratinjau stiker belum siap.');
+    }
+    final safeSlug = seatSlug.replaceAll(RegExp(r'[^a-zA-Z0-9_-]+'), '_');
+    await UnifiedQrExportService.sharePngBytes(
+      bytes: capture.bytes,
+      fileName: 'waiter_sticker_$safeSlug',
+      subject: 'Stiker QR Panggil Waiters • ${printConfig.formattedDimensionsCm}',
+      text:
+          'PNG 300 DPI (${capture.pixelWidth}×${capture.pixelHeight} px) siap cetak.',
+    );
   }
 
   static PdfColor _toPdfColor(Color color) {
@@ -246,7 +424,14 @@ class WaiterCallQrExporter {
     Color? customBgColor,
     Color? customFgColor,
     Color? customAccentColor,
+    String headlineText = 'BUTUH WAITERS?',
+    String subtitleText = 'Scan QR untuk panggil barista / pelayan',
+    bool showZoneBadge = true,
+    double cardRadius = 18.0,
+    bool showAccentFrame = false,
     bool bulkGridA4 = false,
+    SheetPaperFormat? sheetPaper,
+    UnifiedQrPrintConfig printConfig = const UnifiedQrPrintConfig(),
   }) async {
     final specs = seats.isEmpty
         ? [
@@ -256,77 +441,79 @@ class WaiterCallQrExporter {
               callUrl: 'https://brewingcoffee.vercel.app/call/coffee-labs/meja-01',
             ),
           ]
-        : seats;
+        : specsFrom(seats);
 
-    final doc = pw.Document(
-      title: 'QR Panggil Waiters - $cafeName',
-      creator: 'Coffee Labs Waiter Call Studio',
-    );
+    final resolvedBg = customBgColor ?? template.bgColor;
+    final resolvedBleedPdf = _toPdfColor(resolvedBg);
+    final effectiveSheet = sheetPaper ?? (bulkGridA4 ? SheetPaperFormat.a4 : null);
 
-    if (!bulkGridA4) {
-      for (final s in specs) {
-        doc.addPage(
-          pw.Page(
-            pageFormat: PdfPageFormat.a6,
-            margin: const pw.EdgeInsets.all(16),
-            build: (_) => pw.Center(
-              child: _buildPdfStickerCard(
-                cafeName: cafeName,
-                spec: s,
-                template: template,
-                customBgColor: customBgColor,
-                customFgColor: customFgColor,
-                customAccentColor: customAccentColor,
-              ),
-            ),
-          ),
-        );
-      }
-      return doc.save();
-    }
-
-    // Auto-imposition 2x2 per A4 sheet for crisp cutting
-    final itemW = PrintImpositionMath.mmToPdfPoints(90);
-    final itemH = PrintImpositionMath.mmToPdfPoints(128);
-    for (var i = 0; i < specs.length; i += 4) {
-      final chunk = specs.sublist(i, (i + 4 > specs.length) ? specs.length : i + 4);
-      doc.addPage(
-        pw.Page(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(24),
-          build: (_) => pw.Wrap(
-            spacing: 18,
-            runSpacing: 18,
-            children: chunk
-                .map(
-                  (s) => pw.SizedBox(
-                    width: itemW,
-                    height: itemH,
-                    child: _buildPdfStickerCard(
-                      cafeName: cafeName,
-                      spec: s,
-                      template: template,
-                      customBgColor: customBgColor,
-                      customFgColor: customFgColor,
-                      customAccentColor: customAccentColor,
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
+    if (effectiveSheet != null) {
+      return UnifiedQrExportService.buildVectorImpositionSheetPdf<WaiterStickerPrintSpec>(
+        config: printConfig,
+        sheet: effectiveSheet,
+        items: specs,
+        headerTitle: 'QR Waiters Call - $cafeName',
+        bleedColor: resolvedBleedPdf,
+        repeatSingleItemToFillSheet: specs.length == 1,
+        cardBuilder: (spec, trimW, trimH) => _buildPdfStickerCard(
+          cafeName: cafeName,
+          spec: spec,
+          template: template,
+          trimW: trimW,
+          trimH: trimH,
+          customBgColor: customBgColor,
+          customFgColor: customFgColor,
+          customAccentColor: customAccentColor,
+          headlineText: headlineText,
+          subtitleText: subtitleText,
+          showZoneBadge: showZoneBadge,
+          cardRadius: cardRadius,
+          showAccentFrame: showAccentFrame,
         ),
       );
     }
-    return doc.save();
+
+    return UnifiedQrExportService.buildVectorBatchPdf<WaiterStickerPrintSpec>(
+      config: printConfig,
+      items: specs,
+      bleedColor: resolvedBleedPdf,
+      cardBuilder: (spec, trimW, trimH) => _buildPdfStickerCard(
+        cafeName: cafeName,
+        spec: spec,
+        template: template,
+        trimW: trimW,
+        trimH: trimH,
+        customBgColor: customBgColor,
+        customFgColor: customFgColor,
+        customAccentColor: customAccentColor,
+        headlineText: headlineText,
+        subtitleText: subtitleText,
+        showZoneBadge: showZoneBadge,
+        cardRadius: cardRadius,
+        showAccentFrame: showAccentFrame,
+      ),
+    );
   }
+
+  static List<WaiterStickerPrintSpec> specsFrom(
+    List<WaiterStickerPrintSpec> seats,
+  ) =>
+      seats;
 
   static pw.Widget _buildPdfStickerCard({
     required String cafeName,
     required WaiterStickerPrintSpec spec,
     required WaiterStickerTemplate template,
+    required double trimW,
+    required double trimH,
     Color? customBgColor,
     Color? customFgColor,
     Color? customAccentColor,
+    String headlineText = 'BUTUH WAITERS?',
+    String subtitleText = 'Scan QR untuk panggil barista / pelayan',
+    bool showZoneBadge = true,
+    double cardRadius = 18.0,
+    bool showAccentFrame = false,
   }) {
     final resolvedBg = customBgColor ?? template.bgColor;
     final resolvedFg = customFgColor ?? template.fgColor;
@@ -338,78 +525,197 @@ class WaiterCallQrExporter {
         ? PdfColor.fromHex('#16120F')
         : PdfColors.white;
 
+    final unit = math.min(trimW, trimH);
+    final pad = (unit * 0.072).clamp(8.0, 22.0);
+    final radiusScale = (unit / 240.0).clamp(0.5, 1.35);
+    final pdfRadius = cardRadius * radiusScale * 0.72;
+    final isLandscape = trimW > trimH * 1.12;
+    final isSquare = (trimW - trimH).abs() / math.max(trimW, trimH) < 0.1;
+    final seatBadgeText = showZoneBadge && spec.zoneArea.trim().isNotEmpty
+        ? '${spec.seatLabel.toUpperCase()} - ${spec.zoneArea.toUpperCase()}'
+        : spec.seatLabel.toUpperCase();
+
+    pw.Widget qrBox(double qrPt) {
+      return pw.Container(
+        padding: pw.EdgeInsets.all((qrPt * 0.065).clamp(4.0, 10.0)),
+        decoration: pw.BoxDecoration(
+          color: PdfColors.white,
+          borderRadius: pw.BorderRadius.circular(10 * radiusScale),
+        ),
+        child: pw.BarcodeWidget(
+          barcode: pw.Barcode.qrCode(
+            errorCorrectLevel: pw.BarcodeQRCorrectionLevel.high,
+          ),
+          data: spec.callUrl,
+          width: qrPt,
+          height: qrPt,
+          color: PdfColors.black,
+        ),
+      );
+    }
+
     return pw.Container(
-      padding: const pw.EdgeInsets.all(14),
+      width: trimW,
+      height: trimH,
+      padding: pw.EdgeInsets.all(pad),
       decoration: pw.BoxDecoration(
         color: pdfBg,
-        borderRadius: pw.BorderRadius.circular(14),
-        border: pw.Border.all(color: pdfAccent, width: 1.4),
+        borderRadius: pw.BorderRadius.circular(pdfRadius),
+        border: pw.Border.all(
+          color: pdfAccent,
+          width: showAccentFrame ? 1.8 : 1.2,
+        ),
       ),
-      child: pw.Column(
-        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-        children: [
-          pw.Column(
-            children: [
-              pw.Text(
-                cafeName.toUpperCase(),
-                style: pw.TextStyle(
-                  fontSize: 9,
-                  fontWeight: pw.FontWeight.bold,
-                  color: pdfAccent,
+      child: isLandscape
+          ? pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.center,
+              children: [
+                pw.Expanded(
+                  child: pw.Column(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(
+                        cafeName.toUpperCase(),
+                        maxLines: 1,
+                        style: pw.TextStyle(
+                          fontSize: (unit * 0.052).clamp(6.5, 10.5),
+                          fontWeight: pw.FontWeight.bold,
+                          color: pdfAccent,
+                        ),
+                      ),
+                      pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Text(
+                            headlineText,
+                            maxLines: 2,
+                            style: pw.TextStyle(
+                              fontSize: (unit * 0.095).clamp(9.5, 16.5),
+                              fontWeight: pw.FontWeight.bold,
+                              color: pdfFg,
+                            ),
+                          ),
+                          pw.SizedBox(height: pad * 0.2),
+                          pw.Text(
+                            subtitleText,
+                            maxLines: 2,
+                            style: pw.TextStyle(
+                              fontSize: (unit * 0.052).clamp(6.5, 10.5),
+                              color: pdfFg,
+                            ),
+                          ),
+                        ],
+                      ),
+                      pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
+                        children: [
+                          pw.Container(
+                            padding: pw.EdgeInsets.symmetric(
+                              horizontal: pad * 0.75,
+                              vertical: pad * 0.3,
+                            ),
+                            decoration: pw.BoxDecoration(
+                              color: pdfAccent,
+                              borderRadius: pw.BorderRadius.circular(6),
+                            ),
+                            child: pw.Text(
+                              seatBadgeText,
+                              style: pw.TextStyle(
+                                fontSize: (unit * 0.054).clamp(7.0, 10.5),
+                                fontWeight: pw.FontWeight.bold,
+                                color: badgeText,
+                              ),
+                            ),
+                          ),
+                          pw.SizedBox(height: pad * 0.2),
+                          pw.Text(
+                            'Coffee Labs Instant Concierge',
+                            style: pw.TextStyle(
+                              fontSize: (unit * 0.042).clamp(6.0, 8.5),
+                              color: pdfFg,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              pw.SizedBox(height: 5),
-              pw.Text(
-                'BUTUH WAITERS?',
-                style: pw.TextStyle(
-                  fontSize: 15,
-                  fontWeight: pw.FontWeight.bold,
-                  color: pdfFg,
+                pw.SizedBox(width: pad * 0.7),
+                qrBox((unit * 0.62).clamp(58.0, 160.0)),
+              ],
+            )
+          : pw.Column(
+              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              children: [
+                pw.Column(
+                  children: [
+                    pw.Text(
+                      cafeName.toUpperCase(),
+                      maxLines: 1,
+                      style: pw.TextStyle(
+                        fontSize: (unit * 0.044).clamp(6.5, 10.0),
+                        fontWeight: pw.FontWeight.bold,
+                        color: pdfAccent,
+                      ),
+                    ),
+                    pw.SizedBox(height: pad * 0.3),
+                    pw.Text(
+                      headlineText,
+                      maxLines: 1,
+                      style: pw.TextStyle(
+                        fontSize: (unit * 0.072).clamp(9.5, 16.0),
+                        fontWeight: pw.FontWeight.bold,
+                        color: pdfFg,
+                      ),
+                    ),
+                    if (!isSquare) ...[
+                      pw.SizedBox(height: pad * 0.14),
+                      pw.Text(
+                        subtitleText,
+                        maxLines: 2,
+                        textAlign: pw.TextAlign.center,
+                        style: pw.TextStyle(
+                          fontSize: (unit * 0.042).clamp(6.5, 9.5),
+                          color: pdfFg,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ),
-              pw.SizedBox(height: 2),
-              pw.Text(
-                'Scan QR untuk memanggil staf meja',
-                style: pw.TextStyle(
-                  fontSize: 8.5,
-                  color: pdfFg,
+                qrBox((unit * (isSquare ? 0.44 : 0.48)).clamp(56.0, 150.0)),
+                pw.Column(
+                  children: [
+                    pw.Container(
+                      padding: pw.EdgeInsets.symmetric(
+                        horizontal: pad * 0.8,
+                        vertical: pad * 0.34,
+                      ),
+                      decoration: pw.BoxDecoration(
+                        color: pdfAccent,
+                        borderRadius: pw.BorderRadius.circular(6),
+                      ),
+                      child: pw.Text(
+                        seatBadgeText,
+                        style: pw.TextStyle(
+                          fontSize: (unit * 0.046).clamp(7.0, 10.5),
+                          fontWeight: pw.FontWeight.bold,
+                          color: badgeText,
+                        ),
+                      ),
+                    ),
+                    pw.SizedBox(height: pad * 0.2),
+                    pw.Text(
+                      'Coffee Labs Instant Concierge',
+                      style: pw.TextStyle(
+                        fontSize: (unit * 0.036).clamp(6.0, 8.5),
+                        color: pdfFg,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
-          pw.Container(
-            padding: const pw.EdgeInsets.all(8),
-            decoration: pw.BoxDecoration(
-              color: PdfColors.white,
-              borderRadius: pw.BorderRadius.circular(10),
+              ],
             ),
-            child: pw.BarcodeWidget(
-              barcode: pw.Barcode.qrCode(
-                errorCorrectLevel: pw.BarcodeQRCorrectionLevel.high,
-              ),
-              data: spec.callUrl,
-              width: 118,
-              height: 118,
-              color: PdfColors.black,
-            ),
-          ),
-          pw.Container(
-            padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: pw.BoxDecoration(
-              color: pdfAccent,
-              borderRadius: pw.BorderRadius.circular(8),
-            ),
-            child: pw.Text(
-              '${spec.seatLabel.toUpperCase()} - ${spec.zoneArea.toUpperCase()}',
-              style: pw.TextStyle(
-                fontSize: 10,
-                fontWeight: pw.FontWeight.bold,
-                color: badgeText,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -420,7 +726,14 @@ class WaiterCallQrExporter {
     Color? customBgColor,
     Color? customFgColor,
     Color? customAccentColor,
+    String headlineText = 'BUTUH WAITERS?',
+    String subtitleText = 'Scan QR untuk panggil barista / pelayan',
+    bool showZoneBadge = true,
+    double cardRadius = 18.0,
+    bool showAccentFrame = false,
     bool bulkGridA4 = false,
+    SheetPaperFormat? sheetPaper,
+    UnifiedQrPrintConfig printConfig = const UnifiedQrPrintConfig(),
   }) async {
     final bytes = await buildWaiterStickerPdfBytes(
       cafeName: cafeName,
@@ -429,11 +742,56 @@ class WaiterCallQrExporter {
       customBgColor: customBgColor,
       customFgColor: customFgColor,
       customAccentColor: customAccentColor,
+      headlineText: headlineText,
+      subtitleText: subtitleText,
+      showZoneBadge: showZoneBadge,
+      cardRadius: cardRadius,
+      showAccentFrame: showAccentFrame,
       bulkGridA4: bulkGridA4,
+      sheetPaper: sheetPaper,
+      printConfig: printConfig,
     );
-    await Printing.layoutPdf(
-      name: 'CoffeeLabs_PanggilWaiters_${cafeName.replaceAll(' ', '_')}.pdf',
-      onLayout: (_) async => bytes,
+    await UnifiedQrExportService.printPdfBytes(
+      bytes: bytes,
+      jobName: 'CoffeeLabs_PanggilWaiters_$cafeName',
+    );
+  }
+
+  static Future<void> sharePdf({
+    required String cafeName,
+    required List<WaiterStickerPrintSpec> seats,
+    required WaiterStickerTemplate template,
+    Color? customBgColor,
+    Color? customFgColor,
+    Color? customAccentColor,
+    String headlineText = 'BUTUH WAITERS?',
+    String subtitleText = 'Scan QR untuk panggil barista / pelayan',
+    bool showZoneBadge = true,
+    double cardRadius = 18.0,
+    bool showAccentFrame = false,
+    bool bulkGridA4 = false,
+    SheetPaperFormat? sheetPaper,
+    UnifiedQrPrintConfig printConfig = const UnifiedQrPrintConfig(),
+  }) async {
+    final bytes = await buildWaiterStickerPdfBytes(
+      cafeName: cafeName,
+      seats: seats,
+      template: template,
+      customBgColor: customBgColor,
+      customFgColor: customFgColor,
+      customAccentColor: customAccentColor,
+      headlineText: headlineText,
+      subtitleText: subtitleText,
+      showZoneBadge: showZoneBadge,
+      cardRadius: cardRadius,
+      showAccentFrame: showAccentFrame,
+      bulkGridA4: bulkGridA4,
+      sheetPaper: sheetPaper,
+      printConfig: printConfig,
+    );
+    await UnifiedQrExportService.sharePdfBytes(
+      bytes: bytes,
+      fileName: 'CoffeeLabs_PanggilWaiters_$cafeName',
     );
   }
 

@@ -1,19 +1,16 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-import 'package:gal/gal.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
-import 'package:share_plus/share_plus.dart';
 
-import '../../review_studio/domain/print_imposition_math.dart';
+import '../../../core/qr_export/unified_qr_export_service.dart';
+import '../../../core/qr_export/unified_qr_print_models.dart';
 import '../domain/table_qr_suite_models.dart';
 
 /// Vector PDF + High-DPI PNG exporter for the 3-in-1 Table QR Suite.
@@ -237,34 +234,67 @@ class TableQrSuitePdfExporter {
     }
   }
 
-  static Future<void> savePreviewPngToGallery(
+  static Future<String> savePreviewPngToGallery(
     GlobalKey boundaryKey,
     TableQrSuiteConfig config,
   ) async {
-    final bytes = await captureBoundaryPng(boundaryKey, pixelRatio: 4.0);
-    final slug = sanitizeTableSlug('${config.cafeSlug}_${config.activeSeat.seatSlug}');
-    await Gal.putImageBytes(
-      bytes,
-      album: 'Coffee Labs Studio',
-      name: 'CoffeeLabs_3in1_QR_$slug',
+    final printConfig = UnifiedQrPrintConfig(
+      widthMm: config.widthMm,
+      heightMm: config.heightMm,
+      includeBleedAndCropMarks: config.includeBleedCropMarks,
     );
+    final capture = await UnifiedQrExportService.captureExact300DpiPngFromKey(
+      boundaryKey,
+      config: printConfig,
+    );
+    if (capture == null) {
+      throw StateError('Pratinjau kartu belum siap untuk diekspor.');
+    }
+    final slug = sanitizeTableSlug('${config.cafeSlug}_${config.activeSeat.seatSlug}');
+    final saved = await UnifiedQrExportService.savePngBytes(
+      bytes: capture.bytes,
+      pixelWidth: capture.pixelWidth,
+      pixelHeight: capture.pixelHeight,
+      albumName: 'Coffee Labs Studio',
+      fileName: 'CoffeeLabs_3in1_QR_$slug',
+    );
+    if (saved.savedToGallery) {
+      return 'PNG 300 DPI (${capture.pixelWidth}×${capture.pixelHeight} px) disimpan ke Galeri!';
+    }
+    if (saved.savedPath != null) {
+      return 'PNG 300 DPI disimpan: ${saved.savedPath}';
+    }
+    await UnifiedQrExportService.sharePngBytes(
+      bytes: capture.bytes,
+      fileName: 'CoffeeLabs_3in1_$slug',
+      text: 'Kartu QR Meja 3-in-1 ${config.cafeDisplayName} (${config.activeSeat.seatLabel})',
+    );
+    return 'PNG 300 DPI siap dibagikan!';
   }
 
   static Future<void> sharePreviewPng(
     GlobalKey boundaryKey,
     TableQrSuiteConfig config,
   ) async {
-    final bytes = await captureBoundaryPng(boundaryKey, pixelRatio: 4.0);
-    final dir = await getTemporaryDirectory();
+    final printConfig = UnifiedQrPrintConfig(
+      widthMm: config.widthMm,
+      heightMm: config.heightMm,
+      includeBleedAndCropMarks: config.includeBleedCropMarks,
+    );
+    final capture = await UnifiedQrExportService.captureExact300DpiPngFromKey(
+      boundaryKey,
+      config: printConfig,
+    );
+    if (capture == null) {
+      throw StateError('Pratinjau kartu belum siap untuk diekspor.');
+    }
     final slug = sanitizeTableSlug('${config.cafeSlug}_${config.activeSeat.seatSlug}');
-    final file = File('${dir.path}/CoffeeLabs_3in1_$slug.png');
-    await file.writeAsBytes(bytes);
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(file.path, mimeType: 'image/png')],
-        text:
-            'Kartu QR Meja 3-in-1 ${config.cafeDisplayName} (${config.activeSeat.seatLabel})',
-      ),
+    await UnifiedQrExportService.sharePngBytes(
+      bytes: capture.bytes,
+      fileName: 'CoffeeLabs_3in1_$slug',
+      subject: 'Kartu QR Meja 3-in-1 ${config.cafeDisplayName}',
+      text:
+          'Kartu QR Meja 3-in-1 ${config.cafeDisplayName} (${config.activeSeat.seatLabel}) • ${capture.pixelWidth}×${capture.pixelHeight} px (300 DPI)',
     );
   }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/qr_export/unified_qr_print_models.dart';
 import '../../../beans_radar/models/beans_radar_models.dart';
 import '../../data/services/review_studio_api_service.dart';
 import '../../domain/review_studio_models.dart';
@@ -69,6 +70,7 @@ class ReviewStudioState {
 
 class ReviewStudioController extends Notifier<ReviewStudioState> {
   bool _disposed = false;
+  bool _syncingUnified = false;
 
   ReviewStudioApiService get _api => ref.read(reviewStudioApiProvider);
 
@@ -76,8 +78,52 @@ class ReviewStudioController extends Notifier<ReviewStudioState> {
   ReviewStudioState build() {
     _disposed = false;
     ref.onDispose(() => _disposed = true);
+    ref.listen<UnifiedQrPrintConfig>(unifiedQrPrintProvider, (prev, next) {
+      if (_disposed || _syncingUnified) return;
+      applyUnifiedPrintConfig(next);
+    });
     Future.microtask(loadSavedCards);
     return ReviewStudioState(draft: ReviewStudioCardConfig.defaults());
+  }
+
+  void _pushUnifiedSync(ReviewStudioCardConfig draft) {
+    _syncingUnified = true;
+    try {
+      ref.read(unifiedQrPrintProvider.notifier).syncFromExternal(
+            widthMm: draft.widthMm,
+            heightMm: draft.heightMm,
+            includeBleedAndCropMarks: draft.includeBleedCropMarks,
+          );
+    } finally {
+      _syncingUnified = false;
+    }
+  }
+
+  static ReviewSizePreset _matchReviewPreset(double wMm, double hMm) {
+    for (final p in ReviewSizePreset.values) {
+      if (p == ReviewSizePreset.custom) continue;
+      if ((p.widthMm - wMm).abs() < 0.6 && (p.heightMm - hMm).abs() < 0.6) {
+        return p;
+      }
+    }
+    return ReviewSizePreset.custom;
+  }
+
+  void applyUnifiedPrintConfig(UnifiedQrPrintConfig unified) {
+    final preset = _matchReviewPreset(unified.widthMm, unified.heightMm);
+    final nextDraft = state.draft.copyWith(
+      sizePreset: preset,
+      widthMm: unified.widthMm.clamp(35.0, 420.0),
+      heightMm: unified.heightMm.clamp(35.0, 594.0),
+      includeBleedCropMarks: unified.includeBleedAndCropMarks,
+    );
+    if ((nextDraft.widthMm - state.draft.widthMm).abs() < 0.05 &&
+        (nextDraft.heightMm - state.draft.heightMm).abs() < 0.05 &&
+        nextDraft.includeBleedCropMarks == state.draft.includeBleedCropMarks &&
+        nextDraft.sizePreset == state.draft.sizePreset) {
+      return;
+    }
+    state = state.copyWith(draft: nextDraft);
   }
 
   Future<void> loadSavedCards() async {
@@ -90,6 +136,7 @@ class ReviewStudioController extends Notifier<ReviewStudioState> {
 
   void updateDraft(ReviewStudioCardConfig next) {
     state = state.copyWith(draft: next, clearError: true, clearStatus: true);
+    _pushUnifiedSync(next);
   }
 
   void syncStoreName(String name) {
@@ -121,6 +168,7 @@ class ReviewStudioController extends Notifier<ReviewStudioState> {
       activeSide: ReviewCardSide.front,
       clearError: true,
     );
+    _pushUnifiedSync(next);
   }
 
   void selectSizePreset(ReviewSizePreset preset) {
@@ -130,23 +178,41 @@ class ReviewStudioController extends Notifier<ReviewStudioState> {
       );
       return;
     }
-    state = state.copyWith(
-      draft: state.draft.copyWith(
-        sizePreset: preset,
-        widthMm: preset.widthMm,
-        heightMm: preset.heightMm,
-      ),
+    final next = state.draft.copyWith(
+      sizePreset: preset,
+      widthMm: preset.widthMm,
+      heightMm: preset.heightMm,
     );
+    state = state.copyWith(draft: next);
+    _pushUnifiedSync(next);
   }
 
   void setCustomSizeMm({required double widthMm, required double heightMm}) {
-    state = state.copyWith(
-      draft: state.draft.copyWith(
-        sizePreset: ReviewSizePreset.custom,
-        widthMm: widthMm.clamp(35.0, 420.0),
-        heightMm: heightMm.clamp(35.0, 594.0),
-      ),
+    final next = state.draft.copyWith(
+      sizePreset: ReviewSizePreset.custom,
+      widthMm: widthMm.clamp(35.0, 420.0),
+      heightMm: heightMm.clamp(35.0, 594.0),
     );
+    state = state.copyWith(draft: next);
+    _pushUnifiedSync(next);
+  }
+
+  void swapOrientation() {
+    final swappedW = state.draft.heightMm;
+    final swappedH = state.draft.widthMm;
+    final next = state.draft.copyWith(
+      sizePreset: _matchReviewPreset(swappedW, swappedH),
+      widthMm: swappedW.clamp(35.0, 420.0),
+      heightMm: swappedH.clamp(35.0, 594.0),
+    );
+    state = state.copyWith(draft: next);
+    _pushUnifiedSync(next);
+  }
+
+  void setBleedAndCropMarks(bool enabled) {
+    final next = state.draft.copyWith(includeBleedCropMarks: enabled);
+    state = state.copyWith(draft: next);
+    _pushUnifiedSync(next);
   }
 
   void toggleCardSide() {
