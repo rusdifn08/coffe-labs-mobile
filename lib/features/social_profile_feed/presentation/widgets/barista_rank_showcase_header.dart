@@ -1,10 +1,12 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../../core/entitlements/entitlement_matrix.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../utils/barista_utils.dart';
 import '../../../pro_studio/presentation/widgets/social_identity_avatar_and_badge.dart';
+import '../../data/services/social_profile_api_service.dart';
 import '../../domain/models/social_profile_models.dart';
 
 class BaristaRankShowcaseHeader extends StatelessWidget {
@@ -94,7 +96,10 @@ class BaristaRankShowcaseHeader extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 2),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(
                           '@${profile.username}',
@@ -104,9 +109,60 @@ class BaristaRankShowcaseHeader extends StatelessWidget {
                             color: AppTheme.textMuted,
                           ),
                         ),
+                        Builder(
+                          builder: (ctx) {
+                            final baristaId = SocialProfileApiService.formatBaristaId(
+                              profile.userId,
+                            );
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () {
+                                Clipboard.setData(ClipboardData(text: baristaId));
+                                HapticFeedback.selectionClick();
+                                ScaffoldMessenger.of(ctx)
+                                  ..clearSnackBars()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text('ID Barista $baristaId disalin'),
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.bgCream,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: AppTheme.borderWarm),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'ID: $baristaId',
+                                      style: const TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppTheme.primaryBrown,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Icon(
+                                      CupertinoIcons.doc_on_doc,
+                                      size: 10.5,
+                                      color: AppTheme.primaryBrown,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                         if (profile.isFollowingViewer &&
-                            !profile.isOwnProfile) ...[
-                          const SizedBox(width: 8),
+                            !profile.isOwnProfile)
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 7,
@@ -125,7 +181,6 @@ class BaristaRankShowcaseHeader extends StatelessWidget {
                               ),
                             ),
                           ),
-                        ],
                       ],
                     ),
                     const SizedBox(height: 10),

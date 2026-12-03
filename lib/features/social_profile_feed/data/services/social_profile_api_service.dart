@@ -30,47 +30,224 @@ class SocialProfileApiService {
   SocialProfileApiService(this._dio);
 
   static String normalizeDirectoryQuery(String? raw) {
-    return (raw ?? '').trim().replaceFirst(RegExp(r'^@+'), '').toLowerCase();
+    var s = (raw ?? '').trim().toLowerCase();
+    while (true) {
+      if (s.startsWith('@') || s.startsWith('#')) {
+        s = s.substring(1).trimLeft();
+        continue;
+      }
+      if (s.startsWith('id:')) {
+        s = s.substring(3).trimLeft();
+        continue;
+      }
+      if (s.startsWith('barista:')) {
+        s = s.substring(8).trimLeft();
+        continue;
+      }
+      if (s.startsWith('uid:')) {
+        s = s.substring(4).trimLeft();
+        continue;
+      }
+      break;
+    }
+    return s.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
+  static String compactSearchToken(String? raw) {
+    return (raw ?? '')
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]'), '');
+  }
+
+  static String? extractBaristaIdHex(String? raw) {
+    var clean = normalizeDirectoryQuery(raw);
+    for (final prefix in const ['cfl-', 'cfl ', 'id-', 'id ']) {
+      if (clean.startsWith(prefix)) {
+        clean = clean.substring(prefix.length).trimLeft();
+        break;
+      }
+    }
+    final compact = compactSearchToken(clean);
+    if (compact.length >= 4 &&
+        compact.length <= 32 &&
+        RegExp(r'^[a-f0-9]+$').hasMatch(compact)) {
+      return compact;
+    }
+    return null;
+  }
+
+  static String formatBaristaId(String userId) {
+    final compact = compactSearchToken(userId).toUpperCase();
+    if (compact.isEmpty) return 'CFL-BARISTA';
+    final short = compact.length >= 8 ? compact.substring(0, 8) : compact;
+    return 'CFL-$short';
+  }
+
+  static int _boundedLevenshtein(String a, String b) {
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+    var prev = List<int>.generate(b.length + 1, (j) => j);
+    var curr = List<int>.filled(b.length + 1, 0);
+    for (var i = 0; i < a.length; i++) {
+      curr[0] = i + 1;
+      for (var j = 0; j < b.length; j++) {
+        final cost = a.codeUnitAt(i) == b.codeUnitAt(j) ? 0 : 1;
+        final del = prev[j + 1] + 1;
+        final ins = curr[j] + 1;
+        final sub = prev[j] + cost;
+        curr[j + 1] = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
+      }
+      final tmp = prev;
+      prev = curr;
+      curr = tmp;
+    }
+    return prev[b.length];
+  }
+
+  static double _similarityRatio(String a, String b) {
+    final maxLen = a.length > b.length ? a.length : b.length;
+    if (maxLen == 0) return 1.0;
+    return 1.0 - (_boundedLevenshtein(a, b) / maxLen);
+  }
+
+  /// Memberi skor relevansi pencarian Barista berdasarkan username, displayName,
+  /// Barista ID (`userId` / `CFL-...`), normalisasi pemisah, multi-token, & toleransi typo.
+  static int? scoreProfileEntry(ProfileDirectoryEntry entry, String rawQuery) {
+    final clean = normalizeDirectoryQuery(rawQuery);
+    if (clean.isEmpty) return 100;
+
+    final u = entry.username.trim().toLowerCase();
+    final d = entry.displayName.trim().toLowerCase();
+    final r = entry.baristaRankTitle.trim().toLowerCase();
+    final b = entry.bio.trim().toLowerCase();
+    final idLow = entry.userId.trim().toLowerCase();
+    final idCompact = compactSearchToken(idLow);
+    final compactQ = compactSearchToken(clean);
+    final hexQ = extractBaristaIdHex(clean);
+
+    var best = 0;
+
+    if (hexQ != null) {
+      if (idCompact == hexQ || idLow == clean) {
+        best = best < 1000 ? 1000 : best;
+      } else if (idCompact.startsWith(hexQ)) {
+        best = best < 960 ? 960 : best;
+      } else if (idCompact.contains(hexQ)) {
+        best = best < 820 ? 820 : best;
+      }
+    }
+
+    if (u == clean || d == clean) {
+      best = best < 980 ? 980 : best;
+    }
+    if (u.startsWith(clean)) {
+      best = best < 920 ? 920 : best;
+    }
+    if (d.startsWith(clean)) {
+      best = best < 900 ? 900 : best;
+    }
+
+    final uCmp = compactSearchToken(u);
+    final dCmp = compactSearchToken(d);
+    if (compactQ.isNotEmpty) {
+      if (uCmp == compactQ || dCmp == compactQ) {
+        best = best < 950 ? 950 : best;
+      } else if (uCmp.startsWith(compactQ) || dCmp.startsWith(compactQ)) {
+        best = best < 870 ? 870 : best;
+      } else if (uCmp.contains(compactQ) || dCmp.contains(compactQ)) {
+        best = best < 760 ? 760 : best;
+      }
+    }
+
+    if (u.contains(clean) || d.contains(clean)) {
+      best = best < 790 ? 790 : best;
+    } else if (r.contains(clean) || b.contains(clean)) {
+      best = best < 540 ? 540 : best;
+    }
+
+    final tokens = clean.split(' ').where((t) => t.isNotEmpty).toList();
+    if (tokens.length > 1) {
+      final combined = '$u $d $r $b $idLow $idCompact';
+      final allMatch = tokens.every((tok) {
+        final tokCmp = compactSearchToken(tok);
+        return combined.contains(tok) ||
+            (tokCmp.isNotEmpty &&
+                (uCmp.contains(tokCmp) ||
+                    dCmp.contains(tokCmp) ||
+                    idCompact.contains(tokCmp)));
+      });
+      if (allMatch) {
+        best = best < 840 ? 840 : best;
+      }
+    }
+
+    if (best == 0 && compactQ.length >= 3) {
+      final words = '$u $d'
+          .split(RegExp(r'[^a-z0-9]+'))
+          .where((w) => w.isNotEmpty);
+      for (final w in words) {
+        final sim = _similarityRatio(compactQ, w);
+        if (sim >= 0.68) {
+          final simScore = (sim * 700).round();
+          if (simScore > best) best = simScore;
+        }
+      }
+      if (dCmp.isNotEmpty) {
+        final simFull = _similarityRatio(compactQ, dCmp);
+        if (simFull >= 0.66) {
+          final simScore = (simFull * 690).round();
+          if (simScore > best) best = simScore;
+        }
+      }
+    }
+
+    return best > 0 ? best : null;
+  }
+
+  static List<ProfileDirectoryEntry> sortAndRankProfiles(
+    Iterable<ProfileDirectoryEntry> entries,
+    String? rawQuery,
+  ) {
+    final clean = normalizeDirectoryQuery(rawQuery);
+    final scored = <({ProfileDirectoryEntry entry, int score})>[];
+    for (final entry in entries) {
+      if (clean.isEmpty) {
+        scored.add((entry: entry, score: 100));
+      } else {
+        final s = scoreProfileEntry(entry, clean);
+        if (s != null) {
+          scored.add((entry: entry, score: s));
+        }
+      }
+    }
+
+    scored.sort((a, b) {
+      if (a.score != b.score) return b.score.compareTo(a.score);
+      final xpCmp = b.entry.totalXp.compareTo(a.entry.totalXp);
+      if (xpCmp != 0) return xpCmp;
+      return a.entry.username
+          .toLowerCase()
+          .compareTo(b.entry.username.toLowerCase());
+    });
+    return scored.map((e) => e.entry).toList();
   }
 
   void rememberProfiles(Iterable<ProfileDirectoryEntry> entries) {
     for (final entry in entries) {
       if (entry.userId.isEmpty) continue;
-      _knownProfilesById.putIfAbsent(entry.userId, () => entry);
+      final existing = _knownProfilesById[entry.userId];
+      if (existing == null ||
+          entry.totalXp >= existing.totalXp ||
+          (existing.bio.isEmpty && entry.bio.isNotEmpty)) {
+        _knownProfilesById[entry.userId] = entry;
+      }
     }
   }
 
   /// Pencarian instan di RAM L1 terhadap seluruh akun Coffee Labs yang sudah pernah dimuat.
   List<ProfileDirectoryEntry> searchCachedProfiles(String? rawQuery) {
     if (_knownProfilesById.isEmpty) return const [];
-    final clean = normalizeDirectoryQuery(rawQuery);
-    final entries = _knownProfilesById.values.where((entry) {
-      if (clean.isEmpty) return true;
-      return entry.username.toLowerCase().contains(clean) ||
-          entry.displayName.toLowerCase().contains(clean) ||
-          entry.baristaRankTitle.toLowerCase().contains(clean);
-    }).toList();
-
-    entries.sort((a, b) {
-      if (clean.isNotEmpty) {
-        final aRank = _matchScore(a, clean);
-        final bRank = _matchScore(b, clean);
-        if (aRank != bRank) return aRank.compareTo(bRank);
-      }
-      final xpCmp = b.totalXp.compareTo(a.totalXp);
-      if (xpCmp != 0) return xpCmp;
-      return a.username.toLowerCase().compareTo(b.username.toLowerCase());
-    });
-    return entries;
-  }
-
-  int _matchScore(ProfileDirectoryEntry e, String clean) {
-    final u = e.username.toLowerCase();
-    final d = e.displayName.toLowerCase();
-    if (u == clean) return 0;
-    if (u.startsWith(clean)) return 1;
-    if (d.startsWith(clean)) return 2;
-    return 3;
+    return sortAndRankProfiles(_knownProfilesById.values, rawQuery);
   }
 
   CursorPaginatedResult<ProfileDirectoryEntry>? getFreshQueryCache(

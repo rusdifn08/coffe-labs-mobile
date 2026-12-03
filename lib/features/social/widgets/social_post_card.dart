@@ -21,6 +21,7 @@ class SocialPostCard extends StatelessWidget {
   final VoidCallback? onRepost;
   final VoidCallback? onSave;
   final VoidCallback? onBrewRecipe;
+  final VoidCallback? onTapBusinessCta;
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
   final ValueChanged<String>? onReport;
@@ -34,10 +35,60 @@ class SocialPostCard extends StatelessWidget {
     this.onRepost,
     this.onSave,
     this.onBrewRecipe,
+    this.onTapBusinessCta,
     this.onEdit,
     this.onDelete,
     this.onReport,
   });
+
+  static ({Color bg, Color border, Color accent, List<Color> strip})
+      resolveBusinessThemePalette(BusinessPostMeta meta) {
+    switch (meta.postCardTheme) {
+      case 'espresso_signature':
+        return (
+          bg: const Color(0xFFFAF5F0),
+          border: const Color(0xFF6B4226).withValues(alpha: 0.34),
+          accent: const Color(0xFF4E2710),
+          strip: const [Color(0xFF4E2710), Color(0xFF8D4925)],
+        );
+      case 'emerald_official':
+        return (
+          bg: const Color(0xFFF0FDF4),
+          border: const Color(0xFF10B981).withValues(alpha: 0.36),
+          accent: const Color(0xFF047857),
+          strip: const [Color(0xFF059669), Color(0xFF10B981)],
+        );
+      case 'clean_minimal':
+        return (
+          bg: Colors.white,
+          border: const Color(0xFFE5D7C6),
+          accent: const Color(0xFF4E2710),
+          strip: const [Color(0xFFD97706), Color(0xFF4E2710)],
+        );
+      case 'warm_gold':
+      default:
+        return (
+          bg: const Color(0xFFFFFBF2),
+          border: const Color(0xFFF59E0B).withValues(alpha: 0.42),
+          accent: const Color(0xFFB45309),
+          strip: const [Color(0xFFD97706), Color(0xFFF59E0B)],
+        );
+    }
+  }
+
+  String _ctaLabelForType(String ctaType) {
+    switch (ctaType) {
+      case 'live_brew':
+        return 'Lihat Live Brew';
+      case 'cafe_radar':
+        return 'Cek Radar Kafe';
+      case 'cafe_profile':
+        return 'Profil Kafe Verified';
+      case 'none':
+      default:
+        return '';
+    }
+  }
 
   void _openAuthorProfile(BuildContext context) {
     final target = (post.userId != null && post.userId!.isNotEmpty)
@@ -321,23 +372,42 @@ class SocialPostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasReplies = post.commentsCount > 0;
-    final tier = EntitlementMatrix.parseTier(
-      rawTier: post.authorTier,
-      role: post.authorRole,
-    );
-    final effectiveCustomTitle = (post.customBaristaTitle ?? '').trim().isNotEmpty
-        ? post.customBaristaTitle!.trim()
-        : (post.authorRole.trim().isNotEmpty &&
-                post.authorRole.toLowerCase() != 'barista' &&
-                post.authorRole.toLowerCase() != 'trial'
-            ? post.authorRole.trim()
-            : null);
+    final bizMeta = post.businessMeta;
+    final hasBizVerified = bizMeta != null && bizMeta.isBusinessVerified;
+    final tier = (bizMeta != null)
+        ? AccountTier.business
+        : EntitlementMatrix.parseTier(
+            rawTier: post.authorTier,
+            role: post.authorRole,
+          );
+    final palette = bizMeta != null ? resolveBusinessThemePalette(bizMeta) : null;
+    final ctaLabel =
+        bizMeta != null ? _ctaLabelForType(bizMeta.ctaType) : '';
+
+    final effectiveCustomTitle = hasBizVerified
+        ? bizMeta.effectiveBadgeLabel
+        : ((post.customBaristaTitle ?? '').trim().isNotEmpty
+            ? post.customBaristaTitle!.trim()
+            : (post.authorRole.trim().isNotEmpty &&
+                    post.authorRole.toLowerCase() != 'barista' &&
+                    post.authorRole.toLowerCase() != 'trial'
+                ? post.authorRole.trim()
+                : null));
     final hasCustomRole =
         effectiveCustomTitle != null && tier != AccountTier.trial;
+    final hasPlainRoleSubtitle =
+        !hasCustomRole && !hasBizVerified && effectiveCustomTitle != null;
 
-    return Column(
+    final postBody = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (bizMeta != null)
+          Container(
+            height: 3.5,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: palette!.strip),
+            ),
+          ),
         if (post.isRepostedByMe)
           const Padding(
             padding: EdgeInsets.fromLTRB(54, 10, 16, 0),
@@ -453,12 +523,22 @@ class SocialPostCard extends StatelessWidget {
                                     ),
                                   ),
                                 ),
-                                if (tier != AccountTier.trial) ...[
+                                if (tier != AccountTier.trial || hasBizVerified) ...[
                                   const SizedBox(width: 5),
-                                  SocialVerifiedBadgeIcon(
-                                    tier: tier,
-                                    size: 13.5,
-                                  ),
+                                  hasBizVerified
+                                      ? Icon(
+                                          CupertinoIcons.checkmark_seal_fill,
+                                          key: const ValueKey(
+                                            'social_business_verified_seal',
+                                          ),
+                                          size: 15,
+                                          color: palette?.accent ??
+                                              const Color(0xFFD97706),
+                                        )
+                                      : SocialVerifiedBadgeIcon(
+                                          tier: tier,
+                                          size: 13.5,
+                                        ),
                                 ],
                                 const SizedBox(width: 6),
                                 Text(
@@ -501,10 +581,41 @@ class SocialPostCard extends StatelessWidget {
 
                       if (hasCustomRole) ...[
                         const SizedBox(height: 3),
-                        SocialCustomTitlePill(
-                          tier: tier,
-                          customTitle: effectiveCustomTitle,
-                          titleIconKey: post.customTitleIcon,
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            SocialCustomTitlePill(
+                              tier: tier,
+                              customTitle: effectiveCustomTitle,
+                              titleIconKey: post.customTitleIcon,
+                            ),
+                            if (bizMeta != null &&
+                                bizMeta.storeTagline.trim().isNotEmpty)
+                              Text(
+                                bizMeta.storeTagline.trim(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: palette?.accent ?? AppTheme.textMuted,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ] else if (hasPlainRoleSubtitle) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          effectiveCustomTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textMuted,
+                          ),
                         ),
                       ],
                       const SizedBox(height: 5),
@@ -546,6 +657,60 @@ class SocialPostCard extends StatelessWidget {
                         SocialEmbeddedRecipeCard(
                           post: post,
                           onBrewRecipe: onBrewRecipe ?? () {},
+                        ),
+                      ],
+
+                      if (ctaLabel.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: onTapBusinessCta ??
+                              () => _openAuthorProfile(context),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: (palette?.accent ?? AppTheme.primaryBrown)
+                                  .withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: (palette?.accent ?? AppTheme.primaryBrown)
+                                    .withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  bizMeta?.ctaType == 'live_brew'
+                                      ? CupertinoIcons.flame_fill
+                                      : (bizMeta?.ctaType == 'cafe_radar'
+                                            ? Icons.radar_rounded
+                                            : CupertinoIcons.building_2_fill),
+                                  size: 13.5,
+                                  color: palette?.accent ?? AppTheme.primaryBrown,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  ctaLabel,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color:
+                                        palette?.accent ?? AppTheme.primaryBrown,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  CupertinoIcons.chevron_right,
+                                  size: 11,
+                                  color: palette?.accent ?? AppTheme.primaryBrown,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ],
 
@@ -644,9 +809,33 @@ class SocialPostCard extends StatelessWidget {
             ),
           ),
         ),
-        const Divider(height: 1, thickness: 1, color: AppTheme.dividerColor),
+        if (bizMeta == null)
+          const Divider(height: 1, thickness: 1, color: AppTheme.dividerColor),
       ],
     );
+
+    if (bizMeta != null && palette != null) {
+      return Container(
+        key: Key('social_business_post_card_${post.id}'),
+        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: palette.bg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: palette.border, width: 1.2),
+          boxShadow: [
+            BoxShadow(
+              color: palette.accent.withValues(alpha: 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: postBody,
+      );
+    }
+
+    return postBody;
   }
 }
 

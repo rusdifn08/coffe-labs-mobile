@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/assets/cloud_asset_manager.dart';
+import '../../../core/entitlements/entitlement_matrix.dart';
+import '../../../features/pro_studio/presentation/widgets/social_identity_avatar_and_badge.dart';
 import '../../../features/social_chat/domain/chat_protocol.dart';
 import '../../../features/social_chat/presentation/controllers/chat_controllers.dart';
 import '../../../features/social_graph/presentation/controllers/relationship_controller.dart';
@@ -13,7 +16,6 @@ import '../../../features/social_profile_feed/domain/models/social_profile_model
 import '../../../features/social_profile_feed/presentation/controllers/social_profile_controllers.dart';
 import '../../../models/social_coffee.dart';
 import '../../../theme/app_theme.dart';
-import '../../../core/assets/cloud_asset_manager.dart';
 
 /// Daftar hasil pencarian akun Coffee Labs bergaya Threads (tanpa card)
 /// dengan L1 Memory Prefix Cache + SWR + CancelToken + Zero Retry Hanging.
@@ -81,10 +83,22 @@ class SocialThreadsAccountSearchView extends StatelessWidget {
           name.toLowerCase() == selfLower;
       if (isSelf && cleanQuery.isEmpty) continue;
 
-      if (cleanQuery.isNotEmpty &&
-          !name.toLowerCase().contains(cleanQuery) &&
-          !handle.contains(cleanQuery) &&
-          !p.authorRole.toLowerCase().contains(cleanQuery)) {
+      final compactQuery = SocialProfileApiService.compactSearchToken(cleanQuery);
+      final rawId = (p.userId ?? '').trim().toLowerCase();
+      final compactId = SocialProfileApiService.compactSearchToken(rawId);
+      final compactName = SocialProfileApiService.compactSearchToken(name);
+      final tokens = cleanQuery.split(' ').where((t) => t.isNotEmpty).toList();
+      final combined =
+          '${name.toLowerCase()} $handle ${p.authorRole.toLowerCase()} $rawId $compactId';
+      final matchesQuery = cleanQuery.isEmpty ||
+          name.toLowerCase().contains(cleanQuery) ||
+          handle.contains(cleanQuery) ||
+          p.authorRole.toLowerCase().contains(cleanQuery) ||
+          (compactQuery.isNotEmpty &&
+              (compactName.contains(compactQuery) ||
+                  compactId.contains(compactQuery))) ||
+          (tokens.length > 1 && tokens.every((tok) => combined.contains(tok)));
+      if (!matchesQuery) {
         continue;
       }
 
@@ -295,18 +309,19 @@ class _FastDirectoryAccountSliverListState
       for (final peer in peerItems) {
         mergedByKey.putIfAbsent(peer.userId.toLowerCase(), () => peer);
       }
-      final mergedList = mergedByKey.values.toList();
-      api.rememberProfiles(mergedList);
+      api.rememberProfiles(mergedByKey.values);
 
-      final refreshedLocal = api.searchCachedProfiles(widget.liveQuery);
-      final toShow = SocialProfileApiService.normalizeDirectoryQuery(
-                widget.liveQuery,
-              ) ==
-              SocialProfileApiService.normalizeDirectoryQuery(query)
-          ? (mergedList.isNotEmpty ? mergedList : refreshedLocal)
-          : refreshedLocal;
+      // Pertahankan kecocokan RAM/L1 fuzzy & Barista ID bila backend belum sinkron
+      final localFuzzy = api.searchCachedProfiles(widget.liveQuery);
+      for (final local in localFuzzy) {
+        mergedByKey.putIfAbsent(local.userId.toLowerCase(), () => local);
+      }
+      final rankedMerged = SocialProfileApiService.sortAndRankProfiles(
+        mergedByKey.values,
+        widget.liveQuery,
+      );
       setState(() {
-        _entries = _rankForViewer(toShow, widget.liveQuery);
+        _entries = _rankForViewer(rankedMerged, widget.liveQuery);
         _isSyncing = false;
         _networkFailed = false;
       });
@@ -445,6 +460,8 @@ class _LiveDirectoryAccountRow extends StatelessWidget {
     final hasAsset = avatar != null && avatar.startsWith('assets/');
     final hasNet = avatar != null &&
         (avatar.startsWith('http://') || avatar.startsWith('https://'));
+    final tier = EntitlementMatrix.parseTier(rawTier: entry.accountTier);
+    final baristaId = SocialProfileApiService.formatBaristaId(entry.userId);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -484,15 +501,70 @@ class _LiveDirectoryAccountRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        entry.displayName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.textDark,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              entry.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.textDark,
+                              ),
+                            ),
+                          ),
+                          if (tier != AccountTier.trial) ...[
+                            const SizedBox(width: 4),
+                            SocialVerifiedBadgeIcon(tier: tier, size: 13.5),
+                          ],
+                          const SizedBox(width: 6),
+                          GestureDetector(
+                            onTap: () {
+                              Clipboard.setData(ClipboardData(text: baristaId));
+                              HapticFeedback.selectionClick();
+                              ScaffoldMessenger.of(context)
+                                ..clearSnackBars()
+                                ..showSnackBar(
+                                  SnackBar(
+                                    content: Text('ID Barista $baristaId disalin'),
+                                    duration: const Duration(seconds: 2),
+                                  ),
+                                );
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppTheme.bgCream,
+                                borderRadius: BorderRadius.circular(999),
+                                border: Border.all(color: AppTheme.borderWarm),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    baristaId,
+                                    style: const TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.primaryBrown,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 3),
+                                  const Icon(
+                                    CupertinoIcons.doc_on_doc,
+                                    size: 9.5,
+                                    color: AppTheme.primaryBrown,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(

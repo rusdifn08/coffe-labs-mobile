@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../core/moderation/content_moderation_guard.dart';
 import '../core/moderation/moderation_alert_banner.dart';
 import '../features/auth/utils/auth_navigation_helper.dart';
+import '../features/business_security/models/business_security_models.dart';
+import '../features/business_security/screens/business_security_settings_screen.dart';
+import '../features/business_security/services/business_security_service.dart';
 import '../features/settings/widgets/change_password_dialog.dart';
 import '../features/settings/widgets/language_selector_dialog.dart';
 import '../services/app_update_service.dart';
@@ -29,15 +32,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _selectedLanguage = 'en'; // Default English
   AuthUser? _currentUser;
   bool _isSyncingProfile = false;
+  BusinessSecurityConfig _businessSecurityConfig =
+      const BusinessSecurityConfig();
 
   @override
   void initState() {
     super.initState();
     _loadProfile();
+    _loadBusinessSecurity();
     ProfileService.changeNotifier.addListener(_loadProfile);
     AuthService.changeNotifier.addListener(_loadProfile);
     TrialService.changeNotifier.addListener(_loadProfile);
     LanguageService.changeNotifier.addListener(_loadLanguage);
+    BusinessSecurityService.changeNotifier.addListener(_loadBusinessSecurity);
   }
 
   @override
@@ -46,9 +53,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     AuthService.changeNotifier.removeListener(_loadProfile);
     TrialService.changeNotifier.removeListener(_loadProfile);
     LanguageService.changeNotifier.removeListener(_loadLanguage);
+    BusinessSecurityService.changeNotifier.removeListener(_loadBusinessSecurity);
     _nameController.dispose();
     _emailController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadBusinessSecurity() async {
+    final cfg = await BusinessSecurityService.loadConfig();
+    if (mounted) setState(() => _businessSecurityConfig = cfg);
   }
 
   void _loadLanguage() async {
@@ -396,6 +409,88 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                       trailing: const Icon(CupertinoIcons.chevron_forward, size: 18, color: AppTheme.textMuted),
                       onTap: () => ChangePasswordDialog.show(context, _currentUser),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      key: const Key('personal_settings_business_security_tile'),
+                      contentPadding: EdgeInsets.zero,
+                      leading: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: _businessSecurityConfig.isActive
+                              ? const Color(0xFFDCFCE7)
+                              : Colors.orange.shade100,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          CupertinoIcons.lock_rotation_open,
+                          color: _businessSecurityConfig.isActive
+                              ? const Color(0xFF15803D)
+                              : const Color(0xFF9A3412),
+                          size: 22,
+                        ),
+                      ),
+                      title: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              isEn
+                                  ? 'Business Mode & Workspace Security'
+                                  : 'Keamanan Mode Bisnis & Keuangan',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _businessSecurityConfig.isActive
+                                  ? const Color(0xFF15803D)
+                                  : AppTheme.textMuted.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              _businessSecurityConfig.isActive
+                                  ? _businessSecurityConfig.method.label
+                                      .toUpperCase()
+                                  : (isEn ? 'OFF' : 'NONAKTIF'),
+                              style: TextStyle(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                color: _businessSecurityConfig.isActive
+                                    ? Colors.white
+                                    : AppTheme.textDark,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      subtitle: Text(
+                        _businessSecurityConfig.isActive
+                            ? (isEn
+                                ? '${_businessSecurityConfig.activeProtectedScopeCount} protected actions • PIN / Password / Pattern'
+                                : '${_businessSecurityConfig.activeProtectedScopeCount} area dikunci • Mode, Keuangan & Hapus Data')
+                            : (isEn
+                                ? 'Set PIN, Password or Pattern for Business Mode, Finance & Delete'
+                                : 'Atur PIN, Password atau Pola untuk pindah mode, Keuangan & hapus data'),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppTheme.textMuted,
+                        ),
+                      ),
+                      trailing: const Icon(
+                        CupertinoIcons.chevron_forward,
+                        size: 18,
+                        color: AppTheme.textMuted,
+                      ),
+                      onTap: () =>
+                          BusinessSecuritySettingsScreen.openProtected(context),
                     ),
                   ],
                 ),

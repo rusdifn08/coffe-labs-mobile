@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -34,6 +37,7 @@ class BusinessHomeCardPref {
     'display_kiosk',
     'table_qr_suite',
     'seller_hub',
+    'social_coffee',
     'settings_staff',
   ];
 
@@ -48,6 +52,7 @@ class BusinessHomeCardPref {
       'display_kiosk': 0,
       'table_qr_suite': 1,
       'seller_hub': 2,
+      'social_coffee': 4,
       'settings_staff': 3,
     };
     return List<BusinessHomeCardPref>.generate(defaultModuleOrder.length, (i) {
@@ -189,6 +194,12 @@ class BusinessNavSlotOption {
       icon: CupertinoIcons.book,
       activeIcon: CupertinoIcons.book_fill,
     ),
+    BusinessNavSlotOption(
+      tabIndex: 14,
+      label: 'Social',
+      icon: CupertinoIcons.bubble_left_bubble_right,
+      activeIcon: CupertinoIcons.bubble_left_bubble_right_fill,
+    ),
   ];
 
   static BusinessNavSlotOption byTabIndex(
@@ -202,6 +213,90 @@ class BusinessNavSlotOption {
       if (opt.tabIndex == fallbackIndex) return opt;
     }
     return customizableModules[1];
+  }
+}
+
+/// Konfigurasi identitas terverifikasi & tampilan custom postingan Business Mode di Social Coffee.
+class BusinessSocialProfileConfig {
+  final bool verifiedEnabled;
+  final String verifiedBadgeTier;
+  final String customBadgeLabel;
+  final String postCardTheme;
+  final String customTagline;
+  final String postCtaType;
+
+  const BusinessSocialProfileConfig({
+    this.verifiedEnabled = true,
+    this.verifiedBadgeTier = 'official_cafe',
+    this.customBadgeLabel = 'Official Cafe',
+    this.postCardTheme = 'warm_gold',
+    this.customTagline = 'Brewed Fresh Daily • Slow Bar & Specialty',
+    this.postCtaType = 'cafe_profile',
+  });
+
+  String get effectiveBadgeLabel {
+    final trimmed = customBadgeLabel.trim();
+    if (trimmed.isNotEmpty) return trimmed;
+    switch (verifiedBadgeTier) {
+      case 'certified_roastery':
+        return 'Verified Roastery';
+      case 'slow_bar_partner':
+        return 'Slow Bar Partner';
+      case 'coffee_labs_verified':
+        return 'Coffee Labs Verified';
+      case 'official_cafe':
+      default:
+        return 'Official Cafe';
+    }
+  }
+
+  BusinessSocialProfileConfig copyWith({
+    bool? verifiedEnabled,
+    String? verifiedBadgeTier,
+    String? customBadgeLabel,
+    String? postCardTheme,
+    String? customTagline,
+    String? postCtaType,
+  }) {
+    return BusinessSocialProfileConfig(
+      verifiedEnabled: verifiedEnabled ?? this.verifiedEnabled,
+      verifiedBadgeTier: verifiedBadgeTier ?? this.verifiedBadgeTier,
+      customBadgeLabel: customBadgeLabel ?? this.customBadgeLabel,
+      postCardTheme: postCardTheme ?? this.postCardTheme,
+      customTagline: customTagline ?? this.customTagline,
+      postCtaType: postCtaType ?? this.postCtaType,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'verifiedEnabled': verifiedEnabled,
+        'verifiedBadgeTier': verifiedBadgeTier,
+        'customBadgeLabel': customBadgeLabel,
+        'postCardTheme': postCardTheme,
+        'customTagline': customTagline,
+        'postCtaType': postCtaType,
+      };
+
+  factory BusinessSocialProfileConfig.fromJson(Map<String, dynamic>? json) {
+    if (json == null) return const BusinessSocialProfileConfig();
+    return BusinessSocialProfileConfig(
+      verifiedEnabled: json['verifiedEnabled'] != false,
+      verifiedBadgeTier:
+          json['verifiedBadgeTier']?.toString().trim().isNotEmpty == true
+              ? json['verifiedBadgeTier'].toString().trim()
+              : 'official_cafe',
+      customBadgeLabel:
+          json['customBadgeLabel']?.toString() ?? 'Official Cafe',
+      postCardTheme:
+          json['postCardTheme']?.toString().trim().isNotEmpty == true
+              ? json['postCardTheme'].toString().trim()
+              : 'warm_gold',
+      customTagline: json['customTagline']?.toString() ??
+          'Brewed Fresh Daily • Slow Bar & Specialty',
+      postCtaType: json['postCtaType']?.toString().trim().isNotEmpty == true
+          ? json['postCtaType'].toString().trim()
+          : 'cafe_profile',
+    );
   }
 }
 
@@ -268,6 +363,10 @@ class BusinessEnterpriseSettings {
   final int navSlotLeftIndex;
   final int navSlotCenterIndex;
   final int navSlotRightIndex;
+  final String financePasswordHash;
+  final String financePasswordHint;
+  final bool maskHomeKpiByDefault;
+  final BusinessSocialProfileConfig socialProfile;
 
   const BusinessEnterpriseSettings({
     this.dailyTargetRp = 2000000,
@@ -301,7 +400,23 @@ class BusinessEnterpriseSettings {
     this.navSlotLeftIndex = 1,
     this.navSlotCenterIndex = 2,
     this.navSlotRightIndex = 3,
+    this.financePasswordHash = '',
+    this.financePasswordHint = '',
+    this.maskHomeKpiByDefault = true,
+    this.socialProfile = const BusinessSocialProfileConfig(),
   });
+
+  bool get hasFinancePassword => financePasswordHash.trim().isNotEmpty;
+
+  static String hashFinancePassword(String rawPassword) {
+    final normalized = 'coffeelabs_owner_fin_v1:${rawPassword.trim()}';
+    return sha256.convert(utf8.encode(normalized)).toString();
+  }
+
+  bool verifyFinancePassword(String candidate) {
+    if (!hasFinancePassword) return false;
+    return hashFinancePassword(candidate) == financePasswordHash;
+  }
 
   List<String> get availableMenuCategories {
     final seen = <String>{};
@@ -355,6 +470,10 @@ class BusinessEnterpriseSettings {
     int? navSlotLeftIndex,
     int? navSlotCenterIndex,
     int? navSlotRightIndex,
+    String? financePasswordHash,
+    String? financePasswordHint,
+    bool? maskHomeKpiByDefault,
+    BusinessSocialProfileConfig? socialProfile,
   }) {
     return BusinessEnterpriseSettings(
       dailyTargetRp: dailyTargetRp ?? this.dailyTargetRp,
@@ -399,6 +518,10 @@ class BusinessEnterpriseSettings {
         navSlotRightIndex ?? this.navSlotRightIndex,
         3,
       ),
+      financePasswordHash: financePasswordHash ?? this.financePasswordHash,
+      financePasswordHint: financePasswordHint ?? this.financePasswordHint,
+      maskHomeKpiByDefault: maskHomeKpiByDefault ?? this.maskHomeKpiByDefault,
+      socialProfile: socialProfile ?? this.socialProfile,
     );
   }
 
@@ -434,6 +557,10 @@ class BusinessEnterpriseSettings {
         'navSlotLeftIndex': navSlotLeftIndex,
         'navSlotCenterIndex': navSlotCenterIndex,
         'navSlotRightIndex': navSlotRightIndex,
+        'financePasswordHash': financePasswordHash,
+        'financePasswordHint': financePasswordHint,
+        'maskHomeKpiByDefault': maskHomeKpiByDefault,
+        'socialProfile': socialProfile.toJson(),
       };
 
   static T _parseEnum<T extends Enum>(
@@ -529,6 +656,14 @@ class BusinessEnterpriseSettings {
         (json['navSlotRightIndex'] as num?)?.toInt() ?? 3,
         3,
       ),
+      financePasswordHash: json['financePasswordHash']?.toString() ?? '',
+      financePasswordHint: json['financePasswordHint']?.toString() ?? '',
+      maskHomeKpiByDefault: json['maskHomeKpiByDefault'] != false,
+      socialProfile: json['socialProfile'] is Map
+          ? BusinessSocialProfileConfig.fromJson(
+              Map<String, dynamic>.from(json['socialProfile'] as Map),
+            )
+          : const BusinessSocialProfileConfig(),
     );
   }
 }

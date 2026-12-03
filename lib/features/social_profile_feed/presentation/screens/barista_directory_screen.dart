@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/entitlements/entitlement_matrix.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../notifications/presentation/widgets/notification_bell_button.dart';
+import '../../../pro_studio/presentation/widgets/social_identity_avatar_and_badge.dart';
 import '../../data/services/social_profile_api_service.dart';
 import '../../domain/models/social_profile_models.dart';
 import '../../domain/models/social_thread_models.dart';
@@ -136,7 +139,7 @@ class _BaristaDirectoryScreenState
             controller: _searchCtrl,
             onChanged: _onSearchChanged,
             decoration: InputDecoration(
-              hintText: 'Cari barista, @username, atau rank...',
+              hintText: 'Cari nama barista, @username, ID (CFL-...), atau rank...',
               prefixIcon: const Icon(CupertinoIcons.search),
               suffixIcon: _searchCtrl.text.isNotEmpty
                   ? IconButton(
@@ -382,13 +385,15 @@ class _DirectoryBaristaCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brew = entry.recentBrewSnapshot;
+    final tier = EntitlementMatrix.parseTier(rawTier: entry.accountTier);
+    final baristaId = SocialProfileApiService.formatBaristaId(entry.userId);
 
     return Material(
       color: AppTheme.surfaceWhite,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: () => context.push(
-          '/social/profile/${Uri.encodeComponent(entry.username)}',
+          '/social/profile/${Uri.encodeComponent(entry.userId.isNotEmpty ? entry.userId : entry.username)}',
         ),
         borderRadius: BorderRadius.circular(16),
         child: Container(
@@ -435,6 +440,10 @@ class _DirectoryBaristaCard extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            if (tier != AccountTier.trial) ...[
+                              const SizedBox(width: 4),
+                              SocialVerifiedBadgeIcon(tier: tier, size: 14),
+                            ],
                             const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -460,15 +469,55 @@ class _DirectoryBaristaCard extends StatelessWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '@${entry.username} • ${entry.followersCount} followers • ${entry.totalThreadsCount} thread',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            color: AppTheme.textMuted,
-                          ),
+                        const SizedBox(height: 3),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              '@${entry.username} • ${entry.followersCount} followers • ${entry.totalThreadsCount} thread',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: AppTheme.textMuted,
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () {
+                                Clipboard.setData(ClipboardData(text: baristaId));
+                                HapticFeedback.selectionClick();
+                                ScaffoldMessenger.of(context)
+                                  ..clearSnackBars()
+                                  ..showSnackBar(
+                                    SnackBar(
+                                      content: Text('ID Barista $baristaId disalin'),
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.bgCream,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: AppTheme.borderWarm),
+                                ),
+                                child: Text(
+                                  'ID: $baristaId',
+                                  style: const TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.primaryBrown,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

@@ -404,6 +404,33 @@ class _BusinessModuleGlyphPainter extends CustomPainter {
         canvas.drawRRect(door, fill);
         canvas.drawRRect(door, thinStroke);
 
+      case 'social_coffee':
+        // Feed speech bubble + verified check badge
+        final bubble = RRect.fromRectAndRadius(
+          const Rect.fromLTWH(3.4, 4.2, 15.2, 12.0),
+          const Radius.circular(3.8),
+        );
+        canvas.drawRRect(bubble, fill);
+        canvas.drawRRect(bubble, stroke);
+        canvas.drawLine(const Offset(6.8, 8.8), const Offset(13.2, 8.8), thinStroke);
+        canvas.drawLine(const Offset(6.8, 12.2), const Offset(11.0, 12.2), thinStroke);
+
+        final tail = Path()
+          ..moveTo(6.2, 16.2)
+          ..lineTo(5.2, 20.0)
+          ..lineTo(10.0, 16.2)
+          ..close();
+        canvas.drawPath(tail, fill);
+        canvas.drawPath(tail, stroke);
+
+        canvas.drawCircle(const Offset(17.8, 17.0), 4.0, fill);
+        canvas.drawCircle(const Offset(17.8, 17.0), 4.0, stroke);
+        final sealChk = Path()
+          ..moveTo(16.0, 17.1)
+          ..lineTo(17.2, 18.3)
+          ..lineTo(19.6, 15.8);
+        canvas.drawPath(sealChk, thinStroke);
+
       case 'settings_staff':
       default:
         // Precision precision gear ring + control sliders dot

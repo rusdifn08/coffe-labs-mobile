@@ -1,11 +1,17 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import '../../../core/router/app_router.dart';
 import '../../../models/business_pos_models.dart';
+import '../../../providers/workspace_mode_provider.dart';
 import '../../../services/app_update_service.dart';
 import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
+import '../../business_security/models/business_security_models.dart';
+import '../../business_security/screens/business_security_settings_screen.dart';
+import '../../business_security/services/business_security_service.dart';
 import '../../qris_billing/domain/services/emvco_qris_converter.dart';
 import '../models/business_enterprise_models.dart';
 import '../providers/business_enterprise_provider.dart';
@@ -34,6 +40,7 @@ class _BusinessSettingsScreenState
     extends ConsumerState<BusinessSettingsScreen> {
   BusinessStoreConfig _config = BusinessStoreConfig.defaultBarConfig();
   List<BusinessMenuItem> _menuItems = [];
+  BusinessSecurityConfig _securityConfig = const BusinessSecurityConfig();
   bool _isLoading = true;
 
   @override
@@ -41,6 +48,7 @@ class _BusinessSettingsScreenState
     super.initState();
     BusinessPosApiService.storeConfigChangeNotifier.addListener(_onExternalUpdate);
     BusinessPosApiService.menuChangeNotifier.addListener(_onExternalUpdate);
+    BusinessSecurityService.changeNotifier.addListener(_onSecurityUpdated);
     _loadSettings();
   }
 
@@ -48,11 +56,17 @@ class _BusinessSettingsScreenState
   void dispose() {
     BusinessPosApiService.storeConfigChangeNotifier.removeListener(_onExternalUpdate);
     BusinessPosApiService.menuChangeNotifier.removeListener(_onExternalUpdate);
+    BusinessSecurityService.changeNotifier.removeListener(_onSecurityUpdated);
     super.dispose();
   }
 
   void _onExternalUpdate() {
     _loadSettings(silent: true);
+  }
+
+  Future<void> _onSecurityUpdated() async {
+    final sec = await BusinessSecurityService.loadConfig();
+    if (mounted) setState(() => _securityConfig = sec);
   }
 
   Future<void> _loadSettings({bool silent = false}) async {
@@ -61,10 +75,12 @@ class _BusinessSettingsScreenState
     }
     final conf = await BusinessPosApiService.fetchStoreConfig();
     final items = await BusinessPosApiService.fetchMenuList();
+    final sec = await BusinessSecurityService.loadConfig();
     if (mounted) {
       setState(() {
         if (conf != null) _config = conf;
         _menuItems = items;
+        _securityConfig = sec;
         _isLoading = false;
       });
     }
@@ -410,7 +426,16 @@ class _BusinessSettingsScreenState
                   ent.settings.copyWith(activeBaristaName: name),
                 ),
                 onDeleted: canDelete
-                    ? () => notifier.removeBaristaFromRoster(name)
+                    ? () async {
+                        final verified =
+                            await BusinessSecurityService.guardScope(
+                          context,
+                          scope: SecurityScope.deleteData,
+                          actionLabel: 'Hapus Barista "$name"',
+                        );
+                        if (!verified) return;
+                        notifier.removeBaristaFromRoster(name);
+                      }
                     : null,
                 deleteIconColor: active ? Colors.white70 : BusinessTheme.textMuted,
               );
@@ -1170,6 +1195,50 @@ class _BusinessSettingsScreenState
         onTap: () => showBusinessNavbarCustomizerSheet(context),
       ),
       _SettingsActionCardButton(
+        key: const Key('settings_finance_password_card'),
+        icon: CupertinoIcons.lock_shield_fill,
+        accent: _securityConfig.isActive
+            ? BusinessTheme.statusSuccess
+            : const Color(0xFF0F766E),
+        title: 'Keamanan Mode, Keuangan & Hapus',
+        subtitle: _securityConfig.isActive
+            ? 'Aktif (${_securityConfig.method.label}) • ${_securityConfig.activeProtectedScopeCount} proteksi${s.maskHomeKpiByDefault ? ' • Omset ***' : ''}'
+            : 'Atur PIN, Password atau Pola untuk Mode, Keuangan & Hapus Data',
+        badgeText: _securityConfig.isActive
+            ? _securityConfig.method.label
+            : 'Atur',
+        onTap: () => BusinessSecuritySettingsScreen.openProtected(context),
+      ),
+      _SettingsActionCardButton(
+        key: const Key('settings_switch_personal_btn'),
+        icon: CupertinoIcons.person_crop_circle_fill,
+        accent: BusinessTheme.espressoPrimary,
+        title: 'Kembali ke Mode Personal',
+        subtitle: 'Beralih ke Mode Brewer / Home & Social Coffee pribadi',
+        badgeText: 'Mode Personal',
+        onTap: () async {
+          if (widget.onSwitchToPersonal != null) {
+            widget.onSwitchToPersonal!.call();
+            return;
+          }
+          final verified = await BusinessSecurityService.guardScope(
+            context,
+            scope: SecurityScope.exitToPersonalMode,
+          );
+          if (!verified || !mounted) return;
+          await ref
+              .read(workspaceModeProvider.notifier)
+              .forceSetMode(WorkspaceMode.personalBrewer);
+          if (!mounted) return;
+          final rootNav = Navigator.of(context, rootNavigator: true);
+          if (rootNav.canPop()) {
+            rootNav.pop();
+            return;
+          }
+          GoRouter.maybeOf(context)?.go(AppRoutes.home);
+        },
+      ),
+      _SettingsActionCardButton(
         icon: CupertinoIcons.printer_fill,
         accent: BusinessTheme.goldAccent,
         title: 'Test Print Struk 58mm',
@@ -1288,6 +1357,7 @@ class _SettingsActionCardButton extends StatelessWidget {
   final VoidCallback onTap;
 
   const _SettingsActionCardButton({
+    super.key,
     required this.icon,
     required this.accent,
     required this.title,

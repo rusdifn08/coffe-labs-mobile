@@ -118,10 +118,11 @@ void main() {
         expect(BusinessTheme.bgDark.computeLuminance(), greaterThan(0.75));
         expect(find.byKey(const Key('biz_sidebar_collapse_btn')), findsOneWidget);
 
-        // Clean non-rusdifn08 account shows Rp 0 and 0 Order
-        expect(find.text('Rp 0'), findsOneWidget);
-        expect(find.text('0 Order'), findsOneWidget);
-        expect(find.text('0 Cup'), findsOneWidget);
+        // Clean non-rusdifn08 account defaults to masked *** KPI on Home until password unlocked
+        expect(find.text('OMSET HARI INI'), findsOneWidget);
+        expect(find.text('Rp ***'), findsAtLeastNWidgets(2));
+        expect(find.text('*** Order'), findsOneWidget);
+        expect(find.text('*** Cup'), findsOneWidget);
 
         // All 10 compact cards + bespoke custom icons visible in 5x2 on 1 page
         for (final id in BusinessHomeCardPref.defaultModuleOrder) {

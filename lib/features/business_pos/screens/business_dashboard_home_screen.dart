@@ -6,12 +6,16 @@ import '../../../models/business_pos_models.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
+import '../../business_security/models/business_security_models.dart';
+import '../../business_security/screens/business_security_settings_screen.dart';
+import '../../business_security/services/business_security_service.dart';
 import '../../waiter_call/presentation/controllers/waiter_call_controller.dart';
 import '../models/business_enterprise_models.dart';
 import '../models/business_stock_models.dart';
 import '../providers/business_enterprise_provider.dart';
 import '../services/business_stock_service.dart';
 import '../widgets/business_enterprise_feature_card.dart';
+import '../widgets/business_finance_password_dialog.dart';
 import '../widgets/business_home_card_settings_sheet.dart';
 import '../widgets/business_store_profile_dialog.dart';
 import '../widgets/business_svg_icons.dart';
@@ -408,47 +412,84 @@ class _BusinessDashboardHomeScreenState
     required bool isWide,
   }) {
     final s = ent.settings;
+    final masked = ent.isHomeKpiMasked;
     final targetPct = (ent.targetProgress * 100).round();
     final cards = [
       if (s.showKpiOmset)
         _KpiCardData(
           title: 'OMSET HARI INI',
-          value: _formatRp(ent.totalSalesRp),
-          sub: '${ent.totalOrdersCount} transaksi kasir lunas',
-          badge: 'Target $targetPct%',
+          value: masked ? 'Rp ***' : _formatRp(ent.totalSalesRp),
+          sub: masked
+              ? '*** transaksi kasir'
+              : '${ent.totalOrdersCount} transaksi kasir lunas',
+          badge: masked ? 'Target ***%' : 'Target $targetPct%',
           accent: BusinessTheme.goldAccent,
           icon: Icons.payments_rounded,
+          isMasked: masked,
         ),
       if (s.showKpiTransaksi)
         _KpiCardData(
           title: 'Transaksi',
-          value: '${ent.totalOrdersCount} Order',
-          sub: 'Margin ${ent.netMarginPercent.toStringAsFixed(0)}%',
-          badge: 'Lunas',
+          value: masked ? '*** Order' : '${ent.totalOrdersCount} Order',
+          sub: masked ? 'Margin ***%' : 'Margin ${ent.netMarginPercent.toStringAsFixed(0)}%',
+          badge: masked ? 'Terkunci' : 'Lunas',
           accent: BusinessTheme.statusInfo,
           icon: CupertinoIcons.doc_checkmark_fill,
+          isMasked: masked,
         ),
       if (s.showKpiCup)
         _KpiCardData(
           title: 'Cup Kopi',
-          value: '${ent.totalCupsSold} Cup',
-          sub: 'Terjual hari ini',
+          value: masked ? '*** Cup' : '${ent.totalCupsSold} Cup',
+          sub: masked ? 'Terjual *** cup' : 'Terjual hari ini',
           badge: 'Live',
           accent: const Color(0xFF0F766E),
           icon: CupertinoIcons.flame_fill,
+          isMasked: masked,
         ),
       if (s.showKpiRataRata)
         _KpiCardData(
           title: 'Rata-rata',
-          value: _formatCompactK(ent.averageTicketRp),
+          value: masked ? 'Rp ***' : _formatCompactK(ent.averageTicketRp),
           sub: 'Per pelanggan',
-          badge: 'Laba ${_formatCompactK(ent.netProfitRp)}',
+          badge: masked ? 'Laba Rp ***' : 'Laba ${_formatCompactK(ent.netProfitRp)}',
           accent: BusinessTheme.statusSuccess,
           icon: Icons.trending_up_rounded,
+          isMasked: masked,
         ),
     ];
 
     if (cards.isEmpty) return const SizedBox.shrink();
+
+    Future<void> onTapKpiLock() async {
+      if (masked) {
+        final secCfg = await BusinessSecurityService.loadConfig();
+        if (!mounted) return;
+        if (secCfg.isScopeProtected(SecurityScope.financeAccess)) {
+          final ok = await BusinessSecurityService.guardScope(
+            context,
+            scope: SecurityScope.financeAccess,
+            actionLabel: 'Buka Angka Omset & KPI',
+            detailText:
+                'Masukkan kredensial keamanan untuk menampilkan nominal omset, transaksi & laba.',
+          );
+          if (ok && mounted) {
+            ref
+                .read(businessEnterpriseProvider.notifier)
+                .unlockFinanceVaultWithSecurity();
+          }
+          return;
+        }
+        await BusinessFinancePasswordDialog.showUnlockDialog(
+          context,
+          ref,
+          title: 'Buka Angka Omset & KPI',
+          subtitle: 'Masukkan password owner untuk melihat nominal omset, transaksi & laba.',
+        );
+      } else {
+        ref.read(businessEnterpriseProvider.notifier).lockFinanceVault();
+      }
+    }
 
     if (isWide) {
       return Row(
@@ -456,7 +497,10 @@ class _BusinessDashboardHomeScreenState
           return Expanded(
             child: Padding(
               padding: EdgeInsets.only(right: i == cards.length - 1 ? 0 : 10),
-              child: _buildSingleKpiCard(cards[i]),
+              child: _buildSingleKpiCard(
+                cards[i],
+                onTap: cards[i].isMasked ? onTapKpiLock : null,
+              ),
             ),
           );
         }),
@@ -473,12 +517,15 @@ class _BusinessDashboardHomeScreenState
         mainAxisSpacing: 10,
       ),
       itemCount: cards.length,
-      itemBuilder: (_, i) => _buildSingleKpiCard(cards[i]),
+      itemBuilder: (_, i) => _buildSingleKpiCard(
+        cards[i],
+        onTap: cards[i].isMasked ? onTapKpiLock : null,
+      ),
     );
   }
 
-  Widget _buildSingleKpiCard(_KpiCardData d) {
-    return Container(
+  Widget _buildSingleKpiCard(_KpiCardData d, {VoidCallback? onTap}) {
+    final content = Container(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
       decoration: BusinessTheme.cardDecoration(borderRadius: 16),
       child: Column(
@@ -508,6 +555,12 @@ class _BusinessDashboardHomeScreenState
                   ),
                 ),
               ),
+              if (d.isMasked)
+                const Icon(
+                  CupertinoIcons.lock_fill,
+                  size: 11,
+                  color: BusinessTheme.goldAccent,
+                ),
             ],
           ),
           const SizedBox(height: 4),
@@ -565,6 +618,15 @@ class _BusinessDashboardHomeScreenState
         ],
       ),
     );
+    if (onTap == null) return content;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: content,
+      ),
+    );
   }
 
   Widget _buildFeatureSectionHeader(BusinessEnterpriseState ent) {
@@ -573,9 +635,108 @@ class _BusinessDashboardHomeScreenState
             ent.settings.showKpiTransaksi ||
             ent.settings.showKpiCup ||
             ent.settings.showKpiRataRata);
+    final isMasked = ent.isHomeKpiMasked;
     final actionButtons = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        Tooltip(
+          message: isMasked
+              ? 'Buka angka Omset (***) dengan Password'
+              : 'Sensor angka Omset menjadi ***',
+          child: InkWell(
+            key: const Key('biz_home_privacy_lock_btn'),
+            onTap: () async {
+              final secCfg = await BusinessSecurityService.loadConfig();
+              if (!mounted) return;
+              if (isMasked) {
+                if (secCfg.isScopeProtected(SecurityScope.financeAccess)) {
+                  final ok = await BusinessSecurityService.guardScope(
+                    context,
+                    scope: SecurityScope.financeAccess,
+                    actionLabel: 'Buka Angka Omset & KPI',
+                    detailText:
+                        'Masukkan kredensial keamanan untuk menampilkan angka omset.',
+                  );
+                  if (ok && mounted) {
+                    ref
+                        .read(businessEnterpriseProvider.notifier)
+                        .unlockFinanceVaultWithSecurity();
+                  }
+                  return;
+                }
+                await BusinessFinancePasswordDialog.showUnlockDialog(
+                  context,
+                  ref,
+                  title: 'Buka Angka Omset & KPI',
+                  subtitle: 'Masukkan password owner untuk menampilkan angka omset.',
+                );
+              } else {
+                if (!secCfg.isScopeProtected(SecurityScope.financeAccess) &&
+                    !ent.settings.hasFinancePassword) {
+                  await BusinessSecuritySettingsScreen.openProtected(context);
+                  if (mounted) {
+                    final latestSec =
+                        await BusinessSecurityService.loadConfig();
+                    if (latestSec.isScopeProtected(SecurityScope.financeAccess)) {
+                      ref
+                          .read(businessEnterpriseProvider.notifier)
+                          .lockFinanceVault();
+                    }
+                  }
+                } else {
+                  final nextSettings = ent.settings.maskHomeKpiByDefault
+                      ? ent.settings
+                      : ent.settings.copyWith(maskHomeKpiByDefault: true);
+                  if (nextSettings != ent.settings) {
+                    await ref
+                        .read(businessEnterpriseProvider.notifier)
+                        .updateSettings(nextSettings);
+                  }
+                  ref.read(businessEnterpriseProvider.notifier).lockFinanceVault();
+                }
+              }
+            },
+            borderRadius: BorderRadius.circular(11),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+              decoration: BoxDecoration(
+                color: isMasked
+                    ? BusinessTheme.goldAccent.withValues(alpha: 0.14)
+                    : BusinessTheme.cardBg,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: isMasked
+                      ? BusinessTheme.goldAccent
+                      : BusinessTheme.borderSubtle,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isMasked ? CupertinoIcons.lock_fill : CupertinoIcons.lock_open,
+                    size: 14,
+                    color: isMasked
+                        ? BusinessTheme.goldAccent
+                        : BusinessTheme.espressoPrimary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    isMasked ? 'Buka ***' : 'Kunci ***',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      color: isMasked
+                          ? BusinessTheme.espressoPrimary
+                          : BusinessTheme.textLight,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
         Tooltip(
           message: kpiShown ? 'Sembunyikan Card Omset/KPI' : 'Tampilkan Card Omset/KPI',
           child: InkWell(
@@ -851,14 +1012,17 @@ class _BusinessDashboardHomeScreenState
         actionLabel = 'Atur Radar Kedai';
         break;
       case 'finance_report':
-        statusBadge = ent.totalSalesRp > 0
-            ? '${ent.netMarginPercent.toStringAsFixed(0)}% Margin'
-            : 'P&L + Jam';
+        final finMasked = ent.isHomeKpiMasked;
+        statusBadge = finMasked
+            ? 'Terkunci'
+            : (ent.totalSalesRp > 0
+                ? '${ent.netMarginPercent.toStringAsFixed(0)}% Margin'
+                : 'P&L + Jam');
         statusColor = BusinessTheme.statusSuccess;
         m1Label = 'Laba';
-        m1Val = _formatCompactK(ent.netProfitRp);
+        m1Val = finMasked ? 'Rp ***' : _formatCompactK(ent.netProfitRp);
         m2Label = 'OpEx';
-        m2Val = _formatCompactK(ent.totalExpensesRp);
+        m2Val = finMasked ? 'Rp ***' : _formatCompactK(ent.totalExpensesRp);
         actionLabel = 'Laporan & Jam Sibuk';
         break;
       case 'stock_opname':
@@ -902,6 +1066,16 @@ class _BusinessDashboardHomeScreenState
         m2Label = 'Order';
         m2Val = 'Online';
         actionLabel = 'Kelola Seller Hub';
+        break;
+      case 'social_coffee':
+        final social = ent.settings.socialProfile;
+        statusBadge = social.verifiedEnabled ? 'Verified' : 'Standard';
+        statusColor = const Color(0xFFD97706);
+        m1Label = 'Identitas';
+        m1Val = social.verifiedEnabled ? social.effectiveBadgeLabel : 'Reguler';
+        m2Label = 'Tema Card';
+        m2Val = social.postCardTheme.replaceAll('_', ' ').toUpperCase();
+        actionLabel = 'Buka Social Coffee';
         break;
       case 'settings_staff':
         statusBadge = '${ent.settings.baristaRoster.length} Staff';
@@ -1167,7 +1341,9 @@ class _BusinessDashboardHomeScreenState
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      '${it.cups} cup · ${_formatCompactK(it.revenueRp)}',
+                      ent.isHomeKpiMasked
+                          ? '${it.cups} cup · Rp ***'
+                          : '${it.cups} cup · ${_formatCompactK(it.revenueRp)}',
                       style: const TextStyle(
                         color: BusinessTheme.goldAccent,
                         fontSize: 11,
@@ -1278,6 +1454,7 @@ class _KpiCardData {
   final String badge;
   final Color accent;
   final IconData icon;
+  final bool isMasked;
 
   const _KpiCardData({
     required this.title,
@@ -1286,5 +1463,6 @@ class _KpiCardData {
     required this.badge,
     required this.accent,
     required this.icon,
+    this.isMasked = false,
   });
 }

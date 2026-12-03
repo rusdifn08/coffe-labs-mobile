@@ -167,7 +167,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Beralih Workspace'), findsNothing);
-        expect(find.text('Kembali ke Mode Personal'), findsNothing);
+        expect(find.byKey(const Key('settings_switch_personal_btn')), findsOneWidget);
         expect(find.byType(BackButton), findsNothing);
         expect(find.byIcon(CupertinoIcons.back), findsNothing);
         expect(find.text('QRIS KAFE (STATIS → DINAMIS OTOMATIS)'), findsOneWidget);

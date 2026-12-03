@@ -117,6 +117,11 @@ class SocialService {
     required String content,
     Map<String, dynamic>? recipeSnapshot,
     List<String>? tags,
+    BusinessPostMeta? businessMeta,
+    String? authorName,
+    String? authorAvatar,
+    String? authorRole,
+    String? authorTier,
   }) async {
     final fields = <String, String?>{'Postingan': content};
     if (tags != null && tags.isNotEmpty) {
@@ -129,16 +134,30 @@ class SocialService {
 
     final baseUrl = await AuthService.getBaseUrl();
     final token = await AuthService.getToken();
-    final username = await _getCurrentUsername();
-    final avatar = await ProfileService.getUserImagePath();
+    final currentUser = await AuthService.getCurrentUser();
+    final fallbackUsername = await _getCurrentUsername();
+    final finalAuthorName =
+        (authorName != null && authorName.trim().isNotEmpty)
+            ? authorName.trim()
+            : fallbackUsername;
+    final avatar = (authorAvatar != null && authorAvatar.trim().isNotEmpty)
+        ? authorAvatar.trim()
+        : await ProfileService.getUserImagePath();
+    final finalRole = (authorRole != null && authorRole.trim().isNotEmpty)
+        ? authorRole.trim()
+        : (businessMeta != null ? businessMeta.effectiveBadgeLabel : 'Barista');
+    final finalTier = (authorTier != null && authorTier.trim().isNotEmpty)
+        ? authorTier.trim()
+        : (businessMeta != null ? 'Business' : (currentUser?.tier ?? 'Trial'));
 
     final payload = {
-      'author_name': username,
+      'author_name': finalAuthorName,
       'author_avatar': avatar,
-      'author_role': 'Barista',
+      'author_role': finalRole,
       'content': content.trim(),
       'recipe_snapshot': recipeSnapshot,
       'tags': tags ?? [],
+      if (businessMeta != null) 'business_meta': businessMeta.toJson(),
     };
 
     try {
@@ -158,13 +177,40 @@ class SocialService {
       if (res.statusCode == 201 || res.statusCode == 200) {
         final decoded = json.decode(res.body);
         if (decoded['success'] == true && decoded['data'] != null) {
-          final newPost =
+          final parsed =
               SocialPost.fromJson(decoded['data'] as Map<String, dynamic>);
-          await _upsertInFeedCache(newPost);
+          final enriched = parsed.businessMeta == null && businessMeta != null
+              ? SocialPost(
+                  id: parsed.id,
+                  userId: parsed.userId ?? currentUser?.id,
+                  authorName: parsed.authorName,
+                  authorAvatar: parsed.authorAvatar,
+                  authorRole: parsed.authorRole,
+                  authorTier: finalTier,
+                  customBaristaTitle: finalRole,
+                  businessMeta: businessMeta,
+                  content: parsed.content,
+                  recipeId: parsed.recipeId,
+                  recipeSnapshot: parsed.recipeSnapshot,
+                  likesCount: parsed.likesCount,
+                  commentsCount: parsed.commentsCount,
+                  copiesCount: parsed.copiesCount,
+                  repostsCount: parsed.repostsCount,
+                  tags: parsed.tags,
+                  isLikedByMe: parsed.isLikedByMe,
+                  isRepostedByMe: parsed.isRepostedByMe,
+                  isSavedByMe: parsed.isSavedByMe,
+                  isEdited: parsed.isEdited,
+                  createdAt: parsed.createdAt,
+                  updatedAt: parsed.updatedAt,
+                )
+              : parsed;
+          await _upsertInFeedCache(enriched);
           _notify();
-          return newPost;
+          return enriched;
         }
-      } else if (res.statusCode == 400 || res.statusCode == 422) {
+      } else if ((res.statusCode == 400 || res.statusCode == 422) &&
+          res.body.trim().isNotEmpty) {
         final banStatus = await ModerationStrikeTracker.recordViolation();
         throw ContentModerationException(
           ModerationVerdict.blocked(
@@ -188,9 +234,13 @@ class SocialService {
     // Offline optimistic post
     final offlinePost = SocialPost(
       id: 'local_${DateTime.now().millisecondsSinceEpoch}',
-      authorName: username,
+      userId: currentUser?.id,
+      authorName: finalAuthorName,
       authorAvatar: avatar,
-      authorRole: 'Barista',
+      authorRole: finalRole,
+      authorTier: finalTier,
+      customBaristaTitle: businessMeta != null ? finalRole : null,
+      businessMeta: businessMeta,
       content: content.trim(),
       recipeSnapshot: recipeSnapshot,
       likesCount: 0,
@@ -274,7 +324,8 @@ class SocialService {
             )
             .timeout(const Duration(seconds: 20));
 
-        if (res.statusCode == 400 || res.statusCode == 422) {
+        if ((res.statusCode == 400 || res.statusCode == 422) &&
+            res.body.trim().isNotEmpty) {
           final banStatus = await ModerationStrikeTracker.recordViolation();
           throw ContentModerationException(
             ModerationVerdict.blocked(
@@ -569,7 +620,8 @@ class SocialService {
           _notify();
           return SocialComment.fromJson(decoded['data'] as Map<String, dynamic>);
         }
-      } else if (res.statusCode == 400 || res.statusCode == 422) {
+      } else if ((res.statusCode == 400 || res.statusCode == 422) &&
+          res.body.trim().isNotEmpty) {
         final banStatus = await ModerationStrikeTracker.recordViolation();
         throw ContentModerationException(
           ModerationVerdict.blocked(

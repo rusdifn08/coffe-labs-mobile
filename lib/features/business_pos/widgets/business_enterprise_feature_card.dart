@@ -84,6 +84,13 @@ class BusinessModuleMeta {
       targetTabIndex: 10,
     ),
     BusinessModuleMeta(
+      id: 'social_coffee',
+      title: 'Social Coffee',
+      defaultSubtitle: 'Posting feed terverifikasi, branding kafe & cari barista',
+      icon: CupertinoIcons.bubble_left_bubble_right_fill,
+      targetTabIndex: 14,
+    ),
+    BusinessModuleMeta(
       id: 'settings_staff',
       title: 'Pengaturan & Staff',
       defaultSubtitle: 'Target omset, pajak PB1 & roster barista',

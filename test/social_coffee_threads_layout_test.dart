@@ -290,7 +290,7 @@ void main() {
       expect(roleRect.top, greaterThanOrEqualTo(authorRect.bottom - 1));
       expect(find.text('Lihat 3 balasan'), findsOneWidget);
 
-      await tester.tap(find.text('Resep Kopi'));
+      await tester.tap(find.text('Resep'));
       await tester.pumpAndSettle();
       expect(find.text('Metode Multi-Pour Neo Brew (2026)'), findsOneWidget);
       expect(find.text('Ryan Wibawa'), findsNothing);

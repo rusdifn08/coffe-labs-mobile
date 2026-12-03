@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/app_router.dart';
+import '../../../features/communities/presentation/widgets/community_club_search_sliver.dart';
 import '../../../features/notifications/domain/models/notification_models.dart';
 import '../../../features/notifications/presentation/controllers/notification_center_controller.dart';
 import '../../../features/notifications/presentation/widgets/notification_preferences_sheet.dart';
@@ -86,7 +87,7 @@ class SocialThreadsSearchTab extends StatefulWidget {
 }
 
 class _SocialThreadsSearchTabState extends State<SocialThreadsSearchTab> {
-  int _searchSubTab = 0; // 0: Akun Coffee Labs, 1: Postingan & Jelajah
+  int _searchSubTab = 0; // 0: Akun & ID, 1: Grup & Club, 2: Postingan
   Timer? _debounce;
   String _debouncedAccountQuery = '';
 
@@ -141,8 +142,10 @@ class _SocialThreadsSearchTabState extends State<SocialThreadsSearchTab> {
               controller: widget.searchController,
               searchQuery: widget.searchQuery,
               hintText: _searchSubTab == 0
-                  ? 'Cari akun Coffee Labs, @username, atau barista...'
-                  : 'Cari diskusi, resep, atau topik seduh...',
+                  ? 'Cari nama barista, @username, atau ID (CFL-...)...'
+                  : (_searchSubTab == 1
+                        ? 'Cari nama grup, @slug, tag, atau ID Coffee Club...'
+                        : 'Cari diskusi, resep, atau topik seduh...'),
               onChanged: (val) {
                 widget.onSearchChanged(val);
                 _scheduleDebounce(val);
@@ -166,9 +169,14 @@ class _SocialThreadsSearchTabState extends State<SocialThreadsSearchTab> {
                     onTap: () => setState(() => _searchSubTab = 0),
                   ),
                   _UnderlineSubTab(
-                    label: 'Postingan & Jelajah',
+                    label: 'Grup & Club',
                     selected: _searchSubTab == 1,
                     onTap: () => setState(() => _searchSubTab = 1),
+                  ),
+                  _UnderlineSubTab(
+                    label: 'Postingan & Jelajah',
+                    selected: _searchSubTab == 2,
+                    onTap: () => setState(() => _searchSubTab = 2),
                   ),
                 ],
               ),
@@ -188,7 +196,28 @@ class _SocialThreadsSearchTabState extends State<SocialThreadsSearchTab> {
             fallbackPosts: widget.allPosts,
             hasProviderScope: hasScope,
           )
-        else ...[
+        else if (_searchSubTab == 1) ...[
+          if (hasScope)
+            CommunityClubSearchSliver(
+              searchQuery: _debouncedAccountQuery.isNotEmpty
+                  ? _debouncedAccountQuery
+                  : widget.searchQuery,
+              onResetSearch: () {
+                _debounce?.cancel();
+                setState(() => _debouncedAccountQuery = '');
+                widget.onClearSearch();
+              },
+            )
+          else
+            SliverToBoxAdapter(
+              child: _FlatExploreLinkRow(
+                icon: CupertinoIcons.person_3_fill,
+                title: 'Buka Coffee Club & Grup',
+                subtitle: 'Temukan grup seduh atau buat basecamp baru',
+                onTap: widget.onOpenBasecamp,
+              ),
+            ),
+        ] else ...[
           if (!isSearching)
             SliverToBoxAdapter(
               child: Column(

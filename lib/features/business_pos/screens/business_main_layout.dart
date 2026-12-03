@@ -13,6 +13,8 @@ import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
 import '../../../widgets/notched_nav_bar_painter.dart';
 import '../../business_radar/presentation/screens/business_radar_manager_screen.dart';
+import '../../business_security/models/business_security_models.dart';
+import '../../business_security/services/business_security_service.dart';
 import '../../live_brew/presentation/screens/customer_live_brew_tracker_screen.dart';
 import '../../review_studio/presentation/screens/google_review_qr_studio_screen.dart';
 import '../../seller_store/presentation/screens/seller_store_hub_screen.dart';
@@ -31,6 +33,7 @@ import 'business_display_hub_screen.dart';
 import 'business_finance_screen.dart';
 import 'business_menu_management_screen.dart';
 import 'business_settings_screen.dart';
+import 'business_social_coffee_screen.dart';
 import 'business_stock_opname_screen.dart';
 
 class _TabRebuildNotifier extends ChangeNotifier {
@@ -137,12 +140,31 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
         return const RecipeFeedScreen(isEmbeddedInTab: true);
       case 13:
         return const GoogleReviewQrStudioScreen();
+      case 14:
+        return BusinessSocialCoffeeScreen(
+          onNavigateToTab: _navigateToModuleTab,
+        );
       default:
         return const SizedBox.shrink();
     }
   }
 
-  void _onTabSelected(int index) {
+  Future<void> _onTabSelected(int index) async {
+    if (index == 7 && _currentIndex != 7) {
+      final secCfg = await BusinessSecurityService.loadConfig();
+      if (!mounted) return;
+      if (secCfg.isScopeProtected(SecurityScope.financeAccess)) {
+        final verified = await BusinessSecurityService.guardScope(
+          context,
+          scope: SecurityScope.financeAccess,
+        );
+        if (!verified || !mounted) return;
+        ref
+            .read(businessEnterpriseProvider.notifier)
+            .unlockFinanceVaultWithSecurity();
+      }
+    }
+
     final centerIdx =
         ref.read(businessEnterpriseProvider).settings.navSlotCenterIndex;
     if (index == centerIdx) {
@@ -158,7 +180,7 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
     _tabRebuildNotifier.trigger();
   }
 
-  void _navigateToModuleTab(int index) {
+  Future<void> _navigateToModuleTab(int index) async {
     final mq = MediaQuery.of(context);
     final useSideNav = mq.orientation == Orientation.landscape || mq.size.width >= 750;
     final s = ref.read(businessEnterpriseProvider).settings;
@@ -167,8 +189,23 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
         index == s.navSlotCenterIndex ||
         index == s.navSlotRightIndex;
     if (useSideNav || isNavbarSlot) {
-      _onTabSelected(index);
+      await _onTabSelected(index);
       return;
+    }
+
+    if (index == 7) {
+      final secCfg = await BusinessSecurityService.loadConfig();
+      if (!mounted) return;
+      if (secCfg.isScopeProtected(SecurityScope.financeAccess)) {
+        final verified = await BusinessSecurityService.guardScope(
+          context,
+          scope: SecurityScope.financeAccess,
+        );
+        if (!verified || !mounted) return;
+        ref
+            .read(businessEnterpriseProvider.notifier)
+            .unlockFinanceVaultWithSecurity();
+      }
     }
 
     HapticFeedback.selectionClick();
@@ -202,6 +239,11 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
       case 13:
         page = const GoogleReviewQrStudioScreen();
         break;
+      case 14:
+        page = BusinessSocialCoffeeScreen(
+          onNavigateToTab: _navigateToModuleTab,
+        );
+        break;
       default:
         return;
     }
@@ -213,10 +255,17 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
     }
   }
 
-  void _switchToPersonal() {
-    ref
+  Future<void> _switchToPersonal() async {
+    final verified = await BusinessSecurityService.guardScope(
+      context,
+      scope: SecurityScope.exitToPersonalMode,
+    );
+    if (!verified || !mounted) return;
+
+    await ref
         .read(workspaceModeProvider.notifier)
         .forceSetMode(WorkspaceMode.personalBrewer);
+    if (!mounted) return;
     final rootNav = Navigator.of(context, rootNavigator: true);
     if (rootNav.canPop()) {
       rootNav.pop();
@@ -232,7 +281,7 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
         builder: (_) => ListenableBuilder(
           listenable: _tabRebuildNotifier,
           builder: (_, _) {
-            final allPages = List<Widget>.generate(14, _buildTabPage);
+            final allPages = List<Widget>.generate(15, _buildTabPage);
             final safeIndex = _currentIndex.clamp(0, allPages.length - 1);
             return IndexedStack(
               index: safeIndex,
@@ -490,6 +539,13 @@ class _BusinessMainLayoutState extends ConsumerState<BusinessMainLayout> {
                         icon: CupertinoIcons.book,
                         activeIcon: CupertinoIcons.book_fill,
                         label: 'World Recipes',
+                        isExpanded: showExpanded,
+                      ),
+                      _buildSidebarItem(
+                        index: 14,
+                        icon: CupertinoIcons.bubble_left_bubble_right,
+                        activeIcon: CupertinoIcons.bubble_left_bubble_right_fill,
+                        label: 'Social Coffee',
                         isExpanded: showExpanded,
                       ),
                       const SizedBox(height: 8),

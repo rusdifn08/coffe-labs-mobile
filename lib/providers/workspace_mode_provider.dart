@@ -1,22 +1,70 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../features/business_security/models/business_security_models.dart';
+import '../features/business_security/services/business_security_service.dart';
 import '../models/business_pos_models.dart';
 import '../services/auth_service.dart';
 import '../services/subscription_service.dart';
 
 class WorkspaceModeController extends Notifier<WorkspaceMode> {
+  static const String _persistedModeKey = 'coffeehub_workspace_mode_v1';
+  static WorkspaceMode? cachedMode;
+
   @override
   WorkspaceMode build() {
-    return WorkspaceMode.personalBrewer;
+    return cachedMode ?? WorkspaceMode.personalBrewer;
   }
 
-  /// Beralih mode workspace dengan validasi ketat Business Tier
+  /// Mengecek apakah sesi sebelumnya terakhir berada di Business Mode dan tersimpan persisten.
+  static Future<bool> isPersistedBusinessMode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_persistedModeKey);
+      final isBusiness = saved == 'business';
+      if (isBusiness) {
+        final allowed = await _checkBusinessTierAccess();
+        if (allowed) {
+          cachedMode = WorkspaceMode.business;
+          return true;
+        }
+        await prefs.setString(_persistedModeKey, 'personal');
+      }
+      cachedMode = WorkspaceMode.personalBrewer;
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Mengecek hak akses tier Business secara publik (untuk boot/router).
+  static Future<bool> canEnterBusinessMode() => _checkBusinessTierAccess();
+
+  static Future<void> _persistMode(WorkspaceMode mode) async {
+    cachedMode = mode;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final value =
+          mode == WorkspaceMode.personalBrewer ? 'personal' : 'business';
+      await prefs.setString(_persistedModeKey, value);
+    } catch (_) {
+      // Abaikan kegagalan I/O pada environment widget test / sandbox
+    }
+  }
+
+  /// Beralih mode workspace dengan validasi ketat Business Tier & Keamanan Mode
   Future<bool> requestSwitchMode({
     required WorkspaceMode targetMode,
     required BuildContext context,
   }) async {
     if (targetMode == WorkspaceMode.personalBrewer) {
+      final verified = await BusinessSecurityService.guardScope(
+        context,
+        scope: SecurityScope.exitToPersonalMode,
+      );
+      if (!verified) return false;
       state = WorkspaceMode.personalBrewer;
+      await _persistMode(WorkspaceMode.personalBrewer);
       return true;
     }
 
@@ -29,20 +77,31 @@ class WorkspaceModeController extends Notifier<WorkspaceMode> {
       return false;
     }
 
+    if (!context.mounted) return false;
+    final verified = await BusinessSecurityService.guardScope(
+      context,
+      scope: SecurityScope.enterBusinessMode,
+    );
+    if (!verified) return false;
+
     state = targetMode;
+    await _persistMode(targetMode);
     return true;
   }
 
-  void forceSetMode(WorkspaceMode mode) {
+  Future<void> forceSetMode(WorkspaceMode mode) {
     state = mode;
+    return _persistMode(mode);
   }
 
-  void switchToPersonal() {
+  Future<void> switchToPersonal() {
     state = WorkspaceMode.personalBrewer;
+    return _persistMode(WorkspaceMode.personalBrewer);
   }
 
-  void switchToBusiness() {
+  Future<void> switchToBusiness() {
     state = WorkspaceMode.business;
+    return _persistMode(WorkspaceMode.business);
   }
 
   static Future<bool> _checkBusinessTierAccess() async {

@@ -7,6 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
+import '../../business_security/models/business_security_models.dart';
+import '../../business_security/screens/business_security_settings_screen.dart';
+import '../../business_security/services/business_security_service.dart';
 import '../models/business_enterprise_models.dart';
 import '../providers/business_enterprise_provider.dart';
 import '../services/business_stock_service.dart';
@@ -234,6 +237,49 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
     );
   }
 
+  Future<void> _confirmDeleteFinanceEntry(BusinessFinanceEntry entry) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: BusinessTheme.cardBg,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Text(
+          'Hapus Catatan Pengeluaran?',
+          style: TextStyle(
+            color: BusinessTheme.textLight,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        content: Text(
+          'Catatan "${entry.title}" akan dihapus dari Buku Kas & Profit/Loss.',
+          style: const TextStyle(color: BusinessTheme.textSecondary, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: BusinessTheme.statusDanger,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    final verified = await BusinessSecurityService.guardScope(
+      context,
+      scope: SecurityScope.deleteData,
+      actionLabel: 'Hapus Catatan Keuangan',
+    );
+    if (!verified || !mounted) return;
+    await ref.read(businessEnterpriseProvider.notifier).deleteEntry(entry.id);
+  }
+
   Future<void> _copyOwnerReport() async {
     final notifier = ref.read(businessEnterpriseProvider.notifier);
     final report = notifier.buildOwnerReportText(_storeName);
@@ -248,9 +294,169 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
     }
   }
 
+  final TextEditingController _gatePwdCtrl = TextEditingController();
+  bool _gateObscure = true;
+  String? _gateError;
+
+  @override
+  void dispose() {
+    _gatePwdCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _unlockFinanceScreen() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final ok = await ref
+        .read(businessEnterpriseProvider.notifier)
+        .verifyAndUnlockFinance(_gatePwdCtrl.text);
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _gateError = 'Password owner salah. Silakan coba lagi.');
+      return;
+    }
+    _gatePwdCtrl.clear();
+    setState(() => _gateError = null);
+  }
+
+  Widget _buildFinancePasswordGate(BusinessEnterpriseState state) {
+    final hint = state.settings.financePasswordHint.trim();
+    return Center(
+      key: const Key('finance_password_gate'),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BusinessTheme.cardDecoration(borderRadius: 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 62,
+                  height: 62,
+                  decoration: BoxDecoration(
+                    color: BusinessTheme.goldAccent.withValues(alpha: 0.14),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    CupertinoIcons.lock_shield_fill,
+                    size: 30,
+                    color: BusinessTheme.goldAccent,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const Text(
+                  'Laporan Keuangan Terkunci',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: BusinessTheme.textLight,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Masukkan password keuangan yang telah diatur oleh Owner kafe untuk mengakses P&L, omset, & riwayat kas.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: BusinessTheme.textMuted,
+                    fontSize: 12.5,
+                    height: 1.4,
+                  ),
+                ),
+                if (hint.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: BusinessTheme.bgDark,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: BusinessTheme.borderSubtle),
+                    ),
+                    child: Text(
+                      'Petunjuk: $hint',
+                      style: const TextStyle(
+                        color: BusinessTheme.espressoPrimary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                TextField(
+                  key: const Key('finance_gate_password_input'),
+                  controller: _gatePwdCtrl,
+                  obscureText: _gateObscure,
+                  onSubmitted: (_) => _unlockFinanceScreen(),
+                  decoration: InputDecoration(
+                    labelText: 'Password Keuangan Owner',
+                    filled: true,
+                    fillColor: BusinessTheme.bgDark,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _gateObscure
+                            ? CupertinoIcons.eye
+                            : CupertinoIcons.eye_slash,
+                        size: 18,
+                      ),
+                      onPressed: () =>
+                          setState(() => _gateObscure = !_gateObscure),
+                    ),
+                  ),
+                ),
+                if (_gateError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _gateError!,
+                    style: const TextStyle(
+                      color: BusinessTheme.statusDanger,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    key: const Key('finance_gate_unlock_btn'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: BusinessTheme.espressoPrimary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: _unlockFinanceScreen,
+                    icon: const Icon(CupertinoIcons.lock_open_fill, size: 17),
+                    label: const Text(
+                      'Buka Laporan Keuangan',
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(businessEnterpriseProvider);
+    final locked = state.isFinanceLocked;
     final nf = NumberFormat.currency(
       locale: 'id_ID',
       symbol: 'Rp ',
@@ -297,18 +503,91 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Salin Laporan WA Owner',
-            onPressed: _copyOwnerReport,
+            tooltip: 'Keamanan PIN / Password / Pola',
+            onPressed: () =>
+                BusinessSecuritySettingsScreen.openProtected(context),
             icon: const Icon(
-              Icons.share_rounded,
-              color: BusinessTheme.goldAccent,
+              CupertinoIcons.shield_lefthalf_fill,
+              color: BusinessTheme.espressoPrimary,
             ),
           ),
+          if (!locked && state.settings.hasFinancePassword)
+            IconButton(
+              key: const Key('finance_lock_btn'),
+              tooltip: 'Kunci Laporan Keuangan',
+              onPressed: () =>
+                  ref.read(businessEnterpriseProvider.notifier).lockFinanceVault(),
+              icon: const Icon(
+                CupertinoIcons.lock_fill,
+                color: BusinessTheme.espressoPrimary,
+              ),
+            ),
+          if (!locked)
+            IconButton(
+              tooltip: 'Salin Laporan WA Owner',
+              onPressed: _copyOwnerReport,
+              icon: const Icon(
+                Icons.share_rounded,
+                color: BusinessTheme.goldAccent,
+              ),
+            ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-        children: [
+      body: locked
+          ? _buildFinancePasswordGate(state)
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+              children: [
+                if (!state.settings.hasFinancePassword &&
+                    !(BusinessSecurityService.cachedConfigSync
+                            ?.isScopeProtected(SecurityScope.financeAccess) ??
+                        false))
+                  Container(
+                    key: const Key('finance_setup_lock_banner'),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: BusinessTheme.cardBg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: BusinessTheme.goldAccent.withValues(alpha: 0.4),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          CupertinoIcons.lock_shield_fill,
+                          size: 18,
+                          color: BusinessTheme.goldAccent,
+                        ),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Text(
+                            'Belum ada kunci Keuangan. Pasang PIN, Password, atau Pola Owner?',
+                            style: TextStyle(
+                              color: BusinessTheme.textLight,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton(
+                          onPressed: () =>
+                              BusinessSecuritySettingsScreen.openProtected(
+                            context,
+                          ),
+                          child: const Text(
+                            'Atur Kunci',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
           // Period & Explicit Calendar Date Filter Row
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -864,9 +1143,7 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
                       entry: entry,
                       nf: nf,
                       onDelete: !entry.isIncome
-                          ? () => ref
-                              .read(businessEnterpriseProvider.notifier)
-                              .deleteEntry(entry.id)
+                          ? () => _confirmDeleteFinanceEntry(entry)
                           : null,
                     );
                   },

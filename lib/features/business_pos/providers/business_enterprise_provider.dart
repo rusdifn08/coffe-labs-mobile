@@ -16,6 +16,7 @@ class BusinessEnterpriseState {
   final bool baselineActive;
   final bool isDemoUser;
   final bool loaded;
+  final bool isFinanceUnlocked;
 
   const BusinessEnterpriseState({
     this.settings = const BusinessEnterpriseSettings(),
@@ -25,7 +26,12 @@ class BusinessEnterpriseState {
     this.baselineActive = false,
     this.isDemoUser = false,
     this.loaded = false,
+    this.isFinanceUnlocked = false,
   });
+
+  bool get isHomeKpiMasked => settings.maskHomeKpiByDefault && !isFinanceUnlocked;
+
+  bool get isFinanceLocked => settings.hasFinancePassword && !isFinanceUnlocked;
 
   factory BusinessEnterpriseState.initial() => BusinessEnterpriseState(
         cardPrefs: BusinessHomeCardPref.defaults(),
@@ -335,6 +341,7 @@ class BusinessEnterpriseState {
     bool? baselineActive,
     bool? isDemoUser,
     bool? loaded,
+    bool? isFinanceUnlocked,
   }) {
     return BusinessEnterpriseState(
       settings: settings ?? this.settings,
@@ -344,6 +351,7 @@ class BusinessEnterpriseState {
       baselineActive: baselineActive ?? this.baselineActive,
       isDemoUser: isDemoUser ?? this.isDemoUser,
       loaded: loaded ?? this.loaded,
+      isFinanceUnlocked: isFinanceUnlocked ?? this.isFinanceUnlocked,
     );
   }
 }
@@ -508,6 +516,95 @@ class BusinessEnterpriseNotifier extends Notifier<BusinessEnterpriseState> {
   Future<void> updateSettings(BusinessEnterpriseSettings next) async {
     await _ensureHydrated();
     state = state.copyWith(settings: next);
+    await _persist();
+  }
+
+  Future<void> setFinancePassword({
+    required String password,
+    String hint = '',
+  }) async {
+    final trimmed = password.trim();
+    if (trimmed.length < 4) return;
+    await _ensureHydrated();
+    state = state.copyWith(
+      settings: state.settings.copyWith(
+        financePasswordHash: BusinessEnterpriseSettings.hashFinancePassword(trimmed),
+        financePasswordHint: hint.trim(),
+        maskHomeKpiByDefault: true,
+      ),
+      isFinanceUnlocked: true,
+    );
+    await _persist();
+  }
+
+  Future<bool> verifyAndUnlockFinance(String candidate) async {
+    await _ensureHydrated();
+    if (!state.settings.hasFinancePassword) {
+      state = state.copyWith(isFinanceUnlocked: true);
+      return true;
+    }
+    final valid = state.settings.verifyFinancePassword(candidate);
+    if (valid) {
+      state = state.copyWith(isFinanceUnlocked: true);
+    }
+    return valid;
+  }
+
+  /// Membuka gembok keuangan di sesi aktif setelah terverifikasi oleh BusinessSecurityService.
+  void unlockFinanceVaultWithSecurity() {
+    state = state.copyWith(isFinanceUnlocked: true);
+  }
+
+  Future<bool> changeFinancePassword({
+    required String currentPassword,
+    required String newPassword,
+    String? hint,
+  }) async {
+    await _ensureHydrated();
+    if (state.settings.hasFinancePassword &&
+        !state.settings.verifyFinancePassword(currentPassword)) {
+      return false;
+    }
+    final cleanNew = newPassword.trim();
+    if (cleanNew.length < 4) return false;
+    state = state.copyWith(
+      settings: state.settings.copyWith(
+        financePasswordHash:
+            BusinessEnterpriseSettings.hashFinancePassword(cleanNew),
+        financePasswordHint: hint?.trim() ?? state.settings.financePasswordHint,
+      ),
+      isFinanceUnlocked: true,
+    );
+    await _persist();
+    return true;
+  }
+
+  Future<bool> removeFinancePassword(String currentPassword) async {
+    await _ensureHydrated();
+    if (state.settings.hasFinancePassword &&
+        !state.settings.verifyFinancePassword(currentPassword)) {
+      return false;
+    }
+    state = state.copyWith(
+      settings: state.settings.copyWith(
+        financePasswordHash: '',
+        financePasswordHint: '',
+      ),
+      isFinanceUnlocked: false,
+    );
+    await _persist();
+    return true;
+  }
+
+  void lockFinanceVault() {
+    state = state.copyWith(isFinanceUnlocked: false);
+  }
+
+  Future<void> updateSocialProfile(BusinessSocialProfileConfig next) async {
+    await _ensureHydrated();
+    state = state.copyWith(
+      settings: state.settings.copyWith(socialProfile: next),
+    );
     await _persist();
   }
 

@@ -1,5 +1,78 @@
 import 'dart:convert';
 
+class BusinessPostMeta {
+  final bool isBusinessVerified;
+  final String verifiedBadgeTier;
+  final String customBadgeLabel;
+  final String postCardTheme;
+  final String storeName;
+  final String storeTagline;
+  final String ctaType;
+
+  const BusinessPostMeta({
+    this.isBusinessVerified = true,
+    this.verifiedBadgeTier = 'official_cafe',
+    this.customBadgeLabel = 'Official Cafe',
+    this.postCardTheme = 'warm_gold',
+    this.storeName = '',
+    this.storeTagline = '',
+    this.ctaType = 'cafe_profile',
+  });
+
+  String get effectiveBadgeLabel {
+    final trimmed = customBadgeLabel.trim();
+    if (trimmed.isNotEmpty) return trimmed;
+    switch (verifiedBadgeTier) {
+      case 'certified_roastery':
+        return 'Verified Roastery';
+      case 'slow_bar_partner':
+        return 'Slow Bar Partner';
+      case 'coffee_labs_verified':
+        return 'Coffee Labs Verified';
+      case 'official_cafe':
+      default:
+        return 'Official Cafe';
+    }
+  }
+
+  Map<String, dynamic> toJson() => {
+        'is_business_verified': isBusinessVerified,
+        'verified_badge_tier': verifiedBadgeTier,
+        'custom_badge_label': customBadgeLabel,
+        'post_card_theme': postCardTheme,
+        'store_name': storeName,
+        'store_tagline': storeTagline,
+        'cta_type': ctaType,
+      };
+
+  static BusinessPostMeta? tryParse(dynamic raw) {
+    if (raw == null) return null;
+    Map<String, dynamic>? map;
+    if (raw is Map) {
+      map = Map<String, dynamic>.from(raw);
+    } else if (raw is String && raw.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          map = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+    if (map == null || map.isEmpty) return null;
+    return BusinessPostMeta(
+      isBusinessVerified: map['is_business_verified'] != false,
+      verifiedBadgeTier:
+          (map['verified_badge_tier'] ?? 'official_cafe').toString(),
+      customBadgeLabel:
+          (map['custom_badge_label'] ?? 'Official Cafe').toString(),
+      postCardTheme: (map['post_card_theme'] ?? 'warm_gold').toString(),
+      storeName: (map['store_name'] ?? '').toString(),
+      storeTagline: (map['store_tagline'] ?? '').toString(),
+      ctaType: (map['cta_type'] ?? 'cafe_profile').toString(),
+    );
+  }
+}
+
 class SocialPost {
   final String id;
   final String? userId;
@@ -10,6 +83,7 @@ class SocialPost {
   final String? customBaristaTitle;
   final String customTitleIcon;
   final String profileTheme;
+  final BusinessPostMeta? businessMeta;
   String content;
   final int? recipeId;
   Map<String, dynamic>? recipeSnapshot;
@@ -35,6 +109,7 @@ class SocialPost {
     this.customBaristaTitle,
     this.customTitleIcon = 'sparkles',
     this.profileTheme = 'STANDARD_CREAM',
+    this.businessMeta,
     required this.content,
     this.recipeId,
     this.recipeSnapshot,
@@ -92,6 +167,7 @@ class SocialPost {
       customBaristaTitle: json['custom_barista_title']?.toString(),
       customTitleIcon: (json['custom_title_icon'] ?? 'sparkles').toString(),
       profileTheme: (json['profile_theme'] ?? 'STANDARD_CREAM').toString(),
+      businessMeta: BusinessPostMeta.tryParse(json['business_meta']),
       content: json['content']?.toString() ?? '',
       recipeId: json['recipe_id'] as int?,
       recipeSnapshot: recipeSnap,
@@ -116,6 +192,11 @@ class SocialPost {
       'author_name': authorName,
       'author_avatar': authorAvatar,
       'author_role': authorRole,
+      'author_tier': authorTier,
+      if (customBaristaTitle != null) 'custom_barista_title': customBaristaTitle,
+      'custom_title_icon': customTitleIcon,
+      'profile_theme': profileTheme,
+      if (businessMeta != null) 'business_meta': businessMeta!.toJson(),
       'content': content,
       'recipe_id': recipeId,
       'recipe_snapshot': recipeSnapshot,
