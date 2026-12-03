@@ -61,7 +61,7 @@ class _SocialRecipePickerSheetState extends State<SocialRecipePickerSheet> {
     for (final r in widget.allRecipes) {
       if (r is Map) {
         final map = Map<String, dynamic>.from(r);
-        final isCustom = map['isCustom'] == true || (map['id'] is int && (map['id'] as int) >= 500);
+        final isCustom = map['isCustom'] == true;
         if (isCustom) {
           _myRecipes.add(map);
         } else {

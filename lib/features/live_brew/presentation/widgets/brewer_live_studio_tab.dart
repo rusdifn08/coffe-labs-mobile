@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +8,8 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../../core/utils/external_url_launcher.dart';
 import '../../../../data/roastery_catalog.dart';
+import '../../../../repositories/recipe_repository.dart';
+import '../../../../screens/add_recipe_screen.dart';
 import '../../../../services/seed_data.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../utils/barista_utils.dart';
@@ -39,12 +43,14 @@ class BrewerLiveStudioTab extends ConsumerStatefulWidget {
 class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
   late final Map<String, dynamic> _defaultRecipe;
   late final Map<String, dynamic> _defaultBean;
+  List<Map<String, dynamic>> _catalogRecipes = const [];
   String _selectedSeatZoneFilter = 'Semua';
 
   @override
   void initState() {
     super.initState();
     final recipes = SeedData.getDefaultRecipes();
+    _catalogRecipes = recipes;
     _defaultRecipe = recipes.isNotEmpty
         ? Map<String, dynamic>.from(recipes.first)
         : <String, dynamic>{
@@ -61,6 +67,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
               {'title': 'Ekstraksi Akhir 90ml', 'durationSeconds': 90, 'waterAddedGrams': 90},
             ],
           };
+    Future.microtask(() => _refreshCatalogRecipes(forceRefresh: false));
 
     final roasteries = RoasteryCatalog.list;
     if (roasteries.isNotEmpty) {
@@ -229,12 +236,44 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
     await ctrl.setDraftBean(picked);
   }
 
+  Future<void> _refreshCatalogRecipes({bool forceRefresh = true}) async {
+    try {
+      final repo = ref.read(recipeRepositoryProvider);
+      final all = await repo.getRecipes(forceRefresh: forceRefresh);
+      if (!mounted || all.isEmpty) return;
+      setState(() => _catalogRecipes = all);
+    } catch (_) {}
+  }
+
+  Future<void> _openCreateCustomRecipeFlow() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const AddRecipeScreen()),
+    );
+    await _refreshCatalogRecipes(forceRefresh: true);
+    if (!mounted) return;
+    final customs = SmartBrewTemplateEngine.recommendCatalogRecipes(
+      profile: SmartBrewTemplateProfile.myRecipes,
+      catalog: _catalogRecipes,
+      bean: _effectiveBean(ref.read(liveBrewMirrorProvider)),
+      limit: 6,
+    );
+    if (customs.isNotEmpty) {
+      await ref.read(liveBrewMirrorProvider.notifier).applySmartTemplateProfile(
+            SmartBrewTemplateProfile.myRecipes,
+            fallbackRecipe: customs.first,
+            fallbackBean: _effectiveBean(ref.read(liveBrewMirrorProvider)),
+            catalog: _catalogRecipes,
+          );
+    }
+  }
+
   Future<void> _openRecipePickerSheet(Map<String, dynamic> currentRecipe) async {
     final ctrl = ref.read(liveBrewMirrorProvider.notifier);
     final picked = await WorldRecipeLivePickerSheet.show(
       context,
       selectedTitle: currentRecipe['title']?.toString(),
     );
+    await _refreshCatalogRecipes(forceRefresh: true);
     if (!mounted || picked == null) return;
     await ctrl.setDraftRecipe(picked);
   }
@@ -465,20 +504,23 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
     return result.take(5).toList();
   }
 
-  List<Map<String, dynamic>> _featuredRecipes(Map<String, dynamic> selected) {
-    final all = SeedData.getDefaultRecipes();
-    final result = <Map<String, dynamic>>[];
-    final seenTitles = <String>{};
+  List<Map<String, dynamic>> _featuredRecipes({
+    required Map<String, dynamic> selected,
+    required SmartBrewTemplateProfile profile,
+    required Map<String, dynamic> bean,
+  }) {
+    final recommendations = SmartBrewTemplateEngine.recommendCatalogRecipes(
+      profile: profile,
+      catalog: _catalogRecipes,
+      bean: bean,
+      limit: 6,
+    );
 
-    for (final raw in all) {
-      final map = Map<String, dynamic>.from(raw);
-      final title = (map['title'] ?? '').toString().trim().toLowerCase();
-      if (title.isNotEmpty && seenTitles.add(title)) {
-        result.add(map);
-      }
-      if (result.length >= 5) break;
+    if (profile == SmartBrewTemplateProfile.myRecipes) {
+      return recommendations;
     }
 
+    final result = List<Map<String, dynamic>>.from(recommendations);
     if (result.isEmpty) {
       result.add(Map<String, dynamic>.from(_defaultRecipe));
     }
@@ -488,13 +530,13 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
     final alreadyVisible = result.any(
       (r) => (r['title'] ?? '').toString().trim().toLowerCase() == selectedTitle,
     );
-    if (!alreadyVisible) {
-      result.insert(0, selected);
-      if (result.length > 5) {
+    if (!alreadyVisible && selectedTitle.isNotEmpty) {
+      result.insert(0, Map<String, dynamic>.from(selected));
+      if (result.length > 6) {
         result.removeLast();
       }
     }
-    return result.take(5).toList();
+    return result.take(6).toList();
   }
 
   Future<void> _editGuestNameDialog(
@@ -1882,167 +1924,268 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
     required Map<String, dynamic> selectedRecipe,
     required Map<String, dynamic> selectedBean,
   }) async {
+    await _refreshCatalogRecipes(forceRefresh: false);
+    if (!mounted) return;
+
     final base = state.baseDraftRecipe ?? selectedRecipe;
-    await showModalBottomSheet<void>(
+    final customCount = _catalogRecipes
+        .where(SmartBrewTemplateEngine.isCustomBarRecipe)
+        .length;
+
+    await showDialog<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
       builder: (ctx) => Consumer(
         builder: (_, innerRef, _) {
           final currentProfile = innerRef.watch(
             liveBrewMirrorProvider.select((s) => s.smartTemplateProfile),
           );
-          return SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 20),
+          final screenSize = MediaQuery.of(ctx).size;
+          final maxDialogW = math.min(screenSize.width - 28, 620.0);
+          final threeCols = maxDialogW >= 540;
+          final twoCols = maxDialogW >= 290;
+          final colCount = threeCols ? 3 : (twoCols ? 2 : 1);
+
+          return Dialog(
+            backgroundColor: Colors.white,
+            insetPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: maxDialogW,
+                maxHeight: screenSize.height * 0.86,
+              ),
               child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  twoCols && !threeCols ? 14 : 18,
+                  14,
+                  twoCols && !threeCols ? 14 : 18,
+                  16,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppTheme.borderWarm,
-                          borderRadius: BorderRadius.circular(999),
+                    Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: AppTheme.primaryBrown.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 18,
+                            color: AppTheme.primaryBrown,
+                          ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Smart Resep Template',
-                      style: TextStyle(
-                        color: AppTheme.textDark,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    const Text(
-                      'Pilih 1 preferensi rasa — mesin/alat & resep langsung disesuaikan untuk biji kopi aktif.',
-                      style: TextStyle(
-                        color: AppTheme.textMuted,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    ...SmartBrewTemplateProfile.values.map((profile) {
-                      final isSelected = currentProfile == profile;
-                      final preview = SmartBrewTemplateEngine.apply(
-                        baseRecipe: base,
-                        bean: selectedBean,
-                        profile: profile,
-                      );
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Material(
-                          color: isSelected
-                              ? profile.accentColor.withValues(alpha: 0.08)
-                              : AppTheme.bgCream,
-                          borderRadius: BorderRadius.circular(14),
-                          child: InkWell(
-                            key: Key('live_brew_sheet_tpl_${profile.key}'),
-                            borderRadius: BorderRadius.circular(14),
-                            onTap: () {
-                              ctrl.applySmartTemplateProfile(
-                                profile,
-                                fallbackRecipe: base,
-                                fallbackBean: selectedBean,
-                              );
-                              Navigator.pop(ctx);
-                            },
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: isSelected
-                                      ? profile.accentColor
-                                      : AppTheme.borderWarm,
-                                  width: isSelected ? 1.8 : 1,
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Template Recipe',
+                                style: TextStyle(
+                                  color: AppTheme.textDark,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
                                 ),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        profile.icon,
-                                        size: 16,
-                                        color: profile.accentColor,
+                              Text(
+                                'Pilih 1 dari 6 template — ratusan resep manual brew otomatis disaring',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: AppTheme.textMuted,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Tutup',
+                          onPressed: () => Navigator.pop(ctx),
+                          icon: const Icon(
+                            CupertinoIcons.xmark_circle_fill,
+                            color: AppTheme.textMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    LayoutBuilder(
+                      builder: (_, box) {
+                        const spacing = 8.0;
+                        final cardW =
+                            (box.maxWidth - (spacing * (colCount - 1))) /
+                                colCount;
+                        return Wrap(
+                          spacing: spacing,
+                          runSpacing: spacing,
+                          children: SmartBrewTemplateProfile.values
+                              .map((profile) {
+                            final isSelected = currentProfile == profile;
+                            final isMyRecipes =
+                                profile == SmartBrewTemplateProfile.myRecipes;
+                            final matchedList =
+                                SmartBrewTemplateEngine.recommendCatalogRecipes(
+                              profile: profile,
+                              catalog: _catalogRecipes,
+                              bean: selectedBean,
+                              limit: 6,
+                            );
+                            final sampleBase = matchedList.isNotEmpty
+                                ? matchedList.first
+                                : base;
+                            final preview = SmartBrewTemplateEngine.apply(
+                              baseRecipe: sampleBase,
+                              bean: selectedBean,
+                              profile: profile,
+                            );
+                            final badgeText = isMyRecipes
+                                ? '$customCount Resep Bar'
+                                : '${matchedList.length} Resep Pilihan';
+
+                            return SizedBox(
+                              width: cardW,
+                              child: Material(
+                                color: isSelected
+                                    ? profile.accentColor
+                                        .withValues(alpha: 0.08)
+                                    : const Color(0xFFFDFBF8),
+                                borderRadius: BorderRadius.circular(15),
+                                child: InkWell(
+                                  key: Key(
+                                    'live_brew_sheet_tpl_${profile.key}',
+                                  ),
+                                  borderRadius: BorderRadius.circular(15),
+                                  onTap: () {
+                                    ctrl.applySmartTemplateProfile(
+                                      profile,
+                                      fallbackRecipe: base,
+                                      fallbackBean: selectedBean,
+                                      catalog: _catalogRecipes,
+                                    );
+                                    Navigator.pop(ctx);
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(15),
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? profile.accentColor
+                                            : AppTheme.borderWarm,
+                                        width: isSelected ? 1.8 : 1,
                                       ),
-                                      const SizedBox(width: 7),
-                                      Text(
-                                        profile.labelId,
-                                        style: TextStyle(
-                                          color: profile.accentColor,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w900,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Container(
+                                              width: 28,
+                                              height: 28,
+                                              decoration: BoxDecoration(
+                                                color: profile.accentColor
+                                                    .withValues(alpha: 0.14),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: Icon(
+                                                profile.icon,
+                                                size: 16,
+                                                color: profile.accentColor,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: Text(
+                                                profile.labelId,
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: profile.accentColor,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w900,
+                                                ),
+                                              ),
+                                            ),
+                                            if (isSelected)
+                                              Icon(
+                                                Icons.check_circle_rounded,
+                                                size: 16,
+                                                color: profile.accentColor,
+                                              ),
+                                          ],
                                         ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          '• ${profile.taglineId}',
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          profile.taglineId,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
+                                            color: AppTheme.textDark,
+                                            fontSize: 11.2,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          isMyRecipes
+                                              ? (customCount > 0
+                                                  ? 'Pakai resep racikan custom kedai Anda'
+                                                  : 'Buat resep custom khas bar Anda')
+                                              : '${preview.recommendedMachine} • ${preview.ratioLabel} · ${preview.tunedTempC.round()}°C',
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
                                             color: AppTheme.textMuted,
-                                            fontSize: 11,
+                                            fontSize: 10,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
-                                      ),
-                                      if (isSelected)
-                                        Icon(
-                                          Icons.check_circle_rounded,
-                                          size: 17,
-                                          color: profile.accentColor,
+                                        const SizedBox(height: 6),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: profile.accentColor
+                                                .withValues(alpha: 0.11),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            badgeText,
+                                            style: TextStyle(
+                                              color: profile.accentColor,
+                                              fontSize: 9.8,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
                                         ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    'Mesin/Alat: ${preview.recommendedMachine}',
-                                    style: const TextStyle(
-                                      color: AppTheme.textDark,
-                                      fontSize: 11.4,
-                                      fontWeight: FontWeight.w800,
+                                      ],
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '${preview.tunedDoseG.round()}g : ${preview.tunedWaterMl.round()}ml (${preview.ratioLabel}) · ${preview.tunedTempC.round()}°C · ${preview.recommendedGrind}',
-                                    style: const TextStyle(
-                                      color: AppTheme.primaryBrown,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    preview.adaptationNote,
-                                    style: const TextStyle(
-                                      color: AppTheme.textMuted,
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
+                                ),
                               ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
+                            );
+                          }).toList(),
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -2059,15 +2202,25 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
     required Map<String, dynamic> selectedRecipe,
     required Map<String, dynamic> selectedBean,
   }) {
+    final activeProfile = state.smartTemplateProfile;
     final baseForTuning = state.baseDraftRecipe ?? selectedRecipe;
     final smartResult = SmartBrewTemplateEngine.apply(
       baseRecipe: baseForTuning,
       bean: selectedBean,
-      profile: state.smartTemplateProfile,
+      profile: activeProfile,
     );
-    final recipes = _featuredRecipes(selectedRecipe);
+    final recipes = _featuredRecipes(
+      selected: selectedRecipe,
+      profile: activeProfile,
+      bean: selectedBean,
+    );
     final selectedTitle =
         (selectedRecipe['title'] ?? '').toString().trim().toLowerCase();
+    final isOriginalTemplate =
+        activeProfile == SmartBrewTemplateProfile.original;
+    final showSmartBanner =
+        activeProfile != SmartBrewTemplateProfile.original &&
+        activeProfile != SmartBrewTemplateProfile.myRecipes;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2097,35 +2250,39 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                       selectedBean: selectedBean,
                     ),
                     icon: Icon(
-                      state.smartTemplateProfile.icon,
+                      activeProfile.icon,
                       size: 14,
-                      color: state.smartTemplateProfile.accentColor,
+                      color: activeProfile.accentColor,
                     ),
                     label: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          state.smartTemplateProfile.labelId,
+                          isOriginalTemplate
+                              ? 'Template Recipe'
+                              : activeProfile.labelId,
                           style: TextStyle(
                             fontSize: 11.2,
                             fontWeight: FontWeight.w800,
-                            color: state.smartTemplateProfile.accentColor,
+                            color: activeProfile.accentColor,
                           ),
                         ),
                         const SizedBox(width: 2),
                         Icon(
                           Icons.keyboard_arrow_down_rounded,
                           size: 15,
-                          color: state.smartTemplateProfile.accentColor,
+                          color: activeProfile.accentColor,
                         ),
                       ],
                     ),
                     style: OutlinedButton.styleFrom(
-                      backgroundColor: state.smartTemplateProfile.accentColor
-                          .withValues(alpha: 0.08),
+                      backgroundColor: isOriginalTemplate
+                          ? Colors.white
+                          : activeProfile.accentColor.withValues(alpha: 0.08),
                       side: BorderSide(
-                        color: state.smartTemplateProfile.accentColor
-                            .withValues(alpha: 0.45),
+                        color: isOriginalTemplate
+                            ? AppTheme.borderWarm
+                            : activeProfile.accentColor.withValues(alpha: 0.45),
                       ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -2137,7 +2294,6 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
                   OutlinedButton.icon(
                     key: const Key('live_brew_recipe_more_btn'),
                     onPressed: () => _openRecipePickerSheet(selectedRecipe),
@@ -2165,279 +2321,330 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: SmartBrewTemplateProfile.values.map((profile) {
-              final active = state.smartTemplateProfile == profile;
-              return Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
-                  key: Key('live_brew_tpl_chip_${profile.key}'),
-                  avatar: Icon(
-                    profile.icon,
-                    size: 14,
-                    color: active ? Colors.white : profile.accentColor,
-                  ),
-                  label: Text(profile.labelId),
-                  selected: active,
-                  onSelected: (_) => ctrl.applySmartTemplateProfile(
-                    profile,
-                    fallbackRecipe: baseForTuning,
-                    fallbackBean: selectedBean,
-                  ),
-                  selectedColor: profile.accentColor,
-                  backgroundColor: Colors.white,
-                  side: BorderSide(
-                    color: active ? profile.accentColor : AppTheme.borderWarm,
-                  ),
-                  labelStyle: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    color: active ? Colors.white : AppTheme.textDark,
-                  ),
-                  visualDensity: VisualDensity.compact,
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          key: const Key('live_brew_smart_recommendation_card'),
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: smartResult.profile.accentColor.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(13),
-            border: Border.all(
-              color: smartResult.profile.accentColor.withValues(alpha: 0.28),
+        if (showSmartBanner) ...[
+          const SizedBox(height: 8),
+          Container(
+            key: const Key('live_brew_smart_recommendation_card'),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: smartResult.profile.accentColor.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(
+                color: smartResult.profile.accentColor.withValues(alpha: 0.28),
+              ),
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(
-                    Icons.precision_manufacturing_rounded,
-                    size: 15,
-                    color: smartResult.profile.accentColor,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'Mesin/Alat: ${smartResult.recommendedMachine}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: smartResult.profile.accentColor,
-                        fontSize: 11.6,
-                        fontWeight: FontWeight.w900,
-                      ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.precision_manufacturing_rounded,
+                      size: 15,
+                      color: smartResult.profile.accentColor,
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 3),
-              Text(
-                '${smartResult.beanContextSummary} • ${smartResult.tunedDoseG.round()}g : ${smartResult.tunedWaterMl.round()}ml (${smartResult.ratioLabel}) · ${smartResult.tunedTempC.round()}°C · ${smartResult.recommendedGrind}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppTheme.textDark,
-                  fontSize: 10.8,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                smartResult.adaptationNote,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: AppTheme.textMuted,
-                  fontSize: 10.3,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final cols = constraints.maxWidth >= 900
-                ? 5
-                : (constraints.maxWidth >= 560 ? 3 : 2);
-            return GridView.builder(
-              key: const Key('live_brew_recipe_card_grid'),
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: recipes.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                mainAxisExtent: 158,
-              ),
-              itemBuilder: (context, index) {
-                final item = recipes[index];
-                final title = (item['title'] ?? 'Manual Brew').toString();
-                final isSelected =
-                    title.trim().toLowerCase() == selectedTitle;
-                final displayItem = isSelected ? selectedRecipe : item;
-                final method = (displayItem['method'] ?? 'V60').toString();
-                final dose = displayItem['coffeeWeightGrams'] ?? 15;
-                final water = displayItem['totalWaterWeightGrams'] ?? 225;
-                final temp = displayItem['waterTempCelsius'] ?? 92;
-                final rawAuthor =
-                    (item['author'] ?? item['creatorName'] ?? '').toString();
-                final cleanBrewer = BaristaUtils.cleanName(rawAuthor);
-                final brewerName =
-                    cleanBrewer.isNotEmpty ? cleanBrewer : 'Coffee Labs';
-                final countryCode = BaristaUtils.countryCode(rawAuthor);
-                final brewerPhotoUrl = BaristaUtils.imageUrlFromRecipe(item);
-
-                return Material(
-                  color: isSelected ? const Color(0xFFECFDF5) : Colors.white,
-                  borderRadius: BorderRadius.circular(15),
-                  child: InkWell(
-                    key: Key('live_brew_recipe_card_$index'),
-                    borderRadius: BorderRadius.circular(15),
-                    hoverColor: const Color(0xFFD1FAE5),
-                    onTap: () => ctrl.setDraftRecipe(item),
-                    child: Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(15),
-                        border: Border.all(
-                          color: isSelected
-                              ? const Color(0xFF16A34A)
-                              : AppTheme.borderWarm,
-                          width: isSelected ? 2 : 1,
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Mesin/Alat: ${smartResult.recommendedMachine}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: smartResult.profile.accentColor,
+                          fontSize: 11.4,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? const Color(0xFF16A34A)
-                                            .withValues(alpha: 0.14)
-                                        : const Color(0xFFFEF3C7),
-                                    borderRadius: BorderRadius.circular(7),
-                                  ),
-                                  child: Text(
-                                    method,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 9.8,
-                                      fontWeight: FontWeight.w800,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '${smartResult.beanContextSummary} • ${smartResult.tunedDoseG.round()}g : ${smartResult.tunedWaterMl.round()}ml (${smartResult.ratioLabel}) · ${smartResult.tunedTempC.round()}°C · ${smartResult.recommendedGrind}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppTheme.textDark,
+                    fontSize: 10.6,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  smartResult.adaptationNote,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 10.2,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
+        if (activeProfile == SmartBrewTemplateProfile.myRecipes &&
+            recipes.isEmpty)
+          Container(
+            key: const Key('live_brew_my_recipes_empty_card'),
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.borderWarm),
+            ),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.edit_note_rounded,
+                  size: 32,
+                  color: SmartBrewTemplateProfile.myRecipes.accentColor,
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Belum Ada Resep Saya (Racikan Bar)',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppTheme.textDark,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                const Text(
+                  'Buat resep signature kedai Anda sendiri agar tampil di Template Resep Saya dan Live Brew.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppTheme.textMuted,
+                    fontSize: 11.2,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      key: const Key('live_brew_create_my_recipe_btn'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor:
+                            SmartBrewTemplateProfile.myRecipes.accentColor,
+                      ),
+                      onPressed: _openCreateCustomRecipeFlow,
+                      icon: const Icon(Icons.add_rounded, size: 17),
+                      label: const Text('Buat Resep Sendiri'),
+                    ),
+                    OutlinedButton(
+                      onPressed: () => ctrl.applySmartTemplateProfile(
+                        SmartBrewTemplateProfile.original,
+                        fallbackRecipe: baseForTuning,
+                        fallbackBean: selectedBean,
+                        catalog: _catalogRecipes,
+                      ),
+                      child: const Text('Kembali ke Template'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          )
+        else
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final cols = constraints.maxWidth >= 900
+                  ? 6
+                  : (constraints.maxWidth >= 560 ? 3 : 2);
+              final titleMaxLines = constraints.maxWidth >= 560 ? 3 : 2;
+              final cardExtent = constraints.maxWidth >= 560 ? 176.0 : 168.0;
+
+              return GridView.builder(
+                key: const Key('live_brew_recipe_card_grid'),
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: recipes.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  mainAxisExtent: cardExtent,
+                ),
+                itemBuilder: (context, index) {
+                  final item = recipes[index];
+                  final title = (item['title'] ?? 'Manual Brew').toString();
+                  final isSelected =
+                      title.trim().toLowerCase() == selectedTitle;
+                  final displayItem = isSelected
+                      ? selectedRecipe
+                      : (showSmartBanner
+                          ? SmartBrewTemplateEngine.apply(
+                              baseRecipe: item,
+                              bean: selectedBean,
+                              profile: activeProfile,
+                            ).tunedRecipe
+                          : item);
+                  final method = (displayItem['method'] ?? 'V60').toString();
+                  final dose = displayItem['coffeeWeightGrams'] ?? 15;
+                  final water = displayItem['totalWaterWeightGrams'] ?? 225;
+                  final temp = displayItem['waterTempCelsius'] ?? 92;
+                  final rawAuthor =
+                      (item['author'] ?? item['creatorName'] ?? '').toString();
+                  final cleanBrewer = BaristaUtils.cleanName(rawAuthor);
+                  final brewerName =
+                      cleanBrewer.isNotEmpty ? cleanBrewer : 'Barista Kedai';
+                  final countryCode = BaristaUtils.countryCode(rawAuthor);
+                  final brewerPhotoUrl = BaristaUtils.imageUrlFromRecipe(item);
+
+                  return Material(
+                    color: isSelected ? const Color(0xFFECFDF5) : Colors.white,
+                    borderRadius: BorderRadius.circular(15),
+                    child: InkWell(
+                      key: Key('live_brew_recipe_card_$index'),
+                      borderRadius: BorderRadius.circular(15),
+                      hoverColor: const Color(0xFFD1FAE5),
+                      onTap: () => ctrl.setDraftRecipe(item),
+                      child: Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(15),
+                          border: Border.all(
+                            color: isSelected
+                                ? const Color(0xFF16A34A)
+                                : AppTheme.borderWarm,
+                            width: isSelected ? 2 : 1,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Top method pill + flag + check
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
                                       color: isSelected
-                                          ? const Color(0xFF15803D)
-                                          : const Color(0xFFB45309),
+                                          ? const Color(0xFF16A34A)
+                                              .withValues(alpha: 0.14)
+                                          : const Color(0xFFFEF3C7),
+                                      borderRadius: BorderRadius.circular(7),
+                                    ),
+                                    child: Text(
+                                      method,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 9.8,
+                                        fontWeight: FontWeight.w800,
+                                        color: isSelected
+                                            ? const Color(0xFF15803D)
+                                            : const Color(0xFFB45309),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                              if (countryCode.isNotEmpty) ...[
-                                const SizedBox(width: 4),
-                                BaristaFlagBadge(
-                                  countryCode: countryCode,
-                                  width: 16,
-                                  height: 11,
-                                ),
-                              ],
-                              if (isSelected) ...[
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.check_circle_rounded,
-                                  size: 15,
-                                  color: Color(0xFF16A34A),
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: isSelected
-                                  ? const Color(0xFF14532D)
-                                  : AppTheme.textDark,
-                              fontSize: 11.8,
-                              fontWeight: FontWeight.w900,
-                              height: 1.18,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              Container(
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? const Color(0xFF16A34A)
-                                            .withValues(alpha: 0.45)
-                                        : AppTheme.borderWarm,
+                                if (countryCode.isNotEmpty) ...[
+                                  const SizedBox(width: 4),
+                                  BaristaFlagBadge(
+                                    countryCode: countryCode,
+                                    width: 16,
+                                    height: 11,
                                   ),
-                                ),
-                                child: BaristaAvatar(
-                                  imageUrl: brewerPhotoUrl,
-                                  radius: 13,
-                                ),
-                              ),
-                              const SizedBox(width: 7),
-                              Expanded(
+                                ],
+                                if (isSelected) ...[
+                                  const SizedBox(width: 4),
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 15,
+                                    color: Color(0xFF16A34A),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            // Vertically centered 2-3 line title slot
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
                                 child: Text(
-                                  brewerName,
-                                  maxLines: 1,
+                                  title,
+                                  maxLines: titleMaxLines,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: isSelected
-                                        ? const Color(0xFF15803D)
-                                        : AppTheme.primaryBrown,
-                                    fontSize: 10.6,
-                                    fontWeight: FontWeight.w800,
+                                        ? const Color(0xFF14532D)
+                                        : AppTheme.textDark,
+                                    fontSize: 11.6,
+                                    fontWeight: FontWeight.w900,
+                                    height: 1.2,
                                   ),
                                 ),
                               ),
-                            ],
-                          ),
-                          const Spacer(),
-                          Text(
-                            '${dose}g : ${water}ml · $temp°C',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppTheme.textMuted,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
                             ),
-                          ),
-                        ],
+                            const SizedBox(height: 6),
+                            // Bottom-aligned Brewer avatar + name & param footer
+                            Row(
+                              children: [
+                                Container(
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: isSelected
+                                          ? const Color(0xFF16A34A)
+                                              .withValues(alpha: 0.45)
+                                          : AppTheme.borderWarm,
+                                    ),
+                                  ),
+                                  child: BaristaAvatar(
+                                    imageUrl: brewerPhotoUrl,
+                                    radius: 12,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    brewerName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? const Color(0xFF15803D)
+                                          : AppTheme.primaryBrown,
+                                      fontSize: 10.4,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              '${dose}g : ${water}ml · $temp°C',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppTheme.textMuted,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
-            );
-          },
-        ),
+                  );
+                },
+              );
+            },
+          ),
       ],
     );
   }

@@ -1,12 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-/// Lima preset profil rasa pintar untuk menyesuaikan resep & mesin seduh
-/// secara otomatis berdasarkan karakter biji kopi dan resep yang sedang dipilih.
+/// Enam preset template resep pintar pada Live Brew:
+/// 5 profil berbasis analisis seluruh katalog resep + 1 filter Resep Saya (custom bar).
 enum SmartBrewTemplateProfile {
   original(
     key: 'original',
     labelId: 'Resep Template',
-    taglineId: 'Sesuai Resep Asli',
+    taglineId: 'Juara Dunia & Klasik',
     icon: Icons.auto_stories_rounded,
     accentColor: Color(0xFF78350F),
   ),
@@ -20,7 +22,7 @@ enum SmartBrewTemplateProfile {
   sweet(
     key: 'sweet',
     labelId: 'Lebih Manis',
-    taglineId: 'Manis, Ripe & Karamel',
+    taglineId: 'Manis, Honey & Karamel',
     icon: Icons.water_drop_rounded,
     accentColor: Color(0xFFD97706),
   ),
@@ -37,6 +39,13 @@ enum SmartBrewTemplateProfile {
     taglineId: 'Harmoni Asam-Manis-Body',
     icon: Icons.balance_rounded,
     accentColor: Color(0xFF15803D),
+  ),
+  myRecipes(
+    key: 'my_recipes',
+    labelId: 'Resep Saya',
+    taglineId: 'Racikan Custom Bar Sendiri',
+    icon: Icons.edit_note_rounded,
+    accentColor: Color(0xFF0F766E),
   );
 
   final String key;
@@ -93,6 +102,369 @@ class SmartBrewTemplateResult {
 class SmartBrewTemplateEngine {
   SmartBrewTemplateEngine._();
 
+  /// Identifies recipes truly created by the bar/user rather than seeded catalog.
+  static bool isCustomBarRecipe(Map<String, dynamic> recipe) =>
+      recipe['isCustom'] == true;
+
+  static bool _isEligibleManualBrew(Map<String, dynamic> recipe) {
+    final cat = (recipe['category'] ?? '').toString().toLowerCase();
+    final method = (recipe['method'] ?? '').toString().toLowerCase();
+    final title = (recipe['title'] ?? '').toString().toLowerCase();
+    if (cat.contains('minimarket') ||
+        method == 'instant' ||
+        title.contains('indocafe') ||
+        title.contains('nescafe') ||
+        title.contains('good day') ||
+        title.contains('kopiko')) {
+      return false;
+    }
+    if (cat.contains('milk based') ||
+        title.contains('cappuccino') ||
+        title.contains('latte') ||
+        title.contains('macchiato') ||
+        title.contains('mocha')) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Analyzes the entire recipe catalog and partitions manual-brew recipes
+  /// across the 5 flavor/style templates plus `myRecipes`. Returns 5–6 diverse
+  /// tailored recipes for [profile].
+  static List<Map<String, dynamic>> recommendCatalogRecipes({
+    required SmartBrewTemplateProfile profile,
+    required List<Map<String, dynamic>> catalog,
+    required Map<String, dynamic>? bean,
+    int limit = 6,
+  }) {
+    if (profile == SmartBrewTemplateProfile.myRecipes) {
+      final customs = <Map<String, dynamic>>[];
+      final seen = <String>{};
+      for (final r in catalog.reversed) {
+        if (!isCustomBarRecipe(r)) continue;
+        final key = (r['title'] ?? '').toString().trim().toLowerCase();
+        if (key.isEmpty || !seen.add(key)) continue;
+        customs.add(Map<String, dynamic>.from(r));
+        if (customs.length >= limit) break;
+      }
+      return customs;
+    }
+
+    final manualPool = <Map<String, dynamic>>[];
+    final seenTitles = <String>{};
+    for (final raw in catalog) {
+      if (isCustomBarRecipe(raw)) continue;
+      if (!_isEligibleManualBrew(raw)) continue;
+      final key = (raw['title'] ?? '').toString().trim().toLowerCase();
+      if (key.isEmpty || !seenTitles.add(key)) continue;
+      manualPool.add(Map<String, dynamic>.from(raw));
+    }
+
+    if (profile == SmartBrewTemplateProfile.original) {
+      // Classic World Championship showcase prioritizing diverse craft drippers.
+      final filtered = manualPool.where((r) {
+        final m = '${r['method'] ?? ''} ${r['category'] ?? ''}'.toLowerCase();
+        return !m.contains('espresso');
+      }).toList();
+      final source = filtered.isNotEmpty ? filtered : manualPool;
+      return source.take(limit).toList();
+    }
+
+    final beanInfo = _parseBeanProfile(bean);
+    final scored = <_ScoredRecipeEntry>[];
+    for (int i = 0; i < manualPool.length; i++) {
+      scored.add(
+        _scoreRecipeAcrossAxes(
+          recipe: manualPool[i],
+          index: i,
+          beanInfo: beanInfo,
+        ),
+      );
+    }
+
+    final primaryMatches =
+        scored.where((e) => e.dominantProfile == profile).toList();
+    final fallbackPool =
+        scored.where((e) => e.dominantProfile != profile).toList();
+
+    primaryMatches.sort(
+      (a, b) => b.marginFor(profile).compareTo(a.marginFor(profile)),
+    );
+    fallbackPool.sort(
+      (a, b) => b.scoreFor(profile).compareTo(a.scoreFor(profile)),
+    );
+
+    final picked = <Map<String, dynamic>>[];
+    final usedAuthors = <String, int>{};
+
+    void takeFrom(List<_ScoredRecipeEntry> source, {required bool capAuthor}) {
+      for (final entry in source) {
+        if (picked.length >= limit) break;
+        final author =
+            (entry.recipe['author'] ?? '').toString().trim().toLowerCase();
+        final authorCount = usedAuthors[author] ?? 0;
+        if (capAuthor && author.isNotEmpty && authorCount >= 2) continue;
+        final already = picked.any(
+          (p) =>
+              (p['title'] ?? '').toString().trim().toLowerCase() ==
+              (entry.recipe['title'] ?? '').toString().trim().toLowerCase(),
+        );
+        if (already) continue;
+        picked.add(entry.recipe);
+        usedAuthors[author] = authorCount + 1;
+      }
+    }
+
+    takeFrom(primaryMatches, capAuthor: true);
+    if (picked.length < limit) {
+      takeFrom(primaryMatches, capAuthor: false);
+    }
+    if (picked.length < limit) {
+      takeFrom(fallbackPool, capAuthor: true);
+    }
+    if (picked.length < limit) {
+      takeFrom(fallbackPool, capAuthor: false);
+    }
+    return picked;
+  }
+
+  static _ScoredRecipeEntry _scoreRecipeAcrossAxes({
+    required Map<String, dynamic> recipe,
+    required int index,
+    required _BeanCharacterization beanInfo,
+  }) {
+    final title = (recipe['title'] ?? '').toString().toLowerCase();
+    final desc = (recipe['description'] ?? '').toString().toLowerCase();
+    final method = '${recipe['method'] ?? ''} ${recipe['category'] ?? ''}'
+        .toLowerCase();
+    final beanText = '${recipe['beanName'] ?? ''} ${recipe['process'] ?? ''} '
+            '${recipe['variety'] ?? ''}'
+        .toLowerCase();
+    final stepsRaw = recipe['steps'];
+    final steps = stepsRaw is List ? stepsRaw : const [];
+    final stepsText = steps
+        .map((s) => s is Map ? '${s['title'] ?? ''} ${s['instruction'] ?? ''}' : '')
+        .join(' ')
+        .toLowerCase();
+    final text = '$title $desc $method $beanText $stepsText';
+
+    double acid = 0.0;
+    double sweet = 0.0;
+    double body = 0.0;
+    double balance = 0.0;
+
+    int hits(List<String> keys) {
+      var c = 0;
+      for (final k in keys) {
+        if (text.contains(k)) c++;
+      }
+      return c;
+    }
+
+    acid += hits(const [
+          'asam',
+          'acidity',
+          'acid',
+          'bright',
+          'cerah',
+          'citrus',
+          'jeruk',
+          'lemon',
+          'lime',
+          'floral',
+          'bunga',
+          'jasmine',
+          'bergamot',
+          'juicy',
+          'crisp',
+          'jernih',
+          'clarity',
+          'clean',
+          'bersih',
+          'tea-like',
+          'geisha',
+          'gesha',
+          'kenya',
+          'sl28',
+          'sl-28',
+          'pepaya',
+          'markisa',
+          'berry',
+          'washed',
+          'fines',
+          'high-flow',
+          'light roast',
+          'dingin',
+        ]) *
+        2.4;
+
+    sweet += hits(const [
+          'manis',
+          'sweet',
+          'sweetness',
+          'karamel',
+          'caramel',
+          'madu',
+          'honey',
+          'gula',
+          'palm',
+          'ripe',
+          'matang',
+          'mangga',
+          'mango',
+          'aprikot',
+          'peach',
+          'stroberi',
+          'vanilla',
+          'natural',
+          'anaerobic',
+          'carbonic',
+          'osmotik',
+          'osmotic',
+          'mulberry',
+          'nekisse',
+          'fruity',
+          'buah',
+        ]) *
+        2.5;
+
+    body += hits(const [
+          'body',
+          'tebal',
+          'kental',
+          'sirup',
+          'syrup',
+          'syrupy',
+          'sutra',
+          'creamy',
+          'pekat',
+          'heavy',
+          'rich',
+          'cokelat',
+          'chocolate',
+          'cocoa',
+          'kakao',
+          'nutty',
+          'kacang',
+          'wet-hulled',
+          'giling basah',
+          'immersion',
+          'metal filter',
+          'tekstur',
+          'super kasar',
+          '10 kali',
+          'multi-pour',
+          'ristretto',
+          'bold',
+          'full',
+          'ekstraksi kuat',
+        ]) *
+        2.7;
+
+    balance += hits(const [
+          'seimbang',
+          'balance',
+          'balanced',
+          'harmoni',
+          'harmony',
+          'smooth',
+          'lembut',
+          'halus',
+          'all-rounder',
+          'klasik',
+          'classic',
+          'hoffmann',
+          'rao',
+          'kalita',
+          'flat-bottom',
+          'merata',
+          'standar',
+        ]) *
+        2.5;
+
+    final dose = _readPositiveDouble(recipe['coffeeWeightGrams'], fallback: 15.0);
+    final water =
+        _readPositiveDouble(recipe['totalWaterWeightGrams'], fallback: 225.0);
+    final temp =
+        _readPositiveDouble(recipe['waterTempCelsius'], fallback: 92.0);
+    final ratio = dose > 0 ? (water / dose) : 15.0;
+
+    // Physics signals
+    if (ratio <= 14.3) {
+      body += 6.5;
+    } else if (ratio <= 15.1) {
+      body += 3.0;
+      sweet += 2.2;
+    } else if (ratio <= 16.0) {
+      balance += 3.2;
+      sweet += 2.0;
+    } else {
+      acid += 4.2;
+      balance += 1.8;
+    }
+
+    if (temp >= 93.0) {
+      acid += 3.2;
+    } else if (temp >= 89.0) {
+      sweet += 2.2;
+      balance += 3.0;
+    } else {
+      body += 3.0;
+      sweet += 2.0;
+    }
+
+    if (method.contains('french press') ||
+        method.contains('aeropress') ||
+        method.contains('moka') ||
+        method.contains('phin') ||
+        method.contains('tubruk') ||
+        method.contains('clever') ||
+        method.contains('syphon')) {
+      body += 5.5;
+    } else if (method.contains('switch')) {
+      body += 4.0;
+      sweet += 2.2;
+    } else if (method.contains('kalita')) {
+      sweet += 3.2;
+      balance += 3.5;
+    } else if (method.contains('chemex') || method.contains('origami')) {
+      acid += 3.5;
+      balance += 1.5;
+    } else if (method.contains('v60')) {
+      acid += 2.0;
+      balance += 2.0;
+    }
+
+    if (steps.length >= 5) {
+      body += 3.2;
+      sweet += 1.5;
+    } else if (steps.length == 3 || steps.length == 4) {
+      balance += 2.2;
+    } else if (steps.length <= 2) {
+      body += 2.2;
+    }
+
+    // Gentle bean compatibility tilt without erasing recipe character.
+    if (beanInfo.isLight) acid += 0.8;
+    if (beanInfo.isNaturalOrHoney) sweet += 0.8;
+    if (beanInfo.isWetHulled || beanInfo.isDark) body += 0.8;
+
+    // Deterministic tie-breaker spread so neutral seeded recipes partition cleanly.
+    final jitter = ((index % 4) * 0.01);
+    acid += jitter;
+    sweet += ((index + 1) % 4) * 0.01;
+    body += ((index + 2) % 4) * 0.01;
+    balance += ((index + 3) % 4) * 0.01;
+
+    return _ScoredRecipeEntry(
+      recipe: recipe,
+      acid: acid,
+      sweet: sweet,
+      body: body,
+      balance: balance,
+    );
+  }
+
   static SmartBrewTemplateResult apply({
     required Map<String, dynamic> baseRecipe,
     required Map<String, dynamic>? bean,
@@ -118,7 +490,8 @@ class SmartBrewTemplateEngine {
       fallback: 165,
     );
 
-    if (profile == SmartBrewTemplateProfile.original) {
+    if (profile == SmartBrewTemplateProfile.original ||
+        profile == SmartBrewTemplateProfile.myRecipes) {
       final ratio = baseDose > 0 ? (baseWater / baseDose) : 15.0;
       final defaultMachine = _defaultMachineForMethod(
         method: baseMethod,
@@ -127,8 +500,9 @@ class SmartBrewTemplateEngine {
       final tunedMap = Map<String, dynamic>.from(baseRecipe);
       tunedMap['smart_template_profile'] = profile.key;
       tunedMap['smart_recommended_machine'] = defaultMachine;
-      tunedMap['smart_rationale'] =
-          'Mengikuti parameter asli resep agar sesuai standar juara.';
+      tunedMap['smart_rationale'] = profile == SmartBrewTemplateProfile.myRecipes
+          ? 'Resep custom racikan bar Anda siap diseduh langsung.'
+          : 'Mengikuti parameter asli resep agar sesuai standar juara.';
 
       return SmartBrewTemplateResult(
         profile: profile,
@@ -140,8 +514,9 @@ class SmartBrewTemplateEngine {
         tunedTotalSeconds: baseTime,
         ratioLabel: _formatRatio(ratio),
         beanContextSummary: beanInfo.summaryLabel,
-        adaptationNote:
-            'Resep standar dipertahankan utuh untuk karakter ${beanInfo.processLabel}.',
+        adaptationNote: profile == SmartBrewTemplateProfile.myRecipes
+            ? 'Menggunakan resep bar buatan Anda untuk ${beanInfo.processLabel}.'
+            : 'Resep standar dipertahankan utuh untuk karakter ${beanInfo.processLabel}.',
         tunedRecipe: tunedMap,
       );
     }
@@ -246,7 +621,9 @@ class SmartBrewTemplateEngine {
       SmartBrewTemplateProfile.sweet => isEspresso ? 2.1 : 15.0,
       SmartBrewTemplateProfile.heavyBody => isEspresso ? 1.8 : 13.5,
       SmartBrewTemplateProfile.balanced => isEspresso ? 2.0 : 15.5,
-      SmartBrewTemplateProfile.original => 15.0,
+      SmartBrewTemplateProfile.original ||
+      SmartBrewTemplateProfile.myRecipes =>
+        15.0,
     };
     final waterMl = (baseDose * ratio).roundToDouble();
 
@@ -263,7 +640,9 @@ class SmartBrewTemplateEngine {
       SmartBrewTemplateProfile.balanced => beanInfo.isDark
           ? 88.0
           : (beanInfo.isNaturalOrHoney ? 90.0 : (beanInfo.isLight ? 92.0 : 90.5)),
-      SmartBrewTemplateProfile.original => 92.0,
+      SmartBrewTemplateProfile.original ||
+      SmartBrewTemplateProfile.myRecipes =>
+        92.0,
     };
 
     final String grindLabel = switch (profile) {
@@ -274,7 +653,9 @@ class SmartBrewTemplateEngine {
         isEspresso ? 'Espresso Extra-Fine' : 'Medium-Fine',
       SmartBrewTemplateProfile.balanced =>
         isEspresso ? 'Espresso Fine' : 'Medium',
-      SmartBrewTemplateProfile.original => 'Medium',
+      SmartBrewTemplateProfile.original ||
+      SmartBrewTemplateProfile.myRecipes =>
+        'Medium',
     };
 
     final String machineLabel = switch (profile) {
@@ -296,7 +677,9 @@ class SmartBrewTemplateEngine {
       SmartBrewTemplateProfile.balanced => isEspresso
           ? 'Mesin Espresso 9 Bar Stabil PID'
           : 'Kalita Wave 185 / Hario V60 02',
-      SmartBrewTemplateProfile.original => baseMethod,
+      SmartBrewTemplateProfile.original ||
+      SmartBrewTemplateProfile.myRecipes =>
+        baseMethod,
     };
 
     final String methodLabel = switch (profile) {
@@ -308,7 +691,9 @@ class SmartBrewTemplateEngine {
         isEspresso ? 'Espresso Ristretto' : 'Hario Switch / AeroPress',
       SmartBrewTemplateProfile.balanced =>
         isEspresso ? 'Espresso Balance' : 'Kalita Wave / V60',
-      SmartBrewTemplateProfile.original => baseMethod,
+      SmartBrewTemplateProfile.original ||
+      SmartBrewTemplateProfile.myRecipes =>
+        baseMethod,
     };
 
     final steps = _buildSmartSteps(profile: profile, waterMl: waterMl);
@@ -326,7 +711,9 @@ class SmartBrewTemplateEngine {
         'Karakter ${beanInfo.processLabel} (${beanInfo.roastLabel}): rasio pekat 1:${ratio.toStringAsFixed(1)} & 5 fase perlahan hasilkan tekstur syrupy.',
       SmartBrewTemplateProfile.balanced =>
         'Karakter ${beanInfo.processLabel} (${beanInfo.roastLabel}): 4 tuangan rata di ${tempC.round()}°C seimbangkan keasaman, manis & body.',
-      SmartBrewTemplateProfile.original => '',
+      SmartBrewTemplateProfile.original ||
+      SmartBrewTemplateProfile.myRecipes =>
+        '',
     };
 
     return _TunedProfileOutput(
@@ -436,6 +823,7 @@ class SmartBrewTemplateEngine {
         ];
       case SmartBrewTemplateProfile.balanced:
       case SmartBrewTemplateProfile.original:
+      case SmartBrewTemplateProfile.myRecipes:
         final bloom = (total * 0.22).round();
         final p2 = (total * 0.28).round();
         final p3 = (total * 0.25).round();
@@ -486,6 +874,55 @@ class SmartBrewTemplateEngine {
     return clean == clean.roundToDouble()
         ? '1:${clean.round()}'
         : '1:${clean.toStringAsFixed(1)}';
+  }
+}
+
+class _ScoredRecipeEntry {
+  final Map<String, dynamic> recipe;
+  final double acid;
+  final double sweet;
+  final double body;
+  final double balance;
+
+  const _ScoredRecipeEntry({
+    required this.recipe,
+    required this.acid,
+    required this.sweet,
+    required this.body,
+    required this.balance,
+  });
+
+  double scoreFor(SmartBrewTemplateProfile profile) => switch (profile) {
+        SmartBrewTemplateProfile.brightAcid => acid,
+        SmartBrewTemplateProfile.sweet => sweet,
+        SmartBrewTemplateProfile.heavyBody => body,
+        SmartBrewTemplateProfile.balanced => balance,
+        SmartBrewTemplateProfile.original ||
+        SmartBrewTemplateProfile.myRecipes =>
+          balance,
+      };
+
+  SmartBrewTemplateProfile get dominantProfile {
+    final entries = [
+      MapEntry(SmartBrewTemplateProfile.brightAcid, acid),
+      MapEntry(SmartBrewTemplateProfile.sweet, sweet),
+      MapEntry(SmartBrewTemplateProfile.heavyBody, body),
+      MapEntry(SmartBrewTemplateProfile.balanced, balance),
+    ];
+    entries.sort((a, b) => b.value.compareTo(a.value));
+    return entries.first.key;
+  }
+
+  double marginFor(SmartBrewTemplateProfile profile) {
+    final target = scoreFor(profile);
+    final others = [
+      if (profile != SmartBrewTemplateProfile.brightAcid) acid,
+      if (profile != SmartBrewTemplateProfile.sweet) sweet,
+      if (profile != SmartBrewTemplateProfile.heavyBody) body,
+      if (profile != SmartBrewTemplateProfile.balanced) balance,
+    ];
+    final maxOther = others.isEmpty ? 0.0 : others.reduce(math.max);
+    return target - (maxOther * 0.35);
   }
 }
 

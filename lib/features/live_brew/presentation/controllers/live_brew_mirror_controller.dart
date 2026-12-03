@@ -1320,11 +1320,35 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
     SmartBrewTemplateProfile profile, {
     required Map<String, dynamic> fallbackRecipe,
     Map<String, dynamic>? fallbackBean,
+    List<Map<String, dynamic>>? catalog,
   }) async {
-    final base = Map<String, dynamic>.from(
+    final bean = state.draftBean ?? fallbackBean;
+    Map<String, dynamic> base = Map<String, dynamic>.from(
       state.baseDraftRecipe ?? state.draftRecipe ?? fallbackRecipe,
     );
-    final bean = state.draftBean ?? fallbackBean;
+
+    if (catalog != null && catalog.isNotEmpty) {
+      final recommendations = SmartBrewTemplateEngine.recommendCatalogRecipes(
+        profile: profile,
+        catalog: catalog,
+        bean: bean,
+        limit: 6,
+      );
+      if (recommendations.isNotEmpty) {
+        final currentTitle =
+            (base['title'] ?? '').toString().trim().toLowerCase();
+        final currentMatchesProfile = recommendations.any(
+          (r) => (r['title'] ?? '').toString().trim().toLowerCase() == currentTitle,
+        );
+        // When switching templates across the whole catalog, jump to top #1
+        // matched recipe if current recipe doesn't belong to this template
+        // (or if previously a different template top pick was active).
+        if (!currentMatchesProfile || state.smartTemplateProfile != profile) {
+          base = Map<String, dynamic>.from(recommendations.first);
+        }
+      }
+    }
+
     final result = SmartBrewTemplateEngine.apply(
       baseRecipe: base,
       bean: bean,

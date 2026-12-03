@@ -850,40 +850,52 @@ void main() {
         findsOneWidget,
       );
 
-      // Verify all 5 smart template options exist & tune draftRecipe + machine recommendation
+      // 1. Inline template chips are hidden; only top-right Template Recipe button appears
       for (final p in SmartBrewTemplateProfile.values) {
         expect(
           find.byKey(Key('live_brew_tpl_chip_${p.key}')),
-          findsOneWidget,
+          findsNothing,
         );
       }
 
-      final acidChip = find.byKey(
-        Key('live_brew_tpl_chip_${SmartBrewTemplateProfile.brightAcid.key}'),
-      );
+      // 2. Open Pop-Up Template Recipe card dialog -> contains all 6 choices (incl. Resep Saya)
+      final smartBtn = find.byKey(const Key('live_brew_smart_template_btn'));
       await tester.scrollUntilVisible(
-        acidChip,
+        smartBtn,
         180,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-      await tester.tap(acidChip);
+      await tester.tap(smartBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Template Recipe'), findsWidgets);
+      for (final p in SmartBrewTemplateProfile.values) {
+        expect(
+          find.byKey(Key('live_brew_sheet_tpl_${p.key}')),
+          findsOneWidget,
+        );
+      }
+
+      // Tap "Lebih Asem" -> analyzes catalog & recommends brighter acidity recipes
+      await tester.tap(
+        find.byKey(Key('live_brew_sheet_tpl_${SmartBrewTemplateProfile.brightAcid.key}')),
+      );
       await tester.pumpAndSettle();
 
       final afterAcid = container.read(liveBrewMirrorProvider);
       expect(afterAcid.smartTemplateProfile, SmartBrewTemplateProfile.brightAcid);
       expect(
         afterAcid.draftRecipe?['smart_recommended_machine']?.toString(),
-        contains('V60'),
+        isNotEmpty,
       );
 
-      // Tap Heavy Body template
-      final bodyChip = find.byKey(
-        Key('live_brew_tpl_chip_${SmartBrewTemplateProfile.heavyBody.key}'),
-      );
-      await tester.ensureVisible(bodyChip);
+      // Re-open Pop-Up and choose "Body Tebal" -> selects distinct body-thick recipes across catalog
+      await tester.tap(find.byKey(const Key('live_brew_smart_template_btn')));
       await tester.pumpAndSettle();
-      await tester.tap(bodyChip);
+      await tester.tap(
+        find.byKey(Key('live_brew_sheet_tpl_${SmartBrewTemplateProfile.heavyBody.key}')),
+      );
       await tester.pumpAndSettle();
 
       final afterBody = container.read(liveBrewMirrorProvider);
@@ -893,30 +905,98 @@ void main() {
         lessThan(afterAcid.draftRecipe?['totalWaterWeightGrams'] as int),
       );
 
-      // Top-right "Resep Template" button opens sheet with all 5 choices
-      final smartBtn = find.byKey(const Key('live_brew_smart_template_btn'));
-      await tester.scrollUntilVisible(
-        smartBtn,
-        -180,
-        scrollable: find.byType(Scrollable).first,
+      // Re-open Pop-Up and choose "Resep Saya" -> clean empty state for user without custom recipes
+      await tester.tap(find.byKey(const Key('live_brew_smart_template_btn')));
+      await tester.pumpAndSettle();
+      final myTplBtn = find.byKey(
+        Key('live_brew_sheet_tpl_${SmartBrewTemplateProfile.myRecipes.key}'),
       );
+      await tester.ensureVisible(myTplBtn);
       await tester.pumpAndSettle();
-      await tester.tap(smartBtn);
+      await tester.tap(myTplBtn);
       await tester.pumpAndSettle();
-      expect(find.text('Smart Resep Template'), findsOneWidget);
-      await tester.tap(
-        find.byKey(Key('live_brew_sheet_tpl_${SmartBrewTemplateProfile.sweet.key}')),
-      );
-      await tester.pumpAndSettle();
-
       expect(
         container.read(liveBrewMirrorProvider).smartTemplateProfile,
-        SmartBrewTemplateProfile.sweet,
+        SmartBrewTemplateProfile.myRecipes,
       );
+      expect(
+        find.byKey(const Key('live_brew_my_recipes_empty_card')),
+        findsOneWidget,
+      );
+
+      // Verify whole-catalog analyzer yields distinct sets per template & Resep Saya rejects id>=500 non-custom
+      final allSeeds = SeedData.getDefaultRecipes();
+      final acidPicks = SmartBrewTemplateEngine.recommendCatalogRecipes(
+        profile: SmartBrewTemplateProfile.brightAcid,
+        catalog: allSeeds,
+        bean: null,
+        limit: 6,
+      );
+      final bodyPicks = SmartBrewTemplateEngine.recommendCatalogRecipes(
+        profile: SmartBrewTemplateProfile.heavyBody,
+        catalog: allSeeds,
+        bean: null,
+        limit: 6,
+      );
+      final myEmptyPicks = SmartBrewTemplateEngine.recommendCatalogRecipes(
+        profile: SmartBrewTemplateProfile.myRecipes,
+        catalog: allSeeds,
+        bean: null,
+        limit: 6,
+      );
+      expect(acidPicks.length, 6);
+      expect(bodyPicks.length, 6);
+      expect(
+        acidPicks.map((r) => r['title']).toSet(),
+        isNot(equals(bodyPicks.map((r) => r['title']).toSet())),
+      );
+      expect(myEmptyPicks, isEmpty);
+
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 50));
     });
+
+    testWidgets(
+      'WorldRecipeLivePickerSheet Resep Saya excludes seeded Espresso (id>=500) and shows only true isCustom bar recipes',
+      (tester) async {
+        final samplePool = <Map<String, dynamic>>[
+          {
+            'id': 501,
+            'title': 'Espresso Normale',
+            'author': 'Luigi Bezzera',
+            'method': 'Espresso Based',
+            'isCustom': false,
+          },
+          {
+            'id': 502,
+            'title': 'Signature V60 Fugol House',
+            'author': 'Barista Fugol',
+            'method': 'Hario V60',
+            'isCustom': true,
+          },
+        ];
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: WorldRecipeLivePickerSheet(initialRecipes: samplePool),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Switch to Resep Saya tab
+        await tester.tap(find.textContaining('Resep Saya'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Signature V60 Fugol House'), findsOneWidget);
+        expect(find.text('Espresso Normale'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
