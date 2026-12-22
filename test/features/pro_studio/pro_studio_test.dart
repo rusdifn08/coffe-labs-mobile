@@ -26,7 +26,7 @@ class _FakeProAuthController extends AuthController {
   Future<AuthUser?> build() async => const AuthUser(
         id: 'pro-user-1',
         username: 'rusdifn08',
-        email: 'pro@coffeelabs.id',
+        email: 'pro@caffeelabs.id',
         fullName: 'Barista Pro',
         role: 'user',
         status: 'active',
@@ -40,7 +40,7 @@ class _FakeBizAuthController extends AuthController {
   Future<AuthUser?> build() async => const AuthUser(
         id: 'biz-user-1',
         username: 'berton01',
-        email: 'biz@coffeelabs.id',
+        email: 'biz@caffeelabs.id',
         fullName: 'Roastery Senja',
         role: 'user',
         status: 'active',

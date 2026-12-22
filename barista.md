@@ -1,6 +1,6 @@
-# ☕ Daftar Lengkap Barista & Kreator Resep Coffee Labs
+# ☕ Daftar Lengkap Barista & Kreator Resep Caffee Labs
 
-> **Coffee Labs Database Summary**
+> **Caffee Labs Database Summary**
 > - **Total Barista / Kreator / Roastery:** 92 Profil
 > - **Total Resep Seduh Terdaftar:** 309 Resep
 > - **Cakupan Wilayah:** Indonesia & 20+ Negara Dunia (WBrC, WBC, WAC Champions, Roastery Ternama, & Slow Bar Spesialis)

@@ -526,7 +526,7 @@ class _BaristaLmsCoursesScreenState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'Coffee Labs Specialty Academy',
+                      'Caffee Labs Specialty Academy',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 15,

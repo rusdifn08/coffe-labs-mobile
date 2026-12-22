@@ -186,10 +186,10 @@ class _LatteArt3DStageScreenState extends State<LatteArt3DStageScreen> {
     try {
       await SocialService.createPost(
         content:
-            '🎨 Melukis ${_targetPattern.label} [${grade.rankBadge}] di Latte Art 3D Simulator Coffee Labs!\n'
+            '🎨 Melukis ${_targetPattern.label} [${grade.rankBadge}] di Latte Art 3D Simulator Caffee Labs!\n'
             '• Skor WLAC: ${grade.overallScorePct.toStringAsFixed(0)}/100 (${'★' * grade.stars})\n'
             '• Presisi: ${grade.patternFidelityPct.toStringAsFixed(0)}% | Simetri: ${grade.symmetryPct.toStringAsFixed(0)}% | Kontras: ${grade.contrastPct.toStringAsFixed(0)}%\n'
-            '#CoffeeLabs #LatteArt3D #GyroBarista',
+            '#CaffeeLabs #LatteArt3D #GyroBarista',
         tags: const ['LatteArt3D', 'GameBrew', 'WLAC'],
       );
       if (mounted) {

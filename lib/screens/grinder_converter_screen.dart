@@ -8,7 +8,7 @@ import '../features/grinder/widgets/rdt_calculator_card.dart';
 import '../services/language_service.dart';
 import '../theme/app_theme.dart';
 
-/// Coffee Labs Precision Grinder Converter (102 Grinder: 70 Manual & 32 Elektrik).
+/// Caffee Labs Precision Grinder Converter (102 Grinder: 70 Manual & 32 Elektrik).
 ///
 /// Menyediakan 2 mode profesional:
 /// 1. Konversi Grinder-ke-Grinder (Pilih Merek -> Pilih Model, Asal -> Tujuan)

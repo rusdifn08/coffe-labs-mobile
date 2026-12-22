@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../models/business_pos_models.dart';
 import '../../../models/subscription_plan.dart';
 import '../../../providers/workspace_mode_provider.dart';
+import '../../business_security/models/business_security_models.dart';
+import '../../business_security/services/business_security_service.dart';
 import '../../profile/widgets/subscription_checkout_sheet.dart';
 import '../screens/business_main_layout.dart';
 
@@ -15,10 +17,18 @@ class BusinessSuiteLauncherCard extends ConsumerWidget {
     required this.isBusiness,
   });
 
-  void _handleTap(BuildContext context, WidgetRef ref) {
+  Future<void> _handleTap(BuildContext context, WidgetRef ref) async {
     if (isBusiness) {
-      ref.read(workspaceModeProvider.notifier).forceSetMode(WorkspaceMode.business);
-      Navigator.push(
+      final verified = await BusinessSecurityService.guardScope(
+        context,
+        scope: SecurityScope.enterBusinessMode,
+      );
+      if (!verified || !context.mounted) return;
+      await ref
+          .read(workspaceModeProvider.notifier)
+          .forceSetMode(WorkspaceMode.business);
+      if (!context.mounted) return;
+      await Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const BusinessMainLayout()),
       );
@@ -57,7 +67,7 @@ class BusinessSuiteLauncherCard extends ConsumerWidget {
               style: TextStyle(color: Color(0xFFD4AF37), fontWeight: FontWeight.bold, fontSize: 12),
             ),
             SizedBox(height: 6),
-            Text('• Seluruh Fitur Coffee Labs Pro (500+ Resep, Unlimited Brew & Toolkit Barista)', style: TextStyle(color: Colors.white70, fontSize: 12)),
+            Text('• Seluruh Fitur Caffee Labs Pro (500+ Resep, Unlimited Brew & Toolkit Barista)', style: TextStyle(color: Colors.white70, fontSize: 12)),
             Text('• Kasir POS Lengkap (Cash, QRIS, Kartu, Diskon & Rekap Tutup Shift)', style: TextStyle(color: Colors.white70, fontSize: 12)),
             Text('• Display Kiosk True Pitch-Black OLED + Anti Burn-In & PIN Lock', style: TextStyle(color: Colors.white70, fontSize: 12)),
             Text('• Stok Opname Bahan Kafe, Peringatan Stok Rendah & Kapasitas Cup', style: TextStyle(color: Colors.white70, fontSize: 12)),

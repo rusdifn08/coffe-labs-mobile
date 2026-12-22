@@ -271,7 +271,7 @@ class ReviewStudioCardConfig {
     this.accentHex = '#D4A373',
     this.wifiSsid = '',
     this.wifiPassword = '',
-    this.instagramHandle = '@coffeelabs.id',
+    this.instagramHandle = '@caffeelabs.id',
     this.initialGoogleRating,
     this.initialReviewsCount,
     this.totalScansCount = 0,
@@ -279,7 +279,7 @@ class ReviewStudioCardConfig {
 
   factory ReviewStudioCardConfig.defaults() {
     return const ReviewStudioCardConfig(
-      cafeDisplayName: 'Coffee Labs Slow Bar',
+      cafeDisplayName: 'Caffee Labs Slow Bar',
       originalMapsUrl: '',
       resolvedPlaceId: 'ChIJN1t_tDeuEmsRUsoyG83frY4',
       directReviewUrl:
@@ -454,7 +454,7 @@ class ReviewStudioCardConfig {
     return ReviewStudioCardConfig(
       id: json['id']?.toString(),
       cafeDisplayName:
-          json['cafe_display_name']?.toString() ?? 'Coffee Labs Slow Bar',
+          json['cafe_display_name']?.toString() ?? 'Caffee Labs Slow Bar',
       originalMapsUrl: json['original_maps_url']?.toString() ?? '',
       resolvedPlaceId: json['resolved_place_id']?.toString() ?? '',
       resolvedCid: json['resolved_cid']?.toString(),
@@ -483,7 +483,7 @@ class ReviewStudioCardConfig {
       accentHex: design['accent_hex']?.toString() ?? '#D4A373',
       wifiSsid: design['wifi_ssid']?.toString() ?? '',
       wifiPassword: design['wifi_password']?.toString() ?? '',
-      instagramHandle: design['instagram_handle']?.toString() ?? '@coffeelabs.id',
+      instagramHandle: design['instagram_handle']?.toString() ?? '@caffeelabs.id',
       initialGoogleRating: (json['initial_google_rating'] as num?)?.toDouble(),
       initialReviewsCount: (json['initial_reviews_count'] as num?)?.toInt(),
       totalScansCount: (json['total_scans_count'] as num?)?.toInt() ?? 0,

@@ -1405,7 +1405,7 @@ class _LmsCoursePlayerScreenState
                         Text(
                           _isInitializingPlayer
                               ? 'Memuat Video Animasi HD...'
-                              : (_streamStatusText ?? 'Coffee Labs Cinema Player Ready'),
+                              : (_streamStatusText ?? 'Caffee Labs Cinema Player Ready'),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: Colors.white70,

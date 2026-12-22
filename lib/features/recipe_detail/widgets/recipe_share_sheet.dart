@@ -100,7 +100,7 @@ class _RecipeShareSheetState extends State<RecipeShareSheet> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Poster visual + tautan langsung ke Coffee Labs',
+                          'Poster visual + tautan langsung ke Caffee Labs',
                           style: TextStyle(
                             fontSize: 12,
                             color: AppTheme.textMuted.withValues(alpha: 0.9),
@@ -293,12 +293,12 @@ class _RecipeShareSheetState extends State<RecipeShareSheet> {
                           widget.recipe,
                         );
                         _showFeedback(
-                          'Format resep lengkap + link Coffee Labs disalin!',
+                          'Format resep lengkap + link Caffee Labs disalin!',
                         );
                       },
                 icon: const Icon(CupertinoIcons.doc_on_doc, size: 16),
                 label: const Text(
-                  'Salin Format Teks & Link Coffee Labs',
+                  'Salin Format Teks & Link Caffee Labs',
                   style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                 ),
                 style: OutlinedButton.styleFrom(

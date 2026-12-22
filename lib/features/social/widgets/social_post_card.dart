@@ -102,7 +102,7 @@ class SocialPostCard extends StatelessWidget {
 
   void _copyDiscussionText(BuildContext context) {
     final textToCopy =
-        'Postingan dari ${post.authorName} di Coffee Labs:\n${post.content}';
+        'Postingan dari ${post.authorName} di Caffee Labs:\n${post.content}';
     Clipboard.setData(ClipboardData(text: textToCopy));
     ScaffoldMessenger.of(context)
       ..clearSnackBars()

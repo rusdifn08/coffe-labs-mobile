@@ -6,18 +6,16 @@ list(APPEND FLUTTER_PLUGIN_LIST
   app_links_linux
   audioplayers_linux
   file_selector_linux
-  flutter_angle
   flutter_secure_storage_linux
   media_kit_libs_linux
   media_kit_video
   printing
-  rive_native
+  record_linux
   url_launcher_linux
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
   jni
-  tflite_flutter
 )
 
 set(PLUGIN_BUNDLED_LIBRARIES)

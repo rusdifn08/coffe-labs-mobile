@@ -40,6 +40,11 @@ import '../data/seeds/seeds_part_38.dart';
 import '../data/seeds/seeds_part_39.dart';
 import '../data/seeds/seeds_part_40.dart';
 import '../data/seeds/seeds_part_41.dart';
+import '../data/seeds/seeds_part_42.dart';
+import '../data/seeds/seeds_part_43.dart';
+import '../data/seeds/seeds_part_44.dart';
+import '../data/seeds/seeds_part_45.dart';
+import '../data/seeds/seeds_part_46.dart';
 
 class SeedData {
   static List<Map<String, dynamic>> getDefaultRecipes() {
@@ -86,6 +91,11 @@ class SeedData {
       ...getSeedsPart39(now),
       ...getSeedsPart40(now),
       ...getSeedsPart41(now),
+      ...getSeedsPart42(now),
+      ...getSeedsPart43(now),
+      ...getSeedsPart44(now),
+      ...getSeedsPart45(now),
+      ...getSeedsPart46(now),
     ];
   }
 }

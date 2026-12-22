@@ -308,7 +308,7 @@ class _SellerStoreHubScreenState extends ConsumerState<SellerStoreHubScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Buka Toko Resmi Coffee Labs',
+                'Buka Toko Resmi Caffee Labs',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 17,

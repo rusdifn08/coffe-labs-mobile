@@ -194,7 +194,7 @@ class _AppUpdateDialogState extends State<AppUpdateDialog> {
               Text(
                 widget.isShorebirdPatch
                     ? 'Pembaruan Ringan Siap Diterapkan'
-                    : 'Coffee Labs v${widget.result.latestBaseVersion}',
+                    : 'Caffee Labs v${widget.result.latestBaseVersion}',
                 style: const TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 18,

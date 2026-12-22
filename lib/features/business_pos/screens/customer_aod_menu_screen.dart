@@ -35,10 +35,12 @@ class _CustomerAodMenuScreenState extends ConsumerState<CustomerAodMenuScreen> {
   void initState() {
     super.initState();
     _pageController = PageController();
+    BusinessPosApiService.menuChangeNotifier.addListener(_onCatalogUpdated);
+    BusinessPosApiService.storeConfigChangeNotifier.addListener(_onCatalogUpdated);
 
     if (widget.initialMenuItems != null && widget.initialMenuItems!.isNotEmpty) {
       _menuItems = widget.initialMenuItems!
-          .where((item) => item.showInAod && item.isAvailable)
+          .where((item) => !item.isDeleted && item.showInAod && item.isAvailable)
           .toList();
       _isLoading = false;
     }
@@ -54,6 +56,10 @@ class _CustomerAodMenuScreenState extends ConsumerState<CustomerAodMenuScreen> {
             enablePixelShift: widget.config.pixelShiftEnabled,
           );
     });
+  }
+
+  void _onCatalogUpdated() {
+    _loadMenu();
   }
 
   void _startAutoCarouselTimer() {
@@ -83,6 +89,8 @@ class _CustomerAodMenuScreenState extends ConsumerState<CustomerAodMenuScreen> {
 
   @override
   void dispose() {
+    BusinessPosApiService.menuChangeNotifier.removeListener(_onCatalogUpdated);
+    BusinessPosApiService.storeConfigChangeNotifier.removeListener(_onCatalogUpdated);
     _carouselTimer?.cancel();
     _pageController.dispose();
     super.dispose();
@@ -93,7 +101,9 @@ class _CustomerAodMenuScreenState extends ConsumerState<CustomerAodMenuScreen> {
     if (mounted) {
       setState(() {
         // Bedakan menu jualan kasir dengan menu pajangan display AOD
-        _menuItems = items.where((item) => item.showInAod && item.isAvailable).toList();
+        _menuItems = items
+            .where((item) => !item.isDeleted && item.showInAod && item.isAvailable)
+            .toList();
         _isLoading = false;
       });
     }

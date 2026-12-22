@@ -440,7 +440,7 @@ class _ShareClubInviteModalState extends ConsumerState<ShareClubInviteModal>
                         await SharePlus.instance.share(
                           ShareParams(
                             text:
-                                'Yuk gabung ke Coffee Club "${widget.clubName}" di Coffee Labs!\n'
+                                'Yuk gabung ke Coffee Club "${widget.clubName}" di Caffee Labs!\n'
                                 'Kode Secret ID: ${active.secretCodeDisplay}\n'
                                 'Atau klik link: ${active.inviteWebLink}',
                           ),

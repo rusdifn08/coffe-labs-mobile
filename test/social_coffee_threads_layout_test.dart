@@ -36,7 +36,7 @@ class _FakeSocialProfileApiService extends SocialProfileApiService {
       userId: '1de33d23-2fac-42ce-877a-378abbc594df',
       username: 'rusdifn08',
       displayName: 'Admin Rusdi',
-      bio: 'Coffee Labs Core',
+      bio: 'Caffee Labs Core',
       accountTier: 'Business',
       totalXp: 500,
       baristaLevel: 10,
@@ -192,7 +192,7 @@ void main() {
   });
 
   testWidgets(
-    'SocialCoffeeScreen uses Threads layout, warm Coffee Labs colors, bottom navbar, left back to Coffee Labs, and right 2-line sidebar',
+    'SocialCoffeeScreen uses Threads layout, warm Caffee Labs colors, bottom navbar, left back to Caffee Labs, and right 2-line sidebar',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(390, 844));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -232,7 +232,7 @@ void main() {
       final appBar = tester.widget<AppBar>(find.byType(AppBar));
       expect(appBar.backgroundColor, AppTheme.bgCream);
 
-      final backFinder = find.byTooltip('Kembali ke Coffee Labs');
+      final backFinder = find.byTooltip('Kembali ke Caffee Labs');
       final messengerFinder = find.byTooltip('Pesan Barista');
       final menuFinder = find.byTooltip('Menu Sidebar');
       expect(backFinder, findsOneWidget);
@@ -295,11 +295,11 @@ void main() {
       expect(find.text('Metode Multi-Pour Neo Brew (2026)'), findsOneWidget);
       expect(find.text('Ryan Wibawa'), findsNothing);
 
-      // 6. Tapping bottom Search focuses on Coffee Labs Account Search (other accounts) & offers Postingan & Jelajah
+      // 6. Tapping bottom Search focuses on Caffee Labs Account Search (other accounts) & offers Postingan & Jelajah
       await tester.tap(find.byTooltip('Cari & Explore'));
       await tester.pumpAndSettle();
       expect(find.text('Cari Akun'), findsOneWidget);
-      expect(find.text('Akun Coffee Labs'), findsOneWidget);
+      expect(find.text('Akun Caffee Labs'), findsOneWidget);
       expect(find.text('rusdifn08'), findsNothing);
       expect(find.text('Ryan Wibawa'), findsOneWidget);
       expect(find.text('adefauziahp'), findsOneWidget);

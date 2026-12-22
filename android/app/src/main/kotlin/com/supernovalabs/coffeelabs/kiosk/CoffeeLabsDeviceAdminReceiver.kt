@@ -12,16 +12,16 @@ class CoffeeLabsDeviceAdminReceiver : DeviceAdminReceiver() {
 
     override fun onEnabled(context: Context, intent: Intent) {
         super.onEnabled(context, intent)
-        Log.i(TAG, "🛡️ Coffee Labs Device Admin Enabled successfully.")
+        Log.i(TAG, "🛡️ Caffee Labs Device Admin Enabled successfully.")
     }
 
     override fun onDisableRequested(context: Context, intent: Intent): CharSequence {
-        return "Peringatan: Menonaktifkan Device Admin akan membuka kunci Kiosk Mode Coffee Labs."
+        return "Peringatan: Menonaktifkan Device Admin akan membuka kunci Kiosk Mode Caffee Labs."
     }
 
     override fun onDisabled(context: Context, intent: Intent) {
         super.onDisabled(context, intent)
-        Log.w(TAG, "⚠️ Coffee Labs Device Admin Disabled.")
+        Log.w(TAG, "⚠️ Caffee Labs Device Admin Disabled.")
     }
 
     override fun onLockTaskModeEntering(context: Context, intent: Intent, pkg: String) {

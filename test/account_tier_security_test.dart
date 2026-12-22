@@ -98,7 +98,7 @@ void main() {
         'coffeehub_auth_user_json': json.encode({
           'id': 'demo_1',
           'username': 'bisnis123',
-          'full_name': 'Coffee Labs Business Demo',
+          'full_name': 'Caffee Labs Business Demo',
           'role': 'user',
           'status': 'approved',
           'tier': 'business',

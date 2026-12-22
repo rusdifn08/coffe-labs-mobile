@@ -89,7 +89,7 @@ class _CreateClubSheetState extends ConsumerState<CreateClubSheet> {
     return switch (_privacyLevel) {
       'RESTRICTED' => 'Privat: Muncul di direktori, masuk lewat Undangan langsung atau Secret ID.',
       'SECRET_VAULT' => 'Secret Vault: Tersembunyi dari pencarian publik; khusus Undangan / Secret ID.',
-      _ => 'Publik: Terbuka untuk seluruh barista Coffee Labs di halaman Coffee Club.',
+      _ => 'Publik: Terbuka untuk seluruh barista Caffee Labs di halaman Coffee Club.',
     };
   }
 
@@ -250,7 +250,7 @@ class _CreateClubSheetState extends ConsumerState<CreateClubSheet> {
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
-                        'coffeelabs.app/club/$slugPreview',
+                        'caffeelabs.app/club/$slugPreview',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

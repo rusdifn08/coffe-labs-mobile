@@ -252,7 +252,7 @@ class BaristaLiveTransmitterController extends Notifier<BaristaLiveBroadcastStat
 
     await ref.read(liveBrewApiProvider).publishWhipStatus(
           session.sessionId,
-          'v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=CoffeeLabsLive\r\n',
+          'v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=CaffeeLabsLive\r\n',
         );
     _sendWsFrame({
       'type': 'video_stream_status',

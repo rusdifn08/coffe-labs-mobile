@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../models/smart_scale_model.dart';
 import '../../../theme/app_theme.dart';
 
-/// Coffee Labs bright-theme Dual-Curve Extraction Graph:
+/// Caffee Labs bright-theme Dual-Curve Extraction Graph:
 /// 1. Weight / Yield curve (`g`) in Espresso Brown with soft warm area fill
 /// 2. Flow Rate curve (`g/s`) in Lab Teal `#0F766E`
 /// 3. Optional Recipe Target Ghost Curve (`g`) in dashed Amber `#D97706`

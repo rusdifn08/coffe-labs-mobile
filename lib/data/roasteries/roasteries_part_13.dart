@@ -10,7 +10,7 @@ const List<Roastery> roasteriesPart13 = [
     latitude: -6.2088,
     longitude: 106.8456,
     cluster: 'Klaster III: Jabodetabek Specialty & Kompetisi',
-    imageUrl: 'assets/images/avatars/covers/mikael_jasin.jpg',
+    imageUrl: 'assets/images/roasteries/tagetto_coffee_roastery.webp',
     rating: 4.8,
     salesHighlight: 'Kurasi 100 Roastery Terpopuler',
     specialties: 'Indonesian Specialty Single Origin & Filter',
@@ -27,6 +27,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/tagetto_coffee_roastery_puntang_red_honey.webp',
         ),
         CoffeeLineupItem(
           name: 'Flores Manggarai Black Honey',
@@ -39,6 +40,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/tagetto_coffee_roastery_flores_manggarai_black_honey.webp',
         ),
         CoffeeLineupItem(
           name: 'Bali Kintamani Specialty',
@@ -51,6 +53,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/tagetto_coffee_roastery_bali_kintamani_specialty.webp',
         ),
         CoffeeLineupItem(
           name: 'Flores Bajawa',
@@ -63,6 +66,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/tagetto_coffee_roastery_flores_bajawa.webp',
         ),
         CoffeeLineupItem(
           name: 'Gayo Bourbon Natural',
@@ -75,6 +79,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/tagetto_coffee_roastery_gayo_bourbon_natural.webp',
         ),
         CoffeeLineupItem(
           name: 'Kerinci Natural / Kerinci Specialty',
@@ -87,6 +92,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/tagetto_coffee_roastery_kerinci_natural_kerinci_specialty.webp',
         ),
         CoffeeLineupItem(
           name: 'Lintong "Tolu Batak" Specialty',
@@ -99,6 +105,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/tagetto_coffee_roastery_lintong_tolu_batak_specialty.webp',
         ),
         CoffeeLineupItem(
           name: 'Sunda Hejo Preanger',
@@ -111,6 +118,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/tagetto_coffee_roastery_sunda_hejo_preanger.webp',
         ),
         CoffeeLineupItem(
           name: 'Crema Espresso Specialty',
@@ -123,6 +131,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp110.000',
           originalPackage: 'Asli: Rp110.000 / 200g',
           badge: '⚡ Espresso & Milk Based',
+          bagImageUrl: 'assets/images/beans/tagetto_coffee_roastery_crema_espresso_specialty.webp',
         ),
     ],
   ),
@@ -134,7 +143,7 @@ const List<Roastery> roasteriesPart13 = [
     latitude: -7.2575,
     longitude: 112.7521,
     cluster: 'Klaster IV: Poros Kopi Jogja, Jateng & Jatim',
-    imageUrl: 'assets/images/avatars/covers/mikael_jasin.jpg',
+    imageUrl: 'assets/images/roasteries/kofind_coffee_co.webp',
     rating: 4.8,
     salesHighlight: 'Kurasi 100 Roastery Terpopuler',
     specialties: 'Indonesian Specialty Single Origin & Filter',
@@ -151,6 +160,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/kofind_coffee_co_bondowoso_orange_bourbon_anaerobic_natural.webp',
         ),
         CoffeeLineupItem(
           name: 'Kerinci Jambi Full Wash',
@@ -163,6 +173,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/kofind_coffee_co_kerinci_jambi_full_wash.webp',
         ),
         CoffeeLineupItem(
           name: 'Costa Rica Corazon Geo Natural',
@@ -175,6 +186,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/kofind_coffee_co_costa_rica_corazon_geo_natural.webp',
         ),
         CoffeeLineupItem(
           name: 'Costa Rica Tobosi Natural',
@@ -187,6 +199,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/kofind_coffee_co_costa_rica_tobosi_natural.webp',
         ),
         CoffeeLineupItem(
           name: 'Orangenut Single Origin',
@@ -199,6 +212,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/kofind_coffee_co_orangenut_single_origin.webp',
         ),
         CoffeeLineupItem(
           name: 'Sadma Espresso Blend',
@@ -211,6 +225,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/kofind_coffee_co_sadma_espresso_blend.webp',
         ),
         CoffeeLineupItem(
           name: 'Arjunawijaya Espresso Blend',
@@ -223,6 +238,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp110.000',
           originalPackage: 'Asli: Rp110.000 / 200g',
           badge: '⚡ Espresso & Milk Based',
+          bagImageUrl: 'assets/images/beans/kofind_coffee_co_arjunawijaya_espresso_blend.webp',
         ),
         CoffeeLineupItem(
           name: 'Choco Sauce Single Origin',
@@ -235,6 +251,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp110.000',
           originalPackage: 'Asli: Rp110.000 / 200g',
           badge: '⚡ Espresso & Milk Based',
+          bagImageUrl: 'assets/images/beans/kofind_coffee_co_choco_sauce_single_origin.webp',
         ),
     ],
   ),
@@ -246,7 +263,7 @@ const List<Roastery> roasteriesPart13 = [
     latitude: -6.1683,
     longitude: 106.7589,
     cluster: 'Klaster III: Jabodetabek Specialty & Kompetisi',
-    imageUrl: 'assets/images/avatars/covers/mikael_jasin.jpg',
+    imageUrl: 'assets/images/roasteries/asvata_roastery.webp',
     rating: 4.8,
     salesHighlight: 'Kurasi 100 Roastery Terpopuler',
     specialties: 'Indonesian Specialty Single Origin & Filter',
@@ -263,6 +280,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/asvata_roastery_bali_raspberry_syrup.webp',
         ),
         CoffeeLineupItem(
           name: 'Ciwidey Guava',
@@ -275,6 +293,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/asvata_roastery_ciwidey_guava.webp',
         ),
         CoffeeLineupItem(
           name: 'Kerinci Cherry',
@@ -287,6 +306,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/asvata_roastery_kerinci_cherry.webp',
         ),
         CoffeeLineupItem(
           name: 'Blackcurrant Rose',
@@ -299,6 +319,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/asvata_roastery_blackcurrant_rose.webp',
         ),
         CoffeeLineupItem(
           name: 'Halu Peach',
@@ -311,6 +332,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/asvata_roastery_halu_peach.webp',
         ),
         CoffeeLineupItem(
           name: 'Gayo Aren Jackfruit',
@@ -323,6 +345,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/asvata_roastery_gayo_aren_jackfruit.webp',
         ),
         CoffeeLineupItem(
           name: 'Mono Espresso',
@@ -335,6 +358,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp110.000',
           originalPackage: 'Asli: Rp110.000 / 200g',
           badge: '⚡ Espresso & Milk Based',
+          bagImageUrl: 'assets/images/beans/asvata_roastery_mono_espresso.webp',
         ),
     ],
   ),
@@ -346,7 +370,7 @@ const List<Roastery> roasteriesPart13 = [
     latitude: -7.9666,
     longitude: 112.6326,
     cluster: 'Klaster IV: Poros Kopi Jogja, Jateng & Jatim',
-    imageUrl: 'assets/images/avatars/covers/mikael_jasin.jpg',
+    imageUrl: 'assets/images/roasteries/sanubari_roastery.webp',
     rating: 4.8,
     salesHighlight: 'Kurasi 100 Roastery Terpopuler',
     specialties: 'Indonesian Specialty Single Origin & Filter',
@@ -363,6 +387,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/sanubari_roastery_kawi_natural_anaerob_kawi_series.webp',
         ),
         CoffeeLineupItem(
           name: 'Gayo JustJuice Watermelon',
@@ -375,6 +400,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/sanubari_roastery_gayo_justjuice_watermelon.webp',
         ),
         CoffeeLineupItem(
           name: 'Raspberry Rhapsody',
@@ -387,6 +413,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/sanubari_roastery_raspberry_rhapsody.webp',
         ),
         CoffeeLineupItem(
           name: 'Kerinci Caramela Honey Anaerob',
@@ -399,6 +426,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/sanubari_roastery_kerinci_caramela_honey_anaerob.webp',
         ),
         CoffeeLineupItem(
           name: 'Houseblend Espresso',
@@ -411,6 +439,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp110.000',
           originalPackage: 'Asli: Rp110.000 / 200g',
           badge: '⚡ Espresso & Milk Based',
+          bagImageUrl: 'assets/images/beans/sanubari_roastery_houseblend_espresso.webp',
         ),
     ],
   ),
@@ -422,7 +451,7 @@ const List<Roastery> roasteriesPart13 = [
     latitude: -7.2575,
     longitude: 112.7521,
     cluster: 'Klaster IV: Poros Kopi Jogja, Jateng & Jatim',
-    imageUrl: 'assets/images/avatars/covers/mikael_jasin.jpg',
+    imageUrl: 'assets/images/roasteries/sia_coffee_roastery.webp',
     rating: 4.8,
     salesHighlight: 'Kurasi 100 Roastery Terpopuler',
     specialties: 'Indonesian Specialty Single Origin & Filter',
@@ -439,6 +468,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/sia_coffee_roastery_ijen_extended_pink.webp',
         ),
         CoffeeLineupItem(
           name: 'Berry Bliss',
@@ -451,6 +481,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp110.000',
           originalPackage: 'Asli: Rp110.000 / 200g',
           badge: '⚡ Espresso & Milk Based',
+          bagImageUrl: 'assets/images/beans/sia_coffee_roastery_berry_bliss.webp',
         ),
     ],
   ),
@@ -462,7 +493,7 @@ const List<Roastery> roasteriesPart13 = [
     latitude: -7.2575,
     longitude: 112.7521,
     cluster: 'Klaster IV: Poros Kopi Jogja, Jateng & Jatim',
-    imageUrl: 'assets/images/avatars/covers/mikael_jasin.jpg',
+    imageUrl: 'assets/images/roasteries/serigunting_coffee.webp',
     rating: 4.8,
     salesHighlight: 'Kurasi 100 Roastery Terpopuler',
     specialties: 'Indonesian Specialty Single Origin & Filter',
@@ -479,6 +510,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/serigunting_coffee_kopi_arabica_bali.webp',
         ),
         CoffeeLineupItem(
           name: 'Kopi Arabica Java',
@@ -491,6 +523,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/serigunting_coffee_kopi_arabica_java.webp',
         ),
         CoffeeLineupItem(
           name: 'Kopi Arabica Flores',
@@ -503,6 +536,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/serigunting_coffee_kopi_arabica_flores.webp',
         ),
         CoffeeLineupItem(
           name: 'Kopi Arabica Sumatra',
@@ -515,6 +549,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/serigunting_coffee_kopi_arabica_sumatra.webp',
         ),
         CoffeeLineupItem(
           name: 'Kopi Robusta Sumatra',
@@ -527,6 +562,7 @@ const List<Roastery> roasteriesPart13 = [
           price200g: 'Rp110.000',
           originalPackage: 'Asli: Rp110.000 / 200g',
           badge: '⚡ Espresso & Milk Based',
+          bagImageUrl: 'assets/images/beans/serigunting_coffee_kopi_robusta_sumatra.webp',
         ),
     ],
   ),

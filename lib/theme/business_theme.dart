@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Executive Bright Theme & Color Palette for Coffee Labs Mode Business.
+/// Executive Bright Theme & Color Palette for Caffee Labs Mode Business.
 /// Clean, warm specialty-coffee ivory canvas (#F7F3EC) paired with pure crisp
 /// white surfaces (#FFFFFF), rich caramel amber (#C26A1B), and deep espresso
 /// typography (#231710) for effortless all-day readability.

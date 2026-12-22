@@ -364,7 +364,7 @@ class BackendEndpointManager {
   }
 
   /// Sinkronisasi manifest endpoint dari 3 CDN gratis (Vercel -> jsDelivr -> GitHub Raw).
-  /// Hanya berpindah ke endpoint baru jika `/api/health` terverifikasi milik Coffee Labs!
+  /// Hanya berpindah ke endpoint baru jika `/api/health` terverifikasi milik Caffee Labs!
   Future<EndpointSyncReport> syncManifestFromMirrors({bool force = false}) {
     final existing = _inflightSync;
     if (existing != null) return existing;
@@ -556,7 +556,7 @@ class BackendEndpointManager {
     return null;
   }
 
-  /// Menerima petunjuk migrasi langsung dari server aktif (misal header `X-CoffeeLabs-Api-Base`),
+  /// Menerima petunjuk migrasi langsung dari server aktif (misal header `X-CaffeeLabs-Api-Base`),
   /// lalu memverifikasi `/api/health` sebelum berpindah.
   Future<bool> applyServerMigrationHint(String? suggestedBaseUrl) async {
     final candidate = normalizeAndValidateUrl(suggestedBaseUrl);
@@ -615,7 +615,7 @@ class BackendEndpointManager {
   }
 
   /// Zero-Trust Health Probe: memastikan endpoint baru mengembalikan HTTP 200
-  /// DAN JSON resmi Coffee Labs (`status == "ok"` dan `app` memuat "Coffee Labs").
+  /// DAN JSON resmi Caffee Labs (`status == "ok"` dan `app` memuat "Caffee Labs" / legacy "Caffee Labs").
   /// Kebal terhadap captive portal Wi-Fi kafe/hotel yang membalas HTML 200 OK.
   Future<bool> verifyCoffeeLabsHealth(
     String baseUrl, {
@@ -640,7 +640,8 @@ class BackendEndpointManager {
 
       final status = decoded['status']?.toString().toLowerCase() ?? '';
       final appName = decoded['app']?.toString().toLowerCase() ?? '';
-      return status == 'ok' && appName.contains('coffee labs');
+      return status == 'ok' &&
+          (appName.contains('caffee labs') || appName.contains('coffee labs'));
     } catch (_) {
       return false;
     }
@@ -659,7 +660,9 @@ class BackendEndpointManager {
 
   static String _labelForMirror(String host) {
     final lower = host.toLowerCase();
-    if (lower.contains('vercel.app') || lower.contains('coffeelabs')) {
+    if (lower.contains('vercel.app') ||
+        lower.contains('caffeelabs') ||
+        lower.contains('coffeelabs')) {
       return 'Vercel Edge CDN';
     }
     if (lower.contains('jsdelivr.net')) return 'jsDelivr Global CDN';

@@ -383,7 +383,7 @@ class _UnifiedCoffeeBookReaderScreenState
         ShareParams(
           files: [XFile(file.path, mimeType: 'application/pdf')],
           subject: widget.ebook.title,
-          text: '${widget.ebook.title} — ${widget.ebook.author} (Coffee Labs Library)',
+          text: '${widget.ebook.title} — ${widget.ebook.author} (Caffee Labs Library)',
         ),
       );
     } catch (e) {

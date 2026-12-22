@@ -59,7 +59,7 @@ class _NotificationPreferencesSheetState
             const PushDeepLinkPayload(
               category: 'CHAT',
               eventType: 'DIRECT_CHAT_MESSAGE_RECEIVED',
-              title: 'Coffee Labs Chat',
+              title: 'Caffee Labs Chat',
               body: 'Pop-up notifikasi pesan ala WhatsApp berhasil aktif di HP Anda!',
               deepLinkPath: '/social/chat',
               collapseKey: 'CHAT_TEST_BANNER',

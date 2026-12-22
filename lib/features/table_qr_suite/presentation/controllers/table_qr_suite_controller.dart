@@ -67,6 +67,10 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
     final low = raw.trim().toLowerCase();
     return low.isEmpty ||
         low.contains('bisnis123') ||
+        low == 'caffee labs slow bar' ||
+        low == 'caffee labs' ||
+        low == 'caffee labs bar' ||
+        low == 'caffee labs bar & roastery' ||
         low == 'coffee labs slow bar' ||
         low == 'coffee labs' ||
         low == 'coffee labs bar' ||
@@ -94,7 +98,7 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
     if (!_isPlaceholderCafeName(cleanCurr)) {
       return cleanCurr;
     }
-    return 'Coffee Labs Slow Bar';
+    return 'Caffee Labs Slow Bar';
   }
 
   @override
@@ -620,7 +624,7 @@ class TableQrSuiteController extends Notifier<TableQrSuiteState> {
   void resetToDefaults() {
     updateConfig(
       TableQrSuiteConfig.defaults(),
-      status: 'Desain dikembalikan ke standar Coffee Labs.',
+      status: 'Desain dikembalikan ke standar Caffee Labs.',
     );
   }
 

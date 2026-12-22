@@ -59,7 +59,7 @@ class AffiliateApiService {
       isLocalPreview: true,
       wallet: AffiliateWalletModel(
         affiliateCode: code,
-        shareLink: 'https://coffeelabs.id/join?ref=$code',
+        shareLink: 'https://caffeelabs.id/join?ref=$code',
         isCustomCodeClaimed: customSaved != null,
         isAffiliateActive: true,
         availableBalanceIdr: 0,
@@ -97,7 +97,7 @@ class AffiliateApiService {
       }
       return AffiliateWalletModel(
         affiliateCode: clean,
-        shareLink: 'https://coffeelabs.id/join?ref=$clean',
+        shareLink: 'https://caffeelabs.id/join?ref=$clean',
         isCustomCodeClaimed: true,
         isAffiliateActive: true,
         availableBalanceIdr: 0,

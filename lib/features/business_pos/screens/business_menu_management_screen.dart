@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../../models/business_pos_models.dart';
 import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
+import '../../business_security/models/business_security_models.dart';
+import '../../business_security/services/business_security_service.dart';
 import '../widgets/add_menu_item_modal.dart';
 import '../widgets/business_menu_asset_image.dart';
 import '../widgets/menu_category_manager_dialog.dart';
@@ -119,7 +121,13 @@ class _BusinessMenuManagementScreenState
         ],
       ),
     );
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
+    final verified = await BusinessSecurityService.guardScope(
+      context,
+      scope: SecurityScope.deleteData,
+      actionLabel: 'Hapus Menu "${item.name}"',
+    );
+    if (!verified || !mounted) return;
     await BusinessPosApiService.deleteMenuItem(item.id, itemSnapshot: item);
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -176,7 +184,13 @@ class _BusinessMenuManagementScreenState
         ],
       ),
     );
-    if (confirm != true) return;
+    if (confirm != true || !mounted) return;
+    final verified = await BusinessSecurityService.guardScope(
+      context,
+      scope: SecurityScope.deleteData,
+      actionLabel: 'Hapus Permanen "${item.name}"',
+    );
+    if (!verified || !mounted) return;
     await BusinessPosApiService.permanentDeleteMenuItem(item.id);
   }
 

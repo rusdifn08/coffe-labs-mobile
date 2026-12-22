@@ -5,7 +5,7 @@ import '../../../services/api_service.dart';
 import '../../../theme/app_theme.dart';
 
 /// Tab 2 of Smart Scale Studio: Pro Recipes & Coffee Coach selector.
-/// Allows picking any recipe from Coffee Labs' catalog (plus built-in Pro Coach
+/// Allows picking any recipe from Caffee Labs' catalog (plus built-in Pro Coach
 /// templates) to load its target ghost curve onto the Smart Scale or launch
 /// Guided Brewing Time (`BrewTimerScreen`) directly with the connected BLE scale.
 class ScaleRecipeCoachTab extends StatefulWidget {
@@ -27,7 +27,7 @@ class ScaleRecipeCoachTab extends StatefulWidget {
         {
           'id': 'coach_v60_tetsu_46',
           'title': 'V60 4:6 Sweet Balance (Pro Coach)',
-          'author': 'Coffee Labs Coach',
+          'author': 'Caffee Labs Coach',
           'method': 'Hario V60 02',
           'category': 'Pour-Over',
           'coffeeWeightGrams': 15,
@@ -78,7 +78,7 @@ class ScaleRecipeCoachTab extends StatefulWidget {
         {
           'id': 'coach_v60_single_pour',
           'title': 'V60 Clarity High-Flow (1:16)',
-          'author': 'Coffee Labs Coach',
+          'author': 'Caffee Labs Coach',
           'method': 'Hario V60 02',
           'category': 'Pour-Over',
           'coffeeWeightGrams': 15,
@@ -115,7 +115,7 @@ class ScaleRecipeCoachTab extends StatefulWidget {
         {
           'id': 'coach_espresso_modern_1_2',
           'title': 'Modern Espresso 1:2 (36g Yield)',
-          'author': 'Coffee Labs Coach',
+          'author': 'Caffee Labs Coach',
           'method': 'Espresso Machine',
           'category': 'Espresso',
           'coffeeWeightGrams': 18,
@@ -152,7 +152,7 @@ class ScaleRecipeCoachTab extends StatefulWidget {
         {
           'id': 'coach_espresso_lungo_light',
           'title': 'Light Roast Turbo Espresso 1:2.5',
-          'author': 'Coffee Labs Coach',
+          'author': 'Caffee Labs Coach',
           'method': 'Espresso Machine',
           'category': 'Espresso',
           'coffeeWeightGrams': 18,

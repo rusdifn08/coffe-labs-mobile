@@ -8,12 +8,12 @@ on:
 
 jobs:
   ping-render:
-    name: Ping Coffee Labs Render Backend
+    name: Ping Caffee Labs Render Backend
     runs-on: ubuntu-latest
     steps:
       - name: Send Warmup Heartbeat Request
         run: |
-          echo "🚀 Mengirim heartbeat ping ke Coffee Labs Render Backend..."
+          echo "🚀 Mengirim heartbeat ping ke Caffee Labs Render Backend..."
           HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" --max-time 45 "https://coffe-labs-backend.onrender.com/api/health" || echo "FAILED")
           echo "✅ Respon Backend: HTTP $HTTP_STATUS"
           if [ "$HTTP_STATUS" = "200" ]; then

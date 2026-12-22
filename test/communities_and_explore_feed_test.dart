@@ -216,7 +216,7 @@ void main() {
         'Gayo Coffee Club',
       );
       await tester.pump();
-      expect(find.text('coffeelabs.app/club/gayo-coffee-club'), findsOneWidget);
+      expect(find.text('caffeelabs.app/club/gayo-coffee-club'), findsOneWidget);
 
       await tester.ensureVisible(find.text('+ Undang').first);
       await tester.pumpAndSettle();

@@ -474,7 +474,7 @@ class SocialThreadsEndDrawer extends StatelessWidget {
                 size: 21,
               ),
               title: const Text(
-                'Kembali ke Coffee Labs',
+                'Kembali ke Caffee Labs',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,

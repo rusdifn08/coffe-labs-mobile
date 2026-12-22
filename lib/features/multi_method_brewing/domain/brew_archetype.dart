@@ -1,4 +1,4 @@
-/// 6 Arketipe Eksekusi Seduh Multi-Metode Coffee Labs.
+/// 6 Arketipe Eksekusi Seduh Multi-Metode Caffee Labs.
 /// Memastikan Hario V60 manual brew tetap berjalan dengan alur pour-over aslinya
 /// sementara metode berjam-jam (Cold Brew / Drip) hanya memakai Step-by-Step + Alarm OS.
 enum BrewExecutionArchetype {

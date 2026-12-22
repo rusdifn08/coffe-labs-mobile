@@ -191,7 +191,7 @@ const _regularBarista = AuthUser(
 const _superAdmin = AuthUser(
   id: 'a-1',
   username: 'superadmin',
-  fullName: 'Superadmin Coffee Labs',
+  fullName: 'Superadmin Caffee Labs',
   role: 'admin',
   status: 'active',
   tier: 'business',
@@ -242,7 +242,7 @@ SystemControlSnapshot _snapshotWithStatuses({
       DynamicPlanPricingItem(
         planCode: 'PRO_LIFETIME',
         targetTier: 'pro',
-        displayName: 'Coffee Labs Pro Lifetime',
+        displayName: 'Caffee Labs Pro Lifetime',
         durationDays: 36500,
         basePriceIdr: proPrice,
         originalPriceIdr: 490000,
@@ -253,7 +253,7 @@ SystemControlSnapshot _snapshotWithStatuses({
       DynamicPlanPricingItem(
         planCode: 'BUSINESS_LIFETIME',
         targetTier: 'business',
-        displayName: 'Coffee Labs Business Lifetime',
+        displayName: 'Caffee Labs Business Lifetime',
         durationDays: 36500,
         basePriceIdr: bizPrice,
         originalPriceIdr: 1490000,
@@ -271,7 +271,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('FeatureLockStatus exposes exact Coffee Labs palette colors and labels', () {
+  test('FeatureLockStatus exposes exact Caffee Labs palette colors and labels', () {
     expect(FeatureLockStatus.maintenance.accentTextColor, const Color(0xFFDC2626));
     expect(FeatureLockStatus.maintenance.pillBackgroundColor, const Color(0xFFFEF2F2));
     expect(FeatureLockStatus.maintenance.cardBorderColor, const Color(0xFFFCA5A5));
@@ -566,7 +566,7 @@ void main() {
         auditLogs: [
           AdminControlAuditLogItem(
             id: 'log-1',
-            adminEmail: 'superadmin@coffeelabs.id',
+            adminEmail: 'superadmin@caffeelabs.id',
             actionCategory: 'FEATURE_LOCK',
             targetKey: 'MARKETPLACE_KOPI',
             previousState: const {'is_locked': false},
@@ -607,7 +607,7 @@ void main() {
       expect(find.text('10%'), findsOneWidget);
       expect(find.text('20%'), findsOneWidget);
       expect(find.textContaining('Pro & Free'), findsOneWidget);
-      expect(find.textContaining('Coffee Labs Pro Lifetime'), findsOneWidget);
+      expect(find.textContaining('Caffee Labs Pro Lifetime'), findsOneWidget);
       expect(find.textContaining('Simpan & Update Real-Time'), findsWidgets);
       expect(tester.takeException(), isNull);
 
@@ -625,7 +625,7 @@ void main() {
       await tester.tap(find.text('Audit Log'));
       await tester.pumpAndSettle();
       expect(find.text('MARKETPLACE_KOPI'), findsOneWidget);
-      expect(find.textContaining('superadmin@coffeelabs.id'), findsOneWidget);
+      expect(find.textContaining('superadmin@caffeelabs.id'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

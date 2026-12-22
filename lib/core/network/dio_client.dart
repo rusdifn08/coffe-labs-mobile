@@ -150,7 +150,8 @@ class AuthAndRefreshInterceptor extends QueuedInterceptor {
   @override
   void onResponse(Response response, ResponseInterceptorHandler handler) {
     // Mendukung petunjuk migrasi server zero-downtime melalui header respons
-    final migrationHint = response.headers.value('x-coffeelabs-api-base');
+    final migrationHint = response.headers.value('x-caffeelabs-api-base') ??
+        response.headers.value('x-coffeelabs-api-base');
     if (migrationHint != null && migrationHint.trim().isNotEmpty) {
       unawaited(
         BackendEndpointManager.instance.applyServerMigrationHint(migrationHint),

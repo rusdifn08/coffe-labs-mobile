@@ -121,7 +121,7 @@ class UnifiedQrExportService {
     required int pixelWidth,
     required int pixelHeight,
     required String fileName,
-    String albumName = 'Coffee Labs QR Studio',
+    String albumName = 'Caffee Labs QR Studio',
   }) async {
     var savedToGallery = false;
     if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
@@ -358,7 +358,7 @@ class UnifiedQrExportService {
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
                     pw.Text(
-                      '${headerTitle ?? 'Coffee Labs QR Studio'} | ${sheet.label} '
+                      '${headerTitle ?? 'Caffee Labs QR Studio'} | ${sheet.label} '
                       '(${plan.columns}x${plan.rows}${plan.rotated ? ' | Rotasi 90°' : ''})',
                       style: const pw.TextStyle(
                         fontSize: 7.5,
@@ -532,7 +532,7 @@ class UnifiedQrExportService {
         .replaceAll(RegExp(r'[^a-z0-9\-_]+'), '_')
         .replaceAll(RegExp(r'_+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
-    final base = cleaned.isEmpty ? 'coffee_labs_qr' : cleaned;
+    final base = cleaned.isEmpty ? 'caffee_labs_qr' : cleaned;
     return base.endsWith(extension) ? base : '$base$extension';
   }
 }

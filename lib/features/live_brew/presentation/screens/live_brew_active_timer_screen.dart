@@ -248,7 +248,7 @@ class _LiveBrewActiveTimerScreenState
                       Navigator.pop(ctx);
                       LiveBrewQrCardExporter.shareQrCardWithCaption(
                         liveUrl: liveUrl,
-                        title: session.selectedRecipeTitle ?? 'Coffee Labs Live Brew',
+                        title: session.selectedRecipeTitle ?? 'Caffee Labs Live Brew',
                         subtitle: session.selectedMethodName,
                         baristaName: session.brewerDisplayName,
                         specLine:

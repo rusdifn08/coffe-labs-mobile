@@ -428,7 +428,7 @@ class AuthService {
         username: claims['username']?.toString() ?? 'barista',
         fullName: claims['full_name']?.toString() ??
             claims['username']?.toString() ??
-            'Barista Coffee Labs',
+            'Barista Caffee Labs',
         role: claims['role']?.toString() ?? 'user',
         status: claims['status']?.toString() ?? 'approved',
         tier: claims['tier']?.toString() ?? 'trial',

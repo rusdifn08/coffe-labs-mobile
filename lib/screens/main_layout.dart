@@ -164,7 +164,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> with WidgetsBindingObse
         child: Column(
           children: [
             const SizedBox(height: 12),
-            // Coffee Labs Emblem Header
+            // Caffee Labs Emblem Header
             Container(
               width: 44,
               height: 44,

@@ -106,7 +106,7 @@ class PresetAdminService {
     final user = AuthUser(
       id: 'business_demo_user',
       username: 'bisnis123',
-      fullName: 'Coffee Labs Business Demo',
+      fullName: 'Caffee Labs Business Demo',
       role: 'user',
       status: 'approved',
       tier: 'business',

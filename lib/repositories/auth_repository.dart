@@ -11,7 +11,7 @@ import '../services/user_cloud_sync_service.dart';
 
 part 'auth_repository.g.dart';
 
-/// Kontrak Repositori Otentikasi & Akun Coffee Labs.
+/// Kontrak Repositori Otentikasi & Akun Caffee Labs.
 abstract class AuthRepository {
   Future<AuthUser?> getCurrentUser();
   Future<AuthResult> login({required String username, required String password});

@@ -4,7 +4,7 @@ import '../../../screens/bean_recipe_recommender_screen.dart';
 import '../../../theme/app_theme.dart';
 
 /// Compact & sleek highlight banner on HomeScreen for Smart Brew Dial-In.
-/// Powered by Coffee Labs scientific extraction engine.
+/// Powered by Caffee Labs scientific extraction engine.
 class HomeBeanRecommenderBanner extends StatelessWidget {
   final bool isEn;
 

@@ -24,7 +24,7 @@ final notificationDeepLinkControllerProvider =
 });
 
 /// Mengoordinasikan 3 siklus hidup Push Notification (Terminated, Background, Foreground)
-/// serta sinkronisasi WS real-time agar pengguna diarahkan ke rute Coffee Labs secara akurat.
+/// serta sinkronisasi WS real-time agar pengguna diarahkan ke rute Caffee Labs secara akurat.
 class NotificationDeepLinkController {
   final Ref _ref;
 

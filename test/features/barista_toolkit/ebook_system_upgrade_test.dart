@@ -27,7 +27,7 @@ Uint8List _buildSampleEpubBytes() {
   addText(
     'OEBPS/content.opf',
     '<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0">'
-    '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Sains Ekstraksi &amp; Kopi</dc:title><dc:creator>Coffee Labs</dc:creator></metadata>'
+    '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Sains Ekstraksi &amp; Kopi</dc:title><dc:creator>Caffee Labs</dc:creator></metadata>'
     '<manifest><item id="c1" href="ch1.xhtml" media-type="application/xhtml+xml"/></manifest>'
     '<spine><itemref idref="c1"/></spine></package>',
   );
@@ -69,7 +69,7 @@ void main() {
       final pkg = await parseEpubInRamIsolate(epubBytes);
 
       expect(pkg.title, 'Sains Ekstraksi & Kopi');
-      expect(pkg.author, 'Coffee Labs');
+      expect(pkg.author, 'Caffee Labs');
       expect(pkg.chapters, hasLength(1));
 
       final ch = pkg.chapters.first;

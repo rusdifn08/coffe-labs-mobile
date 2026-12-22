@@ -290,7 +290,7 @@ class _ClubInviteUsersPickerState extends ConsumerState<ClubInviteUsersPicker> {
                     p.fullName.trim().isNotEmpty ? p.fullName : p.username,
                 avatarUrl: p.avatarUrl,
                 baristaRankTitle:
-                    p.role.isNotEmpty ? p.role : 'Barista Coffee Labs',
+                    p.role.isNotEmpty ? p.role : 'Barista Caffee Labs',
               ),
             ),
           );

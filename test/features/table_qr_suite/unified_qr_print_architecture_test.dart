@@ -122,7 +122,7 @@ void main() {
         capacityPersons: 2,
         numericFallbackCode: '110001',
         brandedUrl: 'https://brewingcoffee.vercel.app/b/fugol-coffee/meja-01',
-        deepLinkUrl: 'coffeelabs://livebrew/fugol-coffee/meja-01',
+        deepLinkUrl: 'caffeelabs://livebrew/fugol-coffee/meja-01',
       ),
       CafeSeatModel(
         id: 'seat-2',
@@ -134,7 +134,7 @@ void main() {
         capacityPersons: 4,
         numericFallbackCode: '110002',
         brandedUrl: 'https://brewingcoffee.vercel.app/b/fugol-coffee/meja-02',
-        deepLinkUrl: 'coffeelabs://livebrew/fugol-coffee/meja-02',
+        deepLinkUrl: 'caffeelabs://livebrew/fugol-coffee/meja-02',
       ),
     ];
 
@@ -301,7 +301,7 @@ void main() {
                         capacityPersons: 2,
                         numericFallbackCode: '000001',
                         brandedUrl: 'https://brewingcoffee.vercel.app/b/fugol/meja-01',
-                        deepLinkUrl: 'coffeelabs://livebrew/fugol/meja-01',
+                        deepLinkUrl: 'caffeelabs://livebrew/fugol/meja-01',
                       ),
                       config: UnifiedQrPrintConfig(
                         sizePreset: UnifiedQrSizePreset.tentA6Landscape,

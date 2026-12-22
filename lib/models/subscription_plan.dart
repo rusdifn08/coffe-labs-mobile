@@ -32,7 +32,7 @@ class SubscriptionPlan {
   static const SubscriptionPlan trial = SubscriptionPlan(
     tier: SubscriptionTier.trial,
     id: 'plan_trial',
-    title: 'Coffee Labs Trial',
+    title: 'Caffee Labs Trial',
     subtitle: 'Akses Eksplorasi Awal Barista',
     priceLabel: 'Gratis',
     priceAmount: 0,
@@ -49,12 +49,12 @@ class SubscriptionPlan {
   static const SubscriptionPlan pro = SubscriptionPlan(
     tier: SubscriptionTier.pro,
     id: 'plan_coffe_labs_pro',
-    title: 'Coffee Labs Pro',
+    title: 'Caffee Labs Pro',
     subtitle: 'Solusi Lengkap Home Brewer & Barista Specialist',
     priceLabel: 'Rp 99.000',
     priceAmount: 99000,
     billingPeriod: 'Sekali Bayar • Akses Penuh Selamanya',
-    badgeLabel: 'COFFEE LABS PRO',
+    badgeLabel: 'CAFFEE LABS PRO',
     isRecommended: true,
     features: [
       'Buka Seluruh 500+ Resep Juara Dunia & Nusantara (WBC / WBrC & 18 Metode Seduh)',
@@ -69,14 +69,14 @@ class SubscriptionPlan {
   static const SubscriptionPlan business = SubscriptionPlan(
     tier: SubscriptionTier.business,
     id: 'plan_coffe_labs_business',
-    title: 'Coffee Labs Business',
+    title: 'Caffee Labs Business',
     subtitle: 'Ekosistem POS, Kiosk AMOLED & Manajemen Kafe',
     priceLabel: 'Rp 249.000',
     priceAmount: 249000,
     billingPeriod: 'Sekali Bayar • Lisensi Komersial Bisnis',
     badgeLabel: 'BUSINESS CAFE & ROASTER',
     features: [
-      'Seluruh Fitur Coffee Labs Pro (500+ Resep, Seduh Tanpa Batas & Toolkit Barista)',
+      'Seluruh Fitur Caffee Labs Pro (500+ Resep, Seduh Tanpa Batas & Toolkit Barista)',
       'Dashboard Kafe & POS Kasir Lengkap (Cash, QRIS, Kartu, Diskon & Rekap Tutup Shift)',
       'Business Roastery Studio: 1 Profil Roastery Resmi & Katalog Lineup Kopi Publik (+ AI Scan)',
       'Display Kiosk Pelanggan OLED/AMOLED Always-On + Anti Burn-In & Kunci PIN Kiosk',

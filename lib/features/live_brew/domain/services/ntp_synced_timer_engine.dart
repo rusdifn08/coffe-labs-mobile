@@ -22,12 +22,14 @@ class NtpSyncedTimerEngine {
   final List<NtpSample> _samples = [];
 
   Timer? _renderTicker;
+  bool _disposed = false;
   int _clockOffsetMs = 0;
   int _lastStateVersion = 0;
   LiveTimerStatus _timerStatus = LiveTimerStatus.idle;
   int _accumulatedMs = 0;
   int? _anchorServerMs;
 
+  bool get isDisposed => _disposed;
   int get clockOffsetMs => _clockOffsetMs;
   int get lastStateVersion => _lastStateVersion;
   LiveTimerStatus get timerStatus => _timerStatus;
@@ -81,10 +83,12 @@ class NtpSyncedTimerEngine {
   }
 
   void _recomputeDisplayMs() {
+    if (_disposed) return;
     elapsedMsNotifier.value = computeDisplayMsAt(DateTime.now().millisecondsSinceEpoch);
   }
 
   void _ensureRenderTicker() {
+    if (_disposed) return;
     if (_renderTicker != null && _renderTicker!.isActive) return;
     _renderTicker = Timer.periodic(
       const Duration(milliseconds: 33),
@@ -103,10 +107,21 @@ class NtpSyncedTimerEngine {
     _timerStatus = LiveTimerStatus.idle;
     _accumulatedMs = 0;
     _anchorServerMs = null;
-    elapsedMsNotifier.value = 0;
+    if (!_disposed) {
+      elapsedMsNotifier.value = 0;
+    }
+  }
+
+  /// Stops active tickers when a Riverpod provider rebuilds/invalidates without
+  /// disposing [elapsedMsNotifier], preventing `ValueNotifier<int>` was used
+  /// after being disposed errors in mounted `ValueListenableBuilder`s.
+  void stopForRebuild() {
+    _stopRenderTicker();
   }
 
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     _stopRenderTicker();
     elapsedMsNotifier.dispose();
   }

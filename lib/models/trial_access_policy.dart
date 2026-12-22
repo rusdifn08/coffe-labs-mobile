@@ -51,7 +51,7 @@ class TrialAccessPolicy {
     this.applyToGuests = true,
     this.applyToRegisteredTrial = true,
     this.policyNote =
-        'Kebijakan standar akun Trial Coffee Labs (10 resep & fitur terbatas).',
+        'Kebijakan standar akun Trial Caffee Labs (10 resep & fitur terbatas).',
     this.activatedAt,
     this.updatedAt,
   });
@@ -222,7 +222,7 @@ class TrialAccessPolicy {
           readBool('apply_to_registered_trial', 'applyToRegisteredTrial', true),
       policyNote: (json['policy_note'] ??
               json['policyNote'] ??
-              'Kebijakan akses akun Trial Coffee Labs')
+              'Kebijakan akses akun Trial Caffee Labs')
           .toString(),
       activatedAt: readDate('activated_at', 'activatedAt'),
       updatedAt: readDate('updated_at', 'updatedAt'),

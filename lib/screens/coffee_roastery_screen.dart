@@ -110,7 +110,7 @@ class _CoffeeRoasteryScreenState extends ConsumerState<CoffeeRoasteryScreen> {
             ),
             const SizedBox(height: 12),
             const Text(
-              'Buka Etalase Roastery Anda di Coffee Labs',
+              'Buka Etalase Roastery Anda di Caffee Labs',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 17,
@@ -120,7 +120,7 @@ class _CoffeeRoasteryScreenState extends ConsumerState<CoffeeRoasteryScreen> {
             ),
             const SizedBox(height: 8),
             const Text(
-              'Fitur Business Roastery Studio eksklusif untuk akun Coffee Labs Business. Daftarkan 1 profil Roastery resmi toko Anda & publikasikan katalog biji kopi langsung ke komunitas!',
+              'Fitur Business Roastery Studio eksklusif untuk akun Caffee Labs Business. Daftarkan 1 profil Roastery resmi toko Anda & publikasikan katalog biji kopi langsung ke komunitas!',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,

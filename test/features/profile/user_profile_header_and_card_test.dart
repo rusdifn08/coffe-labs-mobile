@@ -28,7 +28,7 @@ void main() {
   );
 
   testWidgets(
-    'PRO profile renders sleek PRO badge beside name, removes COFFEE LABS PRO, and hides active license card',
+    'PRO profile renders sleek PRO badge beside name, removes CAFFEE LABS PRO, and hides active license card',
     (tester) async {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1.0;
@@ -67,7 +67,7 @@ void main() {
       expect(find.text('Risa Hanipah'), findsOneWidget);
       expect(find.byKey(const Key('profile_tier_badge_pro')), findsOneWidget);
       expect(find.text('PRO'), findsOneWidget);
-      expect(find.text('COFFEE LABS PRO'), findsNothing);
+      expect(find.text('CAFFEE LABS PRO'), findsNothing);
       expect(find.textContaining('Lisensi Aktif'), findsNothing);
       expect(find.textContaining('Upgrade ke Business'), findsNothing);
 

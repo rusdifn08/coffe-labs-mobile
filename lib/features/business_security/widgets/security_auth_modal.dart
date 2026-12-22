@@ -311,7 +311,7 @@ class _SecurityAuthModalState extends State<SecurityAuthModal> {
               const SizedBox(height: 10),
               Text(
                 _isRecoveryMode
-                    ? 'Masukkan Kode Pemulihan 6-karakter atau Password Akun Coffee Labs Anda untuk membuka & mereset kunci sementara.'
+                    ? 'Masukkan Kode Pemulihan 6-karakter atau Password Akun Caffee Labs Anda untuk membuka & mereset kunci sementara.'
                     : subtitle,
                 textAlign: TextAlign.center,
                 style: const TextStyle(

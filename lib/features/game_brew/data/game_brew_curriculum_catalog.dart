@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../domain/game_brew_studio_models.dart';
 
-/// Official Coffee Labs Game Brew Studio 3D v2.0 Catalog:
+/// Official Caffee Labs Game Brew Studio 3D v2.0 Catalog:
 /// - 10 Progressive Manual Brew 3D Adventure Levels (Dasar -> Master WBrC)
 /// - 6 Direct Manual Brew Technique Drills (Circular, Reverse Circular, Zigzag, Center, Pulse 4:6, Ritual Lab)
 /// - 10 Progressive Latte Art 3D Adventure Levels (Dasar -> Master WLAC)

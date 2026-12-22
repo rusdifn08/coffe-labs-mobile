@@ -17,7 +17,7 @@ class SocialSearchBar extends StatelessWidget {
     required this.searchQuery,
     required this.onChanged,
     required this.onClear,
-    this.hintText = 'Cari akun Coffee Labs, @username, atau barista...',
+    this.hintText = 'Cari akun Caffee Labs, @username, atau barista...',
   });
 
   @override

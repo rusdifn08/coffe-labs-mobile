@@ -88,14 +88,14 @@ jobs:
             --target-platform android-arm64 --split-per-abi \
             --obfuscate --split-debug-info=build/debug-info
           mkdir -p dist-android
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-store-release.apk dist-android/Coffe_Labs_25.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-store-release.apk dist-android/Caffee_Labs_25.apk
 
       - name: Verify Signature & Manifest Posture (GATE)
         # Gerbang mutlak: kalau APK masih debug-signed atau masih membawa
         # permission berisiko, job GAGAL dan tidak ada yang dipublikasikan.
         run: |
           set -euo pipefail
-          APK=dist-android/Coffe_Labs_25.apk
+          APK=dist-android/Caffee_Labs_25.apk
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           echo "=== Sertifikat penanda tangan ==="
           "$BT/apksigner" verify --print-certs "$APK"
@@ -159,7 +159,7 @@ jobs:
           cd build/ios/iphoneos
           mkdir -p Payload
           cp -r Runner.app Payload/
-          zip -9 -r ../../../dist-ios/CoffeLabs25.ipa Payload
+          zip -9 -r ../../../dist-ios/CaffeeLabs25.ipa Payload
           cd ../../..
           ls -lh dist-ios/
 
@@ -203,7 +203,7 @@ jobs:
             TAG="v2.5.1"
           fi
           echo "tag=$TAG" >> $GITHUB_OUTPUT
-          echo "title=Coffee Labs App Release $TAG" >> $GITHUB_OUTPUT
+          echo "title=Caffee Labs App Release $TAG" >> $GITHUB_OUTPUT
 
       - name: Publish Official GitHub Release
         uses: softprops/action-gh-release@v2
@@ -213,15 +213,15 @@ jobs:
           draft: false
           prerelease: false
           body: |
-            ## ☕ Coffee Labs Mobile Release ${{ steps.release_info.outputs.tag }}
+            ## ☕ Caffee Labs Mobile Release ${{ steps.release_info.outputs.tag }}
             
             Unduh file aplikasi secara langsung tanpa kompresi `.zip`:
             
             ### 📱 Android (.apk):
-            - **`Coffe_Labs_25.apk`** *(Flavor `store` bersih Play Protect, ditandatangani dengan keystore rilis resmi Coffee Labs untuk ARM64 Android)*
+            - **`Caffee_Labs_25.apk`** *(Flavor `store` bersih Play Protect, ditandatangani dengan keystore rilis resmi Caffee Labs untuk ARM64 Android)*
             
             ### 🍏 iOS (.ipa):
-            - **`CoffeLabs25.ipa`** *(Format `.ipa` untuk sideloading via AltStore, Sideloadly, TrollStore, atau Scarlet)*
+            - **`CaffeeLabs25.ipa`** *(Format `.ipa` untuk sideloading via AltStore, Sideloadly, TrollStore, atau Scarlet)*
 
             ### ✨ Pembaruan Terbaru di v2.5.1:
             - 🗺️ **Cafe Radar Google Maps Route Focus**: Tombol *Lihat Rute* otomatis menurunkan panel daftar ke bawah, memfokuskan kamera ke jalur rute biru, dan menyembunyikan sementara pin kafe lain agar peta tetap bersih.

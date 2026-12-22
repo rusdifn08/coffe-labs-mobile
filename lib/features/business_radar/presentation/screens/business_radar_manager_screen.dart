@@ -735,7 +735,7 @@ class _BusinessRadarManagerScreenState
                       controller: _promoCtrl,
                       decoration: const InputDecoration(
                         labelText: 'Promo Khusus Pengguna App',
-                        hintText: 'Mis. Diskon 10% Tunjukkan Coffee Labs!',
+                        hintText: 'Mis. Diskon 10% Tunjukkan Caffee Labs!',
                         border: OutlineInputBorder(),
                         isDense: true,
                       ),

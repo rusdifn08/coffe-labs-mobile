@@ -30,7 +30,7 @@ class ProfileSyncResult {
   });
 }
 
-/// Mesin sinkronisasi lintas perangkat (Cross-Device Cloud Sync) Coffee Labs.
+/// Mesin sinkronisasi lintas perangkat (Cross-Device Cloud Sync) Caffee Labs.
 ///
 /// Menjamin data Gamification (Level, EXP, Seduhan, Toolkit, Evaluasi, Streak),
 /// Progres Game Brew 3D, Riwayat Seduh, Jurnal Rasa, Favorit, Resep Custom,

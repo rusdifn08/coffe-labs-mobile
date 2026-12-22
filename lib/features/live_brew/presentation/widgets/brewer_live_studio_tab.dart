@@ -55,7 +55,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
         ? Map<String, dynamic>.from(recipes.first)
         : <String, dynamic>{
             'title': 'V60 Clarity Pour Over',
-            'author': 'Coffee Labs Champion',
+            'author': 'Caffee Labs Champion',
             'method': 'Hario V60',
             'coffeeWeightGrams': 15,
             'totalWaterWeightGrams': 225,
@@ -90,7 +90,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
     } else {
       _defaultBean = {
         'name': 'Specialty Arabika House Reserve',
-        'roastery': 'Coffee Labs Slow Bar',
+        'roastery': 'Caffee Labs Slow Bar',
         'origin': 'Jawa Barat',
         'process': 'Washed',
         'variety': 'Arabika',
@@ -320,7 +320,7 @@ class _BrewerLiveStudioTabState extends ConsumerState<BrewerLiveStudioTab> {
           child: LiveBrewTierGateCard(
             title: 'Siaran Live Brew ($tierLabel)',
             defaultDescription:
-                'Admin mengatur fitur menyiarkan Live Brew 1:1 untuk paket Coffee Labs $tierLabel atau lebih tinggi.',
+                'Admin mengatur fitur menyiarkan Live Brew 1:1 untuk paket Caffee Labs $tierLabel atau lebih tinggi.',
             requiredTierLabel: tierLabel,
             recommendedUpgradeTier: LiveBrewAccessConfig.recommendedUpgradeTier(
               lbCfg.broadcastMinTier,
@@ -3017,7 +3017,7 @@ class _ActiveBroadcastBannerCard extends StatelessWidget {
                       LiveBrewQrCardExporter.shareQrCardWithCaption(
                         liveUrl: liveUrl,
                         title: session.selectedRecipeTitle ??
-                            'Coffee Labs Live Brew',
+                            'Caffee Labs Live Brew',
                         subtitle: session.selectedMethodName,
                         baristaName: session.brewerDisplayName,
                         specLine:

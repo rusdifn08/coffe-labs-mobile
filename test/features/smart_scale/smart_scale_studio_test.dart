@@ -30,13 +30,13 @@ void main() {
       expect(SmartScaleService.instance.isConnected, isFalse);
     });
 
-    test('detectBrand accurately identifies TIMEMORE, Coffee Labs C3, Acaia, Felicita & Bookoo', () {
+    test('detectBrand accurately identifies TIMEMORE, Caffee Labs C3, Acaia, Felicita & Bookoo', () {
       expect(
         SmartScaleService.detectBrand('TIMEMORE Black Mirror Dot', const []),
         ScaleBrand.timemore,
       );
       expect(
-        SmartScaleService.detectBrand('Coffee Labs Scale C3', const []),
+        SmartScaleService.detectBrand('Caffee Labs Scale C3', const []),
         ScaleBrand.coffeeLabsC3,
       );
       expect(
@@ -57,7 +57,7 @@ void main() {
       );
     });
 
-    test('parses TIMEMORE 0x02, TIMEMORE 0xAA55, and Coffee Labs Scale C3 0xC301 frames with 0.1g precision', () {
+    test('parses TIMEMORE 0x02, TIMEMORE 0xAA55, and Caffee Labs Scale C3 0xC301 frames with 0.1g precision', () {
       // TIMEMORE 0x02 frame: 225.4 g => 2254 = 0x08CE
       final timemoreBytes = [0x02, 0x00, 0x08, 0xCE, 0x00, 0x00, 0x03];
       expect(
@@ -72,7 +72,7 @@ void main() {
         closeTo(36.2, 0.01),
       );
 
-      // Coffee Labs Scale C3 frame: 184.5 g => 1845 = 0x000735, battery 92%, timer 65s
+      // Caffee Labs Scale C3 frame: 184.5 g => 1845 = 0x000735, battery 92%, timer 65s
       final c3Bytes = [0xC3, 0x01, 0x02, 0x00, 0x07, 0x35, 92, 0x00, 65];
       expect(
         SmartScaleService.parseRawWeightBytes(c3Bytes, ScaleBrand.coffeeLabsC3),
@@ -94,7 +94,7 @@ void main() {
       service.debugAttachTestDevice(
         const SmartScaleDevice(
           id: 'C3:AA:BB:CC:DD:01',
-          name: 'Coffee Labs Scale C3',
+          name: 'Caffee Labs Scale C3',
           rssi: -52,
           brand: ScaleBrand.coffeeLabsC3,
         ),
@@ -181,7 +181,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      // Verify Coffee Labs light background & honest disconnected state
+      // Verify Caffee Labs light background & honest disconnected state
       expect(find.text('Timbangan Belum Terhubung'), findsOneWidget);
       expect(find.text('--.-'), findsOneWidget);
 
@@ -231,7 +231,7 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('ScaleDeviceSheet shows TIMEMORE Dot & Coffee Labs Scale C3 (Segera Hadir) with NO Virtual Scale', (tester) async {
+    testWidgets('ScaleDeviceSheet shows TIMEMORE Dot & Caffee Labs Scale C3 (Segera Hadir) with NO Virtual Scale', (tester) async {
       tester.view.physicalSize = const Size(360, 780);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -247,8 +247,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Coffee Labs Virtual Smart Scale'), findsNothing);
-      expect(find.text('Coffee Labs Scale C3'), findsOneWidget);
+      expect(find.text('Caffee Labs Virtual Smart Scale'), findsNothing);
+      expect(find.text('Caffee Labs Scale C3'), findsOneWidget);
       expect(find.text('SEGERA HADIR'), findsOneWidget);
       expect(find.text('TIMEMORE Black Mirror Dot / Nano / Basic'), findsOneWidget);
       expect(tester.takeException(), isNull);

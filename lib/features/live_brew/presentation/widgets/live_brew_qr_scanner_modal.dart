@@ -98,7 +98,7 @@ class _LiveBrewQrScannerModalState extends State<LiveBrewQrScannerModal> {
                 border: Border.all(color: const Color(0xFFD4A373).withValues(alpha: 0.4)),
               ),
               child: const Text(
-                'Arahkan kamera ke QR Meja/Kursi Kafe atau QR Siaran Brewer Coffee Labs.',
+                'Arahkan kamera ke QR Meja/Kursi Kafe atau QR Siaran Brewer Caffee Labs.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: Color(0xFFF9F5EE),

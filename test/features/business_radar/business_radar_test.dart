@@ -222,7 +222,7 @@ void main() {
       );
       await tester.enterText(
         find.byKey(const Key('radar_promo_field')),
-        'Diskon 15% App Coffee Labs',
+        'Diskon 15% App Caffee Labs',
       );
       await tester.pumpAndSettle();
 
@@ -233,7 +233,7 @@ void main() {
       expect(find.byType(BusinessRadarPreviewSheet), findsOneWidget);
       expect(find.text('✓ Rekomendasi'), findsOneWidget);
       expect(find.text('Kopi Senja Dago'), findsWidgets);
-      expect(find.textContaining('Diskon 15% App Coffee Labs'), findsWidgets);
+      expect(find.textContaining('Diskon 15% App Caffee Labs'), findsWidgets);
       expect(tester.takeException(), isNull);
 
       // Close preview sheet
@@ -278,7 +278,7 @@ void main() {
         'priority_boost_radius_km': 8.0,
         'custom_tagline': 'Single Origin Jawa Barat & Slow Bar Presisi',
         'app_visitor_promo_text':
-            'Gratis Es Kopi Susu Gula Aren untuk pengguna Coffee Labs!',
+            'Gratis Es Kopi Susu Gula Aren untuk pengguna Caffee Labs!',
         'highlights_tags': ['Manual Brew V60', 'In-House Roastery', 'WFC'],
         'featured_menus': [
           {'name': 'V60 Gesha Floral Aroma Special', 'price_idr': 68000},
@@ -360,7 +360,7 @@ void main() {
         'is_business_priority': true,
         'priority_badge_label': 'Rekomendasi',
         'custom_tagline': 'Roastery & Slow Bar Bandung',
-        'app_visitor_promo_text': 'Diskon 15% App Coffee Labs',
+        'app_visitor_promo_text': 'Diskon 15% App Caffee Labs',
         'highlights_tags': ['Manual Brew V60', 'Wi-Fi Cepat'],
         'featured_menus': [
           {'name': 'V60 Malabar Wine', 'category': 'Manual Brew', 'price_idr': 42000},
@@ -393,7 +393,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('✓ Rekomendasi'), findsOneWidget);
-      expect(find.text('Diskon 15% App Coffee Labs'), findsOneWidget);
+      expect(find.text('Diskon 15% App Caffee Labs'), findsOneWidget);
       expect(find.text('Roastery & Slow Bar Bandung'), findsOneWidget);
 
       final sheetList = find.byType(ListView).last;

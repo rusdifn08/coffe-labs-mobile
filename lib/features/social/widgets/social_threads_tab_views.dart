@@ -41,7 +41,7 @@ void _pushSafe(
   }
 }
 
-/// Tab Pencarian Akun Coffee Labs & Jelajah ala Threads (tanpa card boxes).
+/// Tab Pencarian Akun Caffee Labs & Jelajah ala Threads (tanpa card boxes).
 class SocialThreadsSearchTab extends StatefulWidget {
   final TextEditingController searchController;
   final String searchQuery;
@@ -164,7 +164,7 @@ class _SocialThreadsSearchTabState extends State<SocialThreadsSearchTab> {
               Row(
                 children: [
                   _UnderlineSubTab(
-                    label: 'Akun Coffee Labs',
+                    label: 'Akun Caffee Labs',
                     selected: _searchSubTab == 0,
                     onTap: () => setState(() => _searchSubTab = 0),
                   ),
@@ -916,7 +916,7 @@ class _SocialThreadsProfileTabState extends State<SocialThreadsProfileTab> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            '@$handle • Coffee Labs Barista',
+                            '@$handle • Caffee Labs Barista',
                             style: const TextStyle(
                               fontSize: 13,
                               color: AppTheme.textMuted,

@@ -47,13 +47,13 @@ class ReceiptSettings {
   }
 
   static const ReceiptSettings defaultSettings = ReceiptSettings(
-    storeName: 'COFFEE LABS',
+    storeName: 'CAFFEE LABS',
     tagline: 'SPECIALTY COFFEE HUB',
     icon: '☕',
-    baristaName: 'Coffee Labs Barista',
+    baristaName: 'Caffee Labs Barista',
     footerNote: 'SELAMAT MENIKMATI KOPI ANDA!',
     subFooter: 'Diseduh Presisi & Penuh Rasa',
-    socialHandle: '@coffeelabs.specialty',
+    socialHandle: '@caffeelabs.specialty',
     paperWidthMm: 58,
   );
 }
@@ -94,8 +94,8 @@ class ReceiptSettingsService {
     final prefs = await SharedPreferences.getInstance();
     
     // Cek jika nama toko belum disetel manual, coba gunakan nama profil pengguna
-    String defaultStore = 'COFFEE LABS';
-    String defaultBarista = 'Coffee Labs Barista';
+    String defaultStore = 'CAFFEE LABS';
+    String defaultBarista = 'Caffee Labs Barista';
     try {
       final userName = await ProfileService.getUserName();
       if (userName.isNotEmpty && userName.toLowerCase() != 'novice brewer') {
@@ -109,7 +109,7 @@ class ReceiptSettingsService {
     final baristaName = prefs.getString(_keyBarista) ?? defaultBarista;
     final footerNote = prefs.getString(_keyFooter) ?? 'SELAMAT MENIKMATI KOPI ANDA!';
     final subFooter = prefs.getString(_keySubFooter) ?? 'Diseduh Presisi & Penuh Rasa';
-    final socialHandle = prefs.getString(_keySocial) ?? '@coffeelabs.specialty';
+    final socialHandle = prefs.getString(_keySocial) ?? '@caffeelabs.specialty';
     final paperWidth = prefs.getInt(_keyPaperWidth) ?? 58;
 
     final settings = ReceiptSettings(
@@ -144,7 +144,7 @@ class ReceiptSettingsService {
 
   /// Reset ke konfigurasi default atau sinkron dari profil
   static Future<ReceiptSettings> resetToProfile() async {
-    String userName = 'COFFEE LABS';
+    String userName = 'CAFFEE LABS';
     try {
       final name = await ProfileService.getUserName();
       if (name.isNotEmpty && name.toLowerCase() != 'novice brewer') {

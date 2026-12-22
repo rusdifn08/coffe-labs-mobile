@@ -55,7 +55,7 @@ class BusinessStockService {
         minQty: 1000,
         unit: 'g',
         costPerUnit: 180,
-        supplier: 'Coffee Labs Roastery',
+        supplier: 'Caffee Labs Roastery',
         usagePerServing: 18.0,
         lastUpdated: now,
         notes: 'Roast Date: 4 hari lalu • Profil Dark-Medium Chocolate Nougat',

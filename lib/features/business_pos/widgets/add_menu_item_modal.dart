@@ -243,7 +243,7 @@ class _AddMenuItemModalState extends State<AddMenuItemModal> {
 
     final payload = {
       'name': name,
-      'description': desc.isNotEmpty ? desc : 'Koleksi menu artisan spesial Coffee Labs.',
+      'description': desc.isNotEmpty ? desc : 'Koleksi menu artisan spesial Caffee Labs.',
       'category': _selectedCategory,
       'price_cents': price,
       'currency': 'IDR',

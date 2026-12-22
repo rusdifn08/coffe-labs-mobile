@@ -126,7 +126,7 @@ class _ScaleHistoryTabState extends State<ScaleHistoryTab> {
                     const SizedBox(height: 6),
                     Text(
                       isEn
-                          ? 'Connect your Bluetooth scale, brew with the timer, and tap "Save Curve" to store weight, flow rate, and yield logs to share with the Coffee Labs community.'
+                          ? 'Connect your Bluetooth scale, brew with the timer, and tap "Save Curve" to store weight, flow rate, and yield logs to share with the Caffee Labs community.'
                           : 'Hubungkan timbangan Bluetooth Anda, seduh bersama timer, lalu tekan "Simpan Kurva" untuk menyimpan grafik debit air, waktu seduh, dan yield serta membagikannya ke komunitas.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(

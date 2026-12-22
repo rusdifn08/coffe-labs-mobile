@@ -109,7 +109,7 @@ class ReceiptPrintService {
     final title = recipe['title']?.toString() ?? 'Specialty Brew';
     final author = s.baristaName.isNotEmpty
         ? s.baristaName
-        : (recipe['author']?.toString() ?? 'Coffee Labs Barista');
+        : (recipe['author']?.toString() ?? 'Caffee Labs Barista');
     final method = recipe['method']?.toString() ?? 'V60 Pour Over';
     final category = recipe['category']?.toString() ?? '';
     final coffeeWeight = recipe['coffeeWeightGrams'] ?? 15;
@@ -279,7 +279,7 @@ class ReceiptPrintService {
     final title = recipe['title']?.toString() ?? 'Specialty Brew';
     final author = s.baristaName.isNotEmpty
         ? s.baristaName
-        : (recipe['author']?.toString() ?? 'Coffee Labs Barista');
+        : (recipe['author']?.toString() ?? 'Caffee Labs Barista');
     final method = recipe['method']?.toString() ?? 'V60 Pour Over';
     final category = recipe['category']?.toString() ?? '';
     final isEspresso = RecipeSanitizer.isEspressoBased(

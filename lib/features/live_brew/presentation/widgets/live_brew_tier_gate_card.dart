@@ -30,7 +30,7 @@ class LiveBrewTierGateCard extends StatelessWidget {
     final msg = (customMessage ?? '').trim().isNotEmpty
         ? customMessage!.trim()
         : (isDisabledGlobally
-            ? 'Fitur ini sedang dinonaktifkan sementara oleh Admin Coffee Labs.'
+            ? 'Fitur ini sedang dinonaktifkan sementara oleh Admin Caffee Labs.'
             : defaultDescription);
 
     final showUpgradeButton =
@@ -125,7 +125,7 @@ class LiveBrewTierGateCard extends StatelessWidget {
                     },
                 icon: const Icon(Icons.upgrade_rounded, size: 18),
                 label: Text(
-                  'Upgrade ke Coffee Labs $requiredTierLabel',
+                  'Upgrade ke Caffee Labs $requiredTierLabel',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(

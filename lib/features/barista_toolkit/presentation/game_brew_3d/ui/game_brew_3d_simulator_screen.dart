@@ -280,7 +280,7 @@ class _GameBrew3DSimulatorScreenState extends State<GameBrew3DSimulatorScreen> {
         mentorFeedback: feedback,
         snapshot: snap,
         onShareCard: () {
-          final summary = 'Coffee Labs 3D Game Brew\n'
+          final summary = 'Caffee Labs 3D Game Brew\n'
               'Rank: $rank (${scorePct.toStringAsFixed(1)}%) | '
               'EY: ${snap.estimatedEyPct.toStringAsFixed(1)}%\n'
               'Flat Bed: ${snap.flatBedScorePct.toStringAsFixed(0)}% | '

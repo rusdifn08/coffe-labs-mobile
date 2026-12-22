@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../domain/game_brew_studio_models.dart';
 import '../engine/latte_art_cfd_engine.dart';
 
-/// Ceramic cup color palette matching the Coffee Labs Barista Studio.
+/// Ceramic cup color palette matching the Caffee Labs Barista Studio.
 enum LatteCupColorTheme {
   cobaltBlue(
     label: 'Cobalt Blue',

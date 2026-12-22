@@ -133,7 +133,7 @@ class _GlobalGamificationOverlayHostState
     if (delta == null) return widget.child;
 
     final user = ref.watch(authControllerProvider).value;
-    final displayName = user?.fullName ?? 'Barista Coffee Labs';
+    final displayName = user?.fullName ?? 'Barista Caffee Labs';
     final size = MediaQuery.sizeOf(context);
 
     return Stack(

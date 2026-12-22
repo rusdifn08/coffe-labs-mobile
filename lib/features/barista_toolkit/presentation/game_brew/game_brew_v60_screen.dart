@@ -59,7 +59,7 @@ class _GameBrewV60ScreenState extends ConsumerState<GameBrewV60Screen> {
       chapterNumber: 99,
       slug: 'sandbox-3d',
       title: title,
-      storyLocation: 'Lab Kalibrasi 3D Coffee Labs',
+      storyLocation: 'Lab Kalibrasi 3D Caffee Labs',
       npcMentorName: 'Master Kaito',
       targetRecipeSlug: 'sandbox-v60',
       physicsConfig: {

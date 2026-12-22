@@ -270,7 +270,7 @@ class _EbookLibraryScreenState extends ConsumerState<EbookLibraryScreen> {
       builder: (ctx) => AlertDialog(
         title: const Text('Unduh ke Vault Offline'),
         content: Text(
-          'Agar ukuran APK Coffee Labs tetap ringan, "${book.title}" disimpan di Object Storage dan tidak dibundel di installer.\n\n'
+          'Agar ukuran APK Caffee Labs tetap ringan, "${book.title}" disimpan di Object Storage dan tidak dibundel di installer.\n\n'
           'Paket berisi PDF Terenkripsi (.clbook), EPUB3 Reflowable & Editorial AST (~${_formatBytes(book.totalEstimatedDownloadBytes)}). Setelah diunduh, buku bisa dibaca 100% tanpa internet.',
         ),
         actions: [

@@ -176,13 +176,13 @@ class _AdminApprovalScreenState extends State<AdminApprovalScreen> with SingleTi
               ),
               ListTile(
                 leading: const Icon(CupertinoIcons.star_circle_fill, color: Colors.amber),
-                title: const Text('Coffee Labs Pro', style: TextStyle(fontWeight: FontWeight.w700)),
+                title: const Text('Caffee Labs Pro', style: TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: const Text('Akses Brewer Penuh Permanen (Non-Bisnis)'),
                 onTap: () => Navigator.pop(ctx, 'pro'),
               ),
               ListTile(
                 leading: const Icon(CupertinoIcons.briefcase_fill, color: Colors.deepOrange),
-                title: const Text('Coffee Labs Business', style: TextStyle(fontWeight: FontWeight.w700)),
+                title: const Text('Caffee Labs Business', style: TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: const Text('Buka semua fitur termasuk Kasir POS & OLED Kiosk'),
                 onTap: () => Navigator.pop(ctx, 'business'),
               ),

@@ -320,7 +320,7 @@ void main() {
       addTearDown(tester.view.reset);
 
       final data = ThermalReceiptData(
-        storeName: 'Coffee Labs Bar',
+        storeName: 'Caffee Labs Bar',
         storeAddress: 'Jl. Riau No. 48 Bandung',
         orderNumber: '#1099',
         orderTime: DateTime(2026, 12, 2, 13, 30),
@@ -365,7 +365,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('COFFEE LABS BAR'), findsOneWidget);
+      expect(find.text('CAFFEE LABS BAR'), findsOneWidget);
       expect(find.text('Shift Siang'), findsOneWidget);
       expect(find.text('PB1 (10%)'), findsOneWidget);
       expect(find.text('TOTAL BAYAR'), findsOneWidget);

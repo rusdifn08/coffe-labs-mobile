@@ -427,7 +427,7 @@ class _LiveBrewViewerMirrorScreenState
     final cafeName = branding?.cafeDisplayName ??
         (_snapshot != null
             ? 'Studio Seduh ${_snapshot!.brewerDisplayName}'
-            : 'Coffee Labs Live Brewing');
+            : 'Caffee Labs Live Brewing');
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1371,7 +1371,7 @@ class _LiveBrewViewerMirrorScreenState
               ),
               onPressed: () {
                 final summary =
-                    'Coffee Labs Cup Passport\nResep: ${snap.selectedRecipeTitle ?? 'Specialty Brew'} (${snap.selectedMethodName ?? 'Manual Brew'})\nWaktu: $finalTime | Berat Akhir: ${snap.currentWeightG.toStringAsFixed(1)}g\nBarista: ${snap.brewerDisplayName}';
+                    'Caffee Labs Cup Passport\nResep: ${snap.selectedRecipeTitle ?? 'Specialty Brew'} (${snap.selectedMethodName ?? 'Manual Brew'})\nWaktu: $finalTime | Berat Akhir: ${snap.currentWeightG.toStringAsFixed(1)}g\nBarista: ${snap.brewerDisplayName}';
                 Clipboard.setData(ClipboardData(text: summary));
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(

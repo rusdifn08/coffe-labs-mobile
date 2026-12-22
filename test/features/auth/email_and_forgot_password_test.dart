@@ -11,7 +11,7 @@ void main() {
       final user = AuthUser.fromJson({
         'id': 'u-123',
         'username': 'rusdibrew',
-        'email': 'rusdi@coffeelabs.id',
+        'email': 'rusdi@caffeelabs.id',
         'full_name': 'Rusdi Barista',
         'role': 'user',
         'status': 'approved',
@@ -19,8 +19,8 @@ void main() {
         'avatar_url': 'assets/images/characters/avatar_1.png',
       });
 
-      expect(user.email, 'rusdi@coffeelabs.id');
-      expect(user.toJson()['email'], 'rusdi@coffeelabs.id');
+      expect(user.email, 'rusdi@caffeelabs.id');
+      expect(user.toJson()['email'], 'rusdi@caffeelabs.id');
 
       final legacy = AuthUser.fromJson({
         'id': 'u-legacy',
@@ -103,7 +103,7 @@ void main() {
       );
 
       expect(find.text('Email Aktif'), findsOneWidget);
-      expect(find.text('Digunakan untuk reset lupa password & info Coffee Labs'), findsOneWidget);
+      expect(find.text('Digunakan untuk reset lupa password & info Caffee Labs'), findsOneWidget);
 
       fullNameCtrl.dispose();
       userCtrl.dispose();

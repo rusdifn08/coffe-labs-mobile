@@ -188,7 +188,7 @@ class StockItem {
       minQty: (json['minQty'] as num?)?.toDouble() ?? 0.0,
       unit: json['unit']?.toString() ?? 'g',
       costPerUnit: (json['costPerUnit'] as num?)?.toInt() ?? 0,
-      supplier: json['supplier']?.toString() ?? 'Coffee Labs Partner',
+      supplier: json['supplier']?.toString() ?? 'Caffee Labs Partner',
       usagePerServing: (json['usagePerServing'] as num?)?.toDouble() ?? 18.0,
       lastUpdated: json['lastUpdated'] != null
           ? DateTime.tryParse(json['lastUpdated'].toString()) ?? DateTime.now()

@@ -43,7 +43,7 @@ class _SocialCoffeeScreenState extends State<SocialCoffeeScreen> {
   String _activeFilterTab = 'all'; // 'all' | 'popular' | 'recipes' | 'saved'
   int _bottomNavIndex = 0; // 0: Home, 1: Search, 2: Activity, 3: Profile
   String _searchQuery = '';
-  String _displayHandle = 'coffeelabs.app';
+  String _displayHandle = 'caffeelabs.app';
   String? _currentUserId;
   String _avatarPath = 'assets/images/coffee_labs_emblem.png';
 
@@ -86,7 +86,7 @@ class _SocialCoffeeScreenState extends State<SocialCoffeeScreen> {
       if (!mounted) return;
       final resolvedName = (user?.username.trim().isNotEmpty ?? false)
           ? user!.username.trim()
-          : (localName.trim().isNotEmpty ? localName.trim() : 'coffeelabs.app');
+          : (localName.trim().isNotEmpty ? localName.trim() : 'caffeelabs.app');
       final resolvedAvatar = (user?.avatarUrl.trim().isNotEmpty ?? false)
           ? user!.avatarUrl.trim()
           : localAvatar;
@@ -473,7 +473,7 @@ class _SocialCoffeeScreenState extends State<SocialCoffeeScreen> {
                 bottom: 0,
                 child: Center(
                   child: IconButton(
-                    tooltip: 'Kembali ke Coffee Labs',
+                    tooltip: 'Kembali ke Caffee Labs',
                     padding: EdgeInsets.zero,
                     constraints:
                         const BoxConstraints.tightFor(width: 40, height: 40),

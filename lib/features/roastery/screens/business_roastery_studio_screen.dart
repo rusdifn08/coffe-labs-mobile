@@ -455,7 +455,7 @@ class _BusinessRoasteryStudioScreenState
             ),
             const SizedBox(height: 16),
             const Text(
-              'Eksklusif Coffee Labs Business',
+              'Eksklusif Caffee Labs Business',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 19,
@@ -465,7 +465,7 @@ class _BusinessRoasteryStudioScreenState
             ),
             const SizedBox(height: 8),
             const Text(
-              'Daftarkan 1 Profil Roastery resmi toko Anda, upload lineup biji kopi unlimited dengan foto kemasan AI Scan & Cloudinary CDN, dan tampilkan langsung kepada seluruh pengguna Coffee Labs.',
+              'Daftarkan 1 Profil Roastery resmi toko Anda, upload lineup biji kopi unlimited dengan foto kemasan AI Scan & Cloudinary CDN, dan tampilkan langsung kepada seluruh pengguna Caffee Labs.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13.5,
@@ -677,7 +677,7 @@ class _BusinessRoasteryStudioScreenState
               _input(
                 controller: _nameCtrl,
                 label: 'Nama Resmi Roastery',
-                hint: 'cth. Senja Sangrai Coffee Labs',
+                hint: 'cth. Senja Sangrai Caffee Labs',
                 validator: (v) => (v == null || v.trim().length < 2)
                     ? 'Minimal 2 karakter'
                     : null,

@@ -110,7 +110,7 @@ class AffiliateWalletModel {
     return AffiliateWalletModel(
       affiliateCode: code,
       shareLink:
-          (j['share_link'] ?? 'https://coffeelabs.id/join?ref=$code').toString(),
+          (j['share_link'] ?? 'https://caffeelabs.id/join?ref=$code').toString(),
       isCustomCodeClaimed: j['is_custom_code_claimed'] == true,
       isAffiliateActive: j['is_affiliate_active'] != false,
       availableBalanceIdr: ((j['available_balance_idr'] as num?) ?? 0).toInt(),
@@ -146,8 +146,8 @@ class AffiliateConversionItem {
   });
 
   String get planDisplayLabel => planCode.toUpperCase().contains('BUSINESS')
-      ? 'Coffee Labs Business'
-      : 'Coffee Labs Pro';
+      ? 'Caffee Labs Business'
+      : 'Caffee Labs Pro';
 
   factory AffiliateConversionItem.fromJson(Map<String, dynamic> j) {
     return AffiliateConversionItem(

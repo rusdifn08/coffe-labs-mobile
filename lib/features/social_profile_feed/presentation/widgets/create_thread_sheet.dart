@@ -142,7 +142,7 @@ class _CreateThreadSheetState extends ConsumerState<CreateThreadSheet> {
             : 'Single Origin V60';
         final roastery = _roasteryController.text.trim().isNotEmpty
             ? _roasteryController.text.trim()
-            : 'Coffee Labs Roasters';
+            : 'Caffee Labs Roasters';
         final recipeTitle =
             _selectedRecipe?['title']?.toString() ?? 'Pour Over Precision';
 

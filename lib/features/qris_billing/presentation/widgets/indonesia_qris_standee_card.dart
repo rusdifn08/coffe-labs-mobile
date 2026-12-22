@@ -7,10 +7,10 @@ import '../../domain/qris_billing_models.dart';
 
 /// Kartu Standee QRIS Resmi Indonesia (Standar Bank Indonesia / ASPI)
 /// dengan aksen pita merah diagonal QRIS, lockup QRIS + GPN, nama merchant
-/// "Coffee Labs Indonesia", quiet zone QR tinggi untuk akurasi scan 100%,
+/// "Caffee Labs Indonesia", quiet zone QR tinggi untuk akurasi scan 100%,
 /// serta panel nominal & kode unik bergaya fintech modern.
 class IndonesiaQrisStandeeCard extends StatelessWidget {
-  static const String brandMerchantTitle = 'Coffee Labs Indonesia';
+  static const String brandMerchantTitle = 'Caffee Labs Indonesia';
 
   static const Color qrisRed = Color(0xFFD9232E);
   static const Color qrisDarkRed = Color(0xFFB31922);
@@ -64,7 +64,7 @@ class IndonesiaQrisStandeeCard extends StatelessWidget {
                 const Divider(height: 1, color: Color(0xFFEEE8E0)),
                 const SizedBox(height: 8),
 
-                // 2. Merchant Identity: Coffee Labs Indonesia
+                // 2. Merchant Identity: Caffee Labs Indonesia
                 const Text(
                   brandMerchantTitle,
                   textAlign: TextAlign.center,

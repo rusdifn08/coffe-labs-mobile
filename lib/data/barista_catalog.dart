@@ -108,7 +108,7 @@ class BaristaCatalog {
       country: BaristaUtils.countryLabel(rawAuthor),
       countryCode: BaristaUtils.countryCode(rawAuthor),
       specialty: 'Custom brew recipes',
-      bio: 'Kreator resep di Coffee Labs. Jelajahi teknik seduh dan catat hasil brew Anda.',
+      bio: 'Kreator resep di Caffee Labs. Jelajahi teknik seduh dan catat hasil brew Anda.',
       imageAsset: imageUrl ?? 'assets/images/avatars/generic_fallback.jpg',
     );
   }

@@ -177,7 +177,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Akun Coffee Labs'), findsOneWidget);
+        expect(find.text('Akun Caffee Labs'), findsOneWidget);
         expect(find.text('Grup & Club'), findsOneWidget);
         expect(find.text('Postingan & Jelajah'), findsOneWidget);
 

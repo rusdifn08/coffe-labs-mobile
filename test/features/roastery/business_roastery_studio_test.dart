@@ -185,7 +185,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Eksklusif Coffee Labs Business'), findsOneWidget);
+    expect(find.text('Eksklusif Caffee Labs Business'), findsOneWidget);
     expect(find.text('Upgrade ke Business (Rp 249.000)'), findsOneWidget);
 
     // 2. Business without roastery -> Registration wizard + Live Card Preview

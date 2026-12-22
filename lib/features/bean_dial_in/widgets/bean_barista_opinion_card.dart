@@ -4,7 +4,7 @@ import '../../../models/bean_recommendation_models.dart';
 import '../../../models/curated_roastery_bean.dart';
 import '../../../theme/app_theme.dart';
 
-/// Card presenting Coffe Labs Barista Intelligence, brew strategy rationale,
+/// Card presenting Caffee Labs Barista Intelligence, brew strategy rationale,
 /// flavor target tuning, and temperature-based sensory tasting notes.
 class BeanBaristaOpinionCard extends StatelessWidget {
   final CuratedRoasteryBean selectedBean;
@@ -58,7 +58,7 @@ class BeanBaristaOpinionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '2. Rekomendasi Barista Coffe Labs',
+                      '2. Rekomendasi Barista Caffee Labs',
                       style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppTheme.textDark),
                     ),
                     Text(

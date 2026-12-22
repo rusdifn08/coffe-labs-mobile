@@ -63,7 +63,7 @@ android {
         create("store") {
             dimension = "distribution"
             // Package ID publik — TIDAK diubah, agar upgrade tetap mulus.
-            resValue("string", "app_flavor_label", "Coffee Labs")
+            resValue("string", "app_flavor_label", "Caffee Labs")
             // Fokus ARM64 (98%+ perangkat Android modern), buang x86_64 emulator (~60 MB) & armeabi-v7a (~38 MB).
             // Guard split-per-abi agar tidak bentrok dengan CI `--split-per-abi`.
             if (project.findProperty("split-per-abi")?.toString() != "true") {
@@ -78,7 +78,7 @@ android {
             // di satu perangkat (admin pakai dua-duanya).
             applicationIdSuffix = ".merchant"
             versionNameSuffix = "-merchant"
-            resValue("string", "app_flavor_label", "Coffee Labs Merchant")
+            resValue("string", "app_flavor_label", "Caffee Labs Merchant")
         }
     }
 

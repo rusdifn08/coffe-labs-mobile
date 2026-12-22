@@ -538,7 +538,7 @@ class TrialService {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Fitur "$featureName" merupakan peralatan presisi tingkat lanjut untuk pengguna Coffee Labs Pro atau masa Trial Full Access aktif.',
+              'Fitur "$featureName" merupakan peralatan presisi tingkat lanjut untuk pengguna Caffee Labs Pro atau masa Trial Full Access aktif.',
               style: const TextStyle(fontSize: 13.5, color: AppTheme.textDark, height: 1.4),
             ),
             const SizedBox(height: 14),
@@ -575,7 +575,7 @@ class TrialService {
             const SizedBox(height: 12),
             Text(
               isRegistered
-                  ? 'Upgrade ke Coffee Labs Pro (99K) di halaman Profil atau minta akses Trial 7 Hari Full Non-Bisnis dari Admin.'
+                  ? 'Upgrade ke Caffee Labs Pro (99K) di halaman Profil atau minta akses Trial 7 Hari Full Non-Bisnis dari Admin.'
                   : 'Silakan login atau daftar akun Barista untuk membuka akses penuh.',
               style: const TextStyle(fontSize: 12, color: AppTheme.textMuted, fontStyle: FontStyle.italic),
             ),

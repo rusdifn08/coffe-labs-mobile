@@ -326,9 +326,9 @@ void main() {
 
         final report = container
             .read(businessEnterpriseProvider.notifier)
-            .buildOwnerReportText('Coffee Labs Test');
+            .buildOwnerReportText('Caffee Labs Test');
         expect(report, contains('LAPORAN OPERASIONAL KEDAI'));
-        expect(report, contains('Coffee Labs Test'));
+        expect(report, contains('Caffee Labs Test'));
       },
     );
 

@@ -28,7 +28,7 @@ class _FakeBizAuthController extends AuthController {
   Future<AuthUser?> build() async => const AuthUser(
         id: 'biz-seller-1',
         username: 'roastery_kobar',
-        email: 'seller@coffeelabs.id',
+        email: 'seller@caffeelabs.id',
         fullName: 'Kobar Roastery Owner',
         role: 'user',
         status: 'active',
@@ -236,7 +236,7 @@ void main() {
       );
 
       expect(find.byType(SellerStoreHubScreen), findsOneWidget);
-      expect(find.text('Buka Toko Resmi Coffee Labs'), findsOneWidget);
+      expect(find.text('Buka Toko Resmi Caffee Labs'), findsOneWidget);
 
       await tester.enterText(
         find.byKey(const Key('onboarding_store_name_field')),

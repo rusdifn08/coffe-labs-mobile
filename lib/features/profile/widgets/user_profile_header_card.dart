@@ -374,7 +374,7 @@ class UserProfileHeaderCard extends StatelessWidget {
       );
     }
 
-    // Coffee Labs PRO — Premium Espresso-Bronze & Champagne Gold Pill
+    // Caffee Labs PRO — Premium Espresso-Bronze & Champagne Gold Pill
     return Container(
       key: const Key('profile_tier_badge_pro'),
       padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 3.5),

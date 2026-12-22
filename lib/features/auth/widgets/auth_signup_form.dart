@@ -144,7 +144,7 @@ class _AuthSignUpFormState extends State<AuthSignUpForm> {
           decoration: InputDecoration(
             labelText: 'Email Aktif',
             hintText: 'nama@gmail.com',
-            helperText: 'Digunakan untuk reset lupa password & info Coffee Labs',
+            helperText: 'Digunakan untuk reset lupa password & info Caffee Labs',
             helperMaxLines: 2,
             prefixIcon: const Icon(CupertinoIcons.mail_solid, color: AppTheme.primaryBrown, size: 20),
             filled: true,

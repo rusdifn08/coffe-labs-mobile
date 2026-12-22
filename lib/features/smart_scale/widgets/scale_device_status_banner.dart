@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../models/smart_scale_model.dart';
 import '../../../theme/app_theme.dart';
 
-/// Coffee Labs bright-theme Bluetooth 5.2 Smart Scale status banner.
+/// Caffee Labs bright-theme Bluetooth 5.2 Smart Scale status banner.
 class ScaleDeviceStatusBanner extends StatelessWidget {
   final bool isEn;
   final bool isConnected;
@@ -109,8 +109,8 @@ class ScaleDeviceStatusBanner extends StatelessWidget {
                   isConnected
                       ? (currentDevice?.brandLabel ?? 'Bluetooth 5.2 Scale')
                       : (isEn
-                          ? 'Pair TIMEMORE Dot, Coffee Labs C3, or BLE 5.2 scale'
-                          : 'Hubungkan TIMEMORE Dot, Coffee Labs C3, atau BLE 5.2'),
+                          ? 'Pair TIMEMORE Dot, Caffee Labs C3, or BLE 5.2 scale'
+                          : 'Hubungkan TIMEMORE Dot, Caffee Labs C3, atau BLE 5.2'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(

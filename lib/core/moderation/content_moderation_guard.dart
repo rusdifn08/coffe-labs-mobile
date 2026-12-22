@@ -115,7 +115,7 @@ class ModerationStrikeTracker {
   }
 }
 
-/// Hasil inspeksi sistem moderasi konten multibahasa Coffee Labs.
+/// Hasil inspeksi sistem moderasi konten multibahasa Caffee Labs.
 class ModerationVerdict {
   final bool isAllowed;
   final String? reasonCode;
@@ -165,7 +165,7 @@ class ContentModerationException implements Exception {
   @override
   String toString() =>
       verdict.userMessage ??
-      'Konten mengandung kata kasar atau tidak pantas dan diblokir oleh sistem moderasi Coffee Labs.';
+      'Konten mengandung kata kasar atau tidak pantas dan diblokir oleh sistem moderasi Caffee Labs.';
 }
 
 /// Mesin arsitektur moderasi konten multibahasa client-side (zero-latency, offline-capable).
@@ -442,8 +442,8 @@ class ContentModerationGuard {
       reasonCode: isGamblingOrScam ? 'GAMBLING_SCAM_DETECTED' : 'PROFANITY_DETECTED',
       category: category,
       userMessage: isEn
-          ? '$fieldLabel contains prohibited language ($category) and was NOT published. Please keep Coffee Labs respectful.'
-          : '$fieldLabel mengandung kata terlarang ($category) sehingga TIDAK dipublikasikan. Mari jaga komunitas Coffee Labs tetap sopan dan nyaman.',
+          ? '$fieldLabel contains prohibited language ($category) and was NOT published. Please keep Caffee Labs respectful.'
+          : '$fieldLabel mengandung kata terlarang ($category) sehingga TIDAK dipublikasikan. Mari jaga komunitas Caffee Labs tetap sopan dan nyaman.',
     );
   }
 }

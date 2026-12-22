@@ -961,7 +961,7 @@ class _BusinessSettingsScreenState
           ),
           const SizedBox(height: 8),
           const Text(
-            'Tempel string QRIS Statis milik kedai Anda. Saat kasir memilih metode bayar QRIS, Coffee Labs mengonversi QRIS Statis Anda menjadi QRIS Dinamis ber-nominal presisi + CRC-16 EMVCo secara otomatis.',
+            'Tempel string QRIS Statis milik kedai Anda. Saat kasir memilih metode bayar QRIS, Caffee Labs mengonversi QRIS Statis Anda menjadi QRIS Dinamis ber-nominal presisi + CRC-16 EMVCo secara otomatis.',
             style: TextStyle(
               color: BusinessTheme.textMuted,
               fontSize: 11.5,

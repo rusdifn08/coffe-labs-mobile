@@ -36,7 +36,7 @@ class BusinessModuleMeta {
     ),
     BusinessModuleMeta(
       id: 'waiter_call',
-      title: 'Customer Call',
+      title: 'Waiters Call',
       defaultSubtitle: 'Bel meja realtime & alarm staff',
       icon: CupertinoIcons.bell_fill,
       targetTabIndex: 6,
@@ -82,6 +82,13 @@ class BusinessModuleMeta {
       defaultSubtitle: 'Produk roastery, voucher & order online',
       icon: Icons.storefront_rounded,
       targetTabIndex: 10,
+    ),
+    BusinessModuleMeta(
+      id: 'google_review',
+      title: 'Google Review',
+      defaultSubtitle: 'QR Review & Rating bintang 5 Google Maps',
+      icon: Icons.star_rounded,
+      targetTabIndex: 13,
     ),
     BusinessModuleMeta(
       id: 'social_coffee',

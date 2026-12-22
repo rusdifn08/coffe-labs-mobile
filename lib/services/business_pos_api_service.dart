@@ -42,7 +42,7 @@ class BusinessPosApiService {
         : 'Kedai Kopi Anda';
     return BusinessStoreConfig.defaultBarConfig().copyWith(
       storeName: displayName,
-      storeTagline: 'Mode Bisnis Coffee Labs',
+      storeTagline: 'Mode Bisnis Caffee Labs',
     );
   }
 

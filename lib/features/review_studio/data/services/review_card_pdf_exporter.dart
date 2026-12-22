@@ -30,7 +30,7 @@ class ReviewCardPdfExporter {
   }) async {
     final doc = pw.Document(
       title: 'Google Review QR - ${config.cafeDisplayName}',
-      creator: 'Coffee Labs Review Studio',
+      creator: 'Caffee Labs Review Studio',
     );
 
     final trimW = PrintImpositionMath.mmToPdfPoints(config.widthMm);
@@ -110,7 +110,7 @@ class ReviewCardPdfExporter {
   }) async {
     final doc = pw.Document(
       title: 'Sheet ${paper.id} - Google Review QR - ${config.cafeDisplayName}',
-      creator: 'Coffee Labs Auto-Imposition Engine',
+      creator: 'Caffee Labs Auto-Imposition Engine',
     );
 
     final plan = PrintImpositionMath.computeAutoImposition(

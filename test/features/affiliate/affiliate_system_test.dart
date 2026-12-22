@@ -120,7 +120,7 @@ void main() {
           currentTier: 'pro',
           wallet: const AffiliateWalletModel(
             affiliateCode: 'CL-BUDI7X2K',
-            shareLink: 'https://coffeelabs.id/join?ref=CL-BUDI7X2K',
+            shareLink: 'https://caffeelabs.id/join?ref=CL-BUDI7X2K',
             isCustomCodeClaimed: false,
             isAffiliateActive: true,
             availableBalanceIdr: 140000,

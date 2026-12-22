@@ -127,8 +127,8 @@ class CoffeeTranslator {
         '2019 World AeroPress Champion from the Netherlands. Relies on high dosing, a quick 60s immersion, and bypass water to accentuate sparkling fruit acidity.');
     b = b.replaceAll('Juara Dunia World AeroPress Championship 2021 asal Helsinki. Menggunakan metode inverted dengan dua tahap penuangan lembut untuk keseimbangan rasa manis dan floral.',
         '2021 World AeroPress Champion from Helsinki. Utilizes inverted method with two gentle pours for balanced sweetness and floral notes.');
-    b = b.replaceAll('Kreator resep di Coffee Labs. Jelajahi teknik seduh dan catat hasil brew Anda.',
-        'Recipe creator at Coffee Labs. Explore brew profiles and dial in your craft.');
+    b = b.replaceAll('Kreator resep di Caffee Labs. Jelajahi teknik seduh dan catat hasil brew Anda.',
+        'Recipe creator at Caffee Labs. Explore brew profiles and dial in your craft.');
 
     // Kata kunci pengganti umum
     b = b.replaceAll('Juara Dunia', 'World Champion');

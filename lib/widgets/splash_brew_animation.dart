@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 /// Custom Painter yang menggambar cincin telemetri orbital laboratorium
 /// beresolusi presisi + nodus mikropartikel emas/kopi/sage yang mengorbit
-/// di belakang emblem transparan Coffee Labs.
+/// di belakang emblem transparan Caffee Labs.
 class SplashOrbitalTelemetryPainter extends CustomPainter {
   final double introProgress;
   final double loopProgress;
@@ -52,7 +52,7 @@ class SplashOrbitalTelemetryPainter extends CustomPainter {
       );
     }
 
-    // 2. Tiga lintasan elips orbital (0, +58, -58 deg) selaras dengan atom Coffee Labs
+    // 2. Tiga lintasan elips orbital (0, +58, -58 deg) selaras dengan atom Caffee Labs
     final orbitAngles = [0.0, math.pi / 3.1, -math.pi / 3.1];
     final orbitColors = [goldAccent, sageAccent, espressoColor];
     final rx = baseRadius * 0.92 * (0.85 + 0.15 * reveal);

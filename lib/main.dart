@@ -29,7 +29,7 @@ import 'features/waiter_call/presentation/widgets/global_waiter_call_overlay_hos
 import 'services/user_cloud_sync_service.dart';
 import 'theme/app_theme.dart';
 
-/// ScrollBehavior global Coffee Labs yang dioptimalkan untuk 60–120 FPS:
+/// ScrollBehavior global Caffee Labs yang dioptimalkan untuk 60–120 FPS:
 /// - Mengaktifkan drag menggunakan touch, mouse, trackpad, dan stylus di semua platform.
 /// - Menggunakan BouncingScrollPhysics berpadu RangeMaintainingScrollPhysics agar momentum
 ///   scrolling vertikal maupun horizontal antar kartu terasa sangat halus tanpa patah.
@@ -133,7 +133,7 @@ Future<void> main() async {
   runApp(const ProviderScope(child: CoffeeHubApp()));
 }
 
-/// Root widget aplikasi Coffee Labs berbasis Riverpod ConsumerWidget & GoRouter deklaratif.
+/// Root widget aplikasi Caffee Labs berbasis Riverpod ConsumerWidget & GoRouter deklaratif.
 class CoffeeHubApp extends ConsumerWidget {
   const CoffeeHubApp({super.key});
 
@@ -164,7 +164,7 @@ class CoffeeHubApp extends ConsumerWidget {
     });
 
     return MaterialApp.router(
-      title: 'Coffee Labs',
+      title: 'Caffee Labs',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       scrollBehavior: const CoffeeLabsSmoothScrollBehavior(),

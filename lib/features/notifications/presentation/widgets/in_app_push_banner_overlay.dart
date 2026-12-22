@@ -166,7 +166,7 @@ class _InAppPushBannerOverlayState
                                             Expanded(
                                               child: Text(
                                                 banner.title.trim().isEmpty
-                                                    ? 'Coffee Labs'
+                                                    ? 'Caffee Labs'
                                                     : banner.title.trim(),
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,

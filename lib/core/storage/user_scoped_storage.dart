@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Otoritas isolasi penyimpanan lokal multi-akun (per-user namespace) di Coffee Labs.
+/// Otoritas isolasi penyimpanan lokal multi-akun (per-user namespace) di Caffee Labs.
 ///
 /// Menjamin setiap akun yang login di perangkat yang sama memiliki partisi data sendiri
 /// (`u_<userId>_<baseKey>`) sehingga EXP, Level, Riwayat Seduh, Jurnal, Favorit,

@@ -139,7 +139,7 @@ class KioskManager(private val activity: Activity) {
             addCategory(Intent.CATEGORY_HOME)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        activity.startActivity(Intent.createChooser(intent, "Pilih Default Home Launcher Coffee Labs"))
+        activity.startActivity(Intent.createChooser(intent, "Pilih Default Home Launcher Caffee Labs"))
     }
 
     fun verifyPinOffline(inputPinSha256: String): Boolean {

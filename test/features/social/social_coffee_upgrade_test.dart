@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 SocialPost _makeSamplePost({
   String id = 'local_post_1',
-  String authorName = 'coffeelabs.app',
+  String authorName = 'caffeelabs.app',
   String content = 'Seduh V60 pagi ini terasa sangat manis dan clean!',
   bool withRecipe = true,
   bool isRepostedByMe = false,

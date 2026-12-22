@@ -46,8 +46,8 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
   String _headlinePreset = 'BUTUH WAITERS?';
   bool _roundedQrModules = false;
   bool _showZoneBadge = true;
-  String _cafeName = 'Coffee Labs Slow Bar';
-  String _cafeSlug = 'coffee-labs';
+  String _cafeName = 'Caffee Labs Slow Bar';
+  String _cafeSlug = 'caffee-labs';
   List<CafeSeatModel> _seats = const [];
   CafeSeatModel? _selectedSeat;
   bool _loadingSeats = false;
@@ -78,8 +78,8 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
     zoneArea: 'Indoor',
     capacityPersons: 2,
     numericFallbackCode: '000000',
-    brandedUrl: 'https://brewingcoffee.vercel.app/call/coffee-labs/meja-01',
-    deepLinkUrl: 'coffeelabs://livebrew/coffee-labs/meja-01',
+    brandedUrl: 'https://brewingcoffee.vercel.app/call/caffee-labs/meja-01',
+    deepLinkUrl: 'caffeelabs://livebrew/caffee-labs/meja-01',
   );
 
   @override
@@ -107,14 +107,17 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
     final cleanBrand = brandName.trim();
     final isBrandPlaceholder = cleanBrand.isEmpty ||
         cleanBrand.toLowerCase().contains('bisnis123') ||
+        cleanBrand == 'Caffee Labs Slow Bar' ||
         cleanBrand == 'Coffee Labs Slow Bar';
     final hasCustomStoreName = cleanStore.length >= 2 &&
+        cleanStore.toLowerCase() != 'caffee labs' &&
+        cleanStore.toLowerCase() != 'caffee labs bar & roastery' &&
         cleanStore.toLowerCase() != 'coffee labs' &&
         cleanStore.toLowerCase() != 'coffee labs bar & roastery';
     if ((hasCustomStoreName || isBrandPlaceholder) && cleanStore.length >= 2) {
       return cleanStore;
     }
-    return cleanBrand.isNotEmpty ? cleanBrand : 'Coffee Labs Slow Bar';
+    return cleanBrand.isNotEmpty ? cleanBrand : 'Caffee Labs Slow Bar';
   }
 
   Future<void> _syncFromStoreConfig() async {
@@ -239,7 +242,7 @@ class _WaiterQrStickersTabState extends ConsumerState<WaiterQrStickersTab> {
         capacityPersons: 2,
         numericFallbackCode: '000001',
         brandedUrl: buildPublicWaiterCallUrl(_resolvedCafeBranding().slug, slug),
-        deepLinkUrl: 'coffeelabs://livebrew/${_resolvedCafeBranding().slug}/$slug',
+        deepLinkUrl: 'caffeelabs://livebrew/${_resolvedCafeBranding().slug}/$slug',
       );
       setState(() {
         _seats = [..._seats, localSeat];

@@ -10,7 +10,7 @@ const List<Roastery> roasteriesPart8 = [
       latitude: -7.2895,
       longitude: 112.7548,
       cluster: 'Klaster IV: Poros Kopi Jogja, Jateng & Jatim',
-      imageUrl: 'assets/images/avatars/covers/emi_fukahori.jpg',
+      imageUrl: 'assets/images/roasteries/initial_coffee.webp',
       rating: 4.9,
       salesHighlight: 'Peringkat 10 Nasional CoffeeRoast',
       specialties: 'Infused Exotic Fruit & Suplai Kedai Kopi Jawa Timur',
@@ -26,7 +26,8 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp87.500',
           price200g: 'Rp175.000',
           originalPackage: 'Rp175.000 / 200g',
-          badge: 'Infused Blueberry', 
+          badge: 'Infused Blueberry',
+          bagImageUrl: 'assets/images/beans/initial_coffee_infused_exotic_ijen_blueberry_jam.webp',
         ),
         CoffeeLineupItem(
           name: 'Infused Exotic Ijen Grape Candy',
@@ -38,7 +39,8 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp87.500',
           price200g: 'Rp175.000',
           originalPackage: 'Rp175.000 / 200g',
-          badge: 'Grape Candy', 
+          badge: 'Grape Candy',
+          bagImageUrl: 'assets/images/beans/initial_coffee_infused_exotic_ijen_grape_candy.webp',
         ),
         CoffeeLineupItem(
           name: 'Ijen Yama Signature',
@@ -50,6 +52,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp81.250',
           price200g: 'Rp162.500',
           originalPackage: 'Rp162.500 / 200g',
+          bagImageUrl: 'assets/images/beans/initial_coffee_ijen_yama_signature.webp',
         ),
         CoffeeLineupItem(
           name: 'Bali Floral Mango',
@@ -61,6 +64,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp81.250',
           price200g: 'Rp162.500',
           originalPackage: 'Rp162.500 / 200g',
+          bagImageUrl: 'assets/images/beans/initial_coffee_bali_floral_mango.webp',
         ),
         CoffeeLineupItem(
           name: 'Ijen Berry Punch',
@@ -72,6 +76,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp75.000',
           price200g: 'Rp150.000',
           originalPackage: 'Rp150.000 / 200g',
+          bagImageUrl: 'assets/images/beans/initial_coffee_ijen_berry_punch.webp',
         ),
         CoffeeLineupItem(
           name: 'Houseblend Arabica Chocolicious',
@@ -83,6 +88,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp62.500',
           price200g: 'Rp125.000',
           originalPackage: 'Rp125.000 / 200g',
+          bagImageUrl: 'assets/images/beans/initial_coffee_houseblend_arabica_chocolicious.webp',
         ),
         CoffeeLineupItem(
           name: 'Houseblend GW02',
@@ -94,6 +100,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp46.875',
           price200g: 'Rp93.750',
           originalPackage: 'Rp93.750 / 200g',
+          bagImageUrl: 'assets/images/beans/initial_coffee_houseblend_gw02.webp',
         ),
         CoffeeLineupItem(
           name: 'Java Fine Robusta',
@@ -105,6 +112,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp25.000',
           price200g: 'Rp50.000',
           originalPackage: 'Rp50.000 / 200g',
+          bagImageUrl: 'assets/images/beans/initial_coffee_java_fine_robusta.webp',
         ),
         CoffeeLineupItem(
           name: '100% Arabica CBF Commercial Blend',
@@ -116,6 +124,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp33.125',
           price200g: 'Rp66.250',
           originalPackage: 'Asli: Rp331.250 / 1kg',
+          bagImageUrl: 'assets/images/beans/initial_coffee_100_arabica_cbf_commercial_blend.webp',
         ),
         CoffeeLineupItem(
           name: '100% Arabica CBC / Early Riser',
@@ -127,6 +136,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp30.625',
           price200g: 'Rp61.250',
           originalPackage: 'Asli: Rp306.250 / 1kg',
+          bagImageUrl: 'assets/images/beans/initial_coffee_100_arabica_cbc_early_riser.webp',
         ),
         CoffeeLineupItem(
           name: '50% Arabica CBC Commercial Blend',
@@ -138,6 +148,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp26.250',
           price200g: 'Rp52.500',
           originalPackage: 'Asli: Rp262.500 / 1kg',
+          bagImageUrl: 'assets/images/beans/initial_coffee_50_arabica_cbc_commercial_blend.webp',
         ),
         CoffeeLineupItem(
           name: 'Full 100% Robusta CB Blend',
@@ -149,6 +160,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp18.750',
           price200g: 'Rp37.500',
           originalPackage: 'Asli: Rp187.500 / 1kg',
+          bagImageUrl: 'assets/images/beans/initial_coffee_full_100_robusta_cb_blend.webp',
         ),
       ],
     ),
@@ -160,7 +172,7 @@ const List<Roastery> roasteriesPart8 = [
       latitude: -6.9822,
       longitude: 110.4215,
       cluster: 'Klaster IV: Poros Kopi Jogja, Jateng & Jatim',
-      imageUrl: 'assets/images/avatars/covers/matt_perger.jpg',
+      imageUrl: 'assets/images/roasteries/steam_and_brew.webp',
       rating: 4.8,
       salesHighlight: 'Generasi Pertama Specialty Pantura Jawa',
       specialties: 'Java Sindoro Sumbing & Robusta Muria',
@@ -176,6 +188,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp55.000',
           price200g: 'Rp105.000',
           originalPackage: 'Rp105.000 / 200g',
+          bagImageUrl: 'assets/images/beans/steam_and_brew_java_sindoro_sumbing_honey.webp',
         ),
         CoffeeLineupItem(
           name: 'Robusta Muria / Temanggung',
@@ -187,6 +200,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp27.500',
           price200g: 'Rp55.000',
           originalPackage: 'Rp55.000 / 200g',
+          bagImageUrl: 'assets/images/beans/steam_and_brew_robusta_muria_temanggung.webp',
         ),
         CoffeeLineupItem(
           name: 'Steam & Brew House Blend',
@@ -198,6 +212,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp42.500',
           price200g: 'Rp85.000',
           originalPackage: 'Rp85.000 / 200g',
+          bagImageUrl: 'assets/images/beans/steam_and_brew_steam_brew_house_blend.webp',
         ),
       ],
     ),
@@ -209,7 +224,7 @@ const List<Roastery> roasteriesPart8 = [
       latitude: -7.5684,
       longitude: 110.8092,
       cluster: 'Klaster IV: Poros Kopi Jogja, Jateng & Jatim',
-      imageUrl: 'assets/images/avatars/covers/savina_giachgia.jpg',
+      imageUrl: 'assets/images/roasteries/koeslans_coffee.webp',
       rating: 4.9,
       salesHighlight: 'Peringkat 21 Nasional CoffeeRoast Solo',
       specialties: 'Raisin Cookies & Berry Jam Espresso Series',
@@ -225,7 +240,8 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp55.000',
           price200g: 'Rp110.000',
           originalPackage: 'Rp110.000 / 200g',
-          badge: 'Raisin Cookies', 
+          badge: 'Raisin Cookies',
+          bagImageUrl: 'assets/images/beans/koeslans_coffee_raisin_cookies_espresso_roast.webp',
         ),
         CoffeeLineupItem(
           name: 'Berry Jam Espresso Roast',
@@ -237,7 +253,8 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp60.000',
           price200g: 'Rp120.000',
           originalPackage: 'Rp120.000 / 200g',
-          badge: 'Berry Jam', 
+          badge: 'Berry Jam',
+          bagImageUrl: 'assets/images/beans/koeslans_coffee_berry_jam_espresso_roast.webp',
         ),
         CoffeeLineupItem(
           name: 'Lawu Single Origin Filter',
@@ -249,6 +266,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp52.500',
           price200g: 'Rp100.000',
           originalPackage: 'Rp100.000 / 200g',
+          bagImageUrl: 'assets/images/beans/koeslans_coffee_lawu_single_origin_filter.webp',
         ),
         CoffeeLineupItem(
           name: 'Filter Blend Kalcer',
@@ -261,6 +279,7 @@ const List<Roastery> roasteriesPart8 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/koeslans_coffee_filter_blend_kalcer.webp',
         ),
         CoffeeLineupItem(
           name: 'Yolan Tirta Enrekang Washed Mossto',
@@ -273,6 +292,7 @@ const List<Roastery> roasteriesPart8 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/koeslans_coffee_yolan_tirta_enrekang_washed_mossto.webp',
         ),
         CoffeeLineupItem(
           name: 'Koeslan Signature Blend',
@@ -285,6 +305,7 @@ const List<Roastery> roasteriesPart8 = [
           price200g: 'Rp110.000',
           originalPackage: 'Asli: Rp110.000 / 200g',
           badge: '⚡ Espresso & Milk Based',
+          bagImageUrl: 'assets/images/beans/koeslans_coffee_koeslan_signature_blend.webp',
         ),
         CoffeeLineupItem(
           name: 'Sweet Pandan Blend',
@@ -297,6 +318,7 @@ const List<Roastery> roasteriesPart8 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/koeslans_coffee_sweet_pandan_blend.webp',
         ),
         CoffeeLineupItem(
           name: 'Summer Tropical Blend',
@@ -309,6 +331,7 @@ const List<Roastery> roasteriesPart8 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/koeslans_coffee_summer_tropical_blend.webp',
         ),
         CoffeeLineupItem(
           name: 'Liberica Mossto Malic',
@@ -321,6 +344,7 @@ const List<Roastery> roasteriesPart8 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/koeslans_coffee_liberica_mossto_malic.webp',
         ),
         CoffeeLineupItem(
           name: 'Filter Blend 3 in',
@@ -333,6 +357,7 @@ const List<Roastery> roasteriesPart8 = [
           price200g: 'Rp110.000',
           originalPackage: 'Asli: Rp110.000 / 200g',
           badge: '⚡ Espresso & Milk Based',
+          bagImageUrl: 'assets/images/beans/koeslans_coffee_filter_blend_3_in.webp',
         ),
         CoffeeLineupItem(
           name: 'Bonnie Single Origin Espresso Roast',
@@ -345,6 +370,7 @@ const List<Roastery> roasteriesPart8 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/koeslans_coffee_bonnie_single_origin_espresso_roast.webp',
         ),
         CoffeeLineupItem(
           name: 'Koeslan Clyde',
@@ -357,6 +383,7 @@ const List<Roastery> roasteriesPart8 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/koeslans_coffee_koeslan_clyde.webp',
         ),
       ],
     ),
@@ -368,7 +395,7 @@ const List<Roastery> roasteriesPart8 = [
       latitude: -7.2932,
       longitude: 112.721,
       cluster: 'Klaster IV: Poros Kopi Jogja, Jateng & Jatim',
-      imageUrl: 'assets/images/avatars/covers/martin_wolfl.jpg',
+      imageUrl: 'assets/images/roasteries/typika_nordic_surabaya.webp',
       rating: 4.8,
       salesHighlight: 'Spesialis Nordic Light Roast Jawa Timur',
       specialties: 'Argopuro Walida Natural & Arjuno Honey',
@@ -384,7 +411,8 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp62.500',
           price200g: 'Rp120.000',
           originalPackage: 'Rp120.000 / 200g',
-          badge: 'Argopuro Walida', 
+          badge: 'Argopuro Walida',
+          bagImageUrl: 'assets/images/beans/typika_nordic_surabaya_argopuro_walida_natural_typika.webp',
         ),
         CoffeeLineupItem(
           name: 'Arjuno Honey (Nordic Coffee)',
@@ -396,7 +424,8 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp60.000',
           price200g: 'Rp115.000',
           originalPackage: 'Rp115.000 / 200g',
-          badge: 'Nordic Light', 
+          badge: 'Nordic Light',
+          bagImageUrl: 'assets/images/beans/typika_nordic_surabaya_arjuno_honey_nordic_coffee.webp',
         ),
         CoffeeLineupItem(
           name: 'Ijen Washed Filter (Drama/Typika)',
@@ -408,6 +437,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp57.500',
           price200g: 'Rp110.000',
           originalPackage: 'Rp110.000 / 200g',
+          bagImageUrl: 'assets/images/beans/typika_nordic_surabaya_ijen_washed_filter_drama_typika.webp',
         ),
       ],
     ),
@@ -419,7 +449,7 @@ const List<Roastery> roasteriesPart8 = [
       latitude: -7.8188,
       longitude: 110.3702,
       cluster: 'Klaster IV: Poros Kopi Jogja, Jateng & Jatim',
-      imageUrl: 'assets/images/avatars/covers/du_jianing.jpg',
+      imageUrl: 'assets/images/roasteries/darat_motiv_roasters.webp',
       rating: 4.9,
       salesHighlight: 'Motiv Peringkat 6 Nasional & Darat Micro-Roastery',
       specialties: 'Kopi Lereng Semeru, Arjuno & Kawi',
@@ -435,7 +465,8 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp57.500',
           price200g: 'Rp110.000',
           originalPackage: 'Rp110.000 / 200g',
-          badge: 'Semeru Micro-Lot', 
+          badge: 'Semeru Micro-Lot',
+          bagImageUrl: 'assets/images/beans/darat_motiv_roasters_semeru_arabica_filter_motiv.webp',
         ),
         CoffeeLineupItem(
           name: 'Darat Signature Filter (Darat)',
@@ -447,6 +478,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp65.000',
           price200g: 'Rp125.000',
           originalPackage: 'Rp125.000 / 200g',
+          bagImageUrl: 'assets/images/beans/darat_motiv_roasters_darat_signature_filter_darat.webp',
         ),
         CoffeeLineupItem(
           name: 'Malang Fine Robusta (Motiv)',
@@ -458,6 +490,7 @@ const List<Roastery> roasteriesPart8 = [
           price100g: 'Rp27.500',
           price200g: 'Rp55.000',
           originalPackage: 'Rp55.000 / 200g',
+          bagImageUrl: 'assets/images/beans/darat_motiv_roasters_malang_fine_robusta_motiv.webp',
         ),
       ],
     ),

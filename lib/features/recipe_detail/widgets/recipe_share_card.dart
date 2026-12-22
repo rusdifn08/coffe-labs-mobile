@@ -69,7 +69,7 @@ class RecipeShareCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'COFFEE LABS',
+                        'CAFFEE LABS',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -281,7 +281,7 @@ class RecipeShareCard extends StatelessWidget {
                           SizedBox(width: 4),
                           Flexible(
                             child: Text(
-                              'Seduh Presisi di Coffee Labs',
+                              'Seduh Presisi di Caffee Labs',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(

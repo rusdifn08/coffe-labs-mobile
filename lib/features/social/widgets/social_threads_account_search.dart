@@ -17,7 +17,7 @@ import '../../../features/social_profile_feed/presentation/controllers/social_pr
 import '../../../models/social_coffee.dart';
 import '../../../theme/app_theme.dart';
 
-/// Daftar hasil pencarian akun Coffee Labs bergaya Threads (tanpa card)
+/// Daftar hasil pencarian akun Caffee Labs bergaya Threads (tanpa card)
 /// dengan L1 Memory Prefix Cache + SWR + CancelToken + Zero Retry Hanging.
 class SocialThreadsAccountSearchView extends StatelessWidget {
   final String liveQuery;
@@ -79,6 +79,7 @@ class SocialThreadsAccountSearchView extends StatelessWidget {
 
       final handle = name.toLowerCase().replaceAll(RegExp(r'\s+'), '_');
       final isSelf = selfLower.isNotEmpty &&
+          selfLower != 'caffeelabs.app' &&
           selfLower != 'coffeelabs.app' &&
           name.toLowerCase() == selfLower;
       if (isSelf && cleanQuery.isEmpty) continue;
@@ -198,6 +199,7 @@ class _FastDirectoryAccountSliverListState
 
     for (final entry in raw) {
       final isSelf = selfLower.isNotEmpty &&
+          selfLower != 'caffeelabs.app' &&
           selfLower != 'coffeelabs.app' &&
           entry.username.toLowerCase() == selfLower;
       if (isSelf) {
@@ -282,7 +284,7 @@ class _FastDirectoryAccountSliverListState
                       p.fullName.trim().isNotEmpty ? p.fullName : p.username,
                   avatarUrl: p.avatarUrl,
                   baristaRankTitle:
-                      p.role.isNotEmpty ? p.role : 'Barista Coffee Labs',
+                      p.role.isNotEmpty ? p.role : 'Barista Caffee Labs',
                 ),
               )
               .where((e) => e.userId.isNotEmpty)
@@ -367,6 +369,7 @@ class _FastDirectoryAccountSliverListState
               final itemIndex = _networkFailed ? index - 1 : index;
               final entry = _entries[itemIndex];
               final isSelf = selfLower.isNotEmpty &&
+                  selfLower != 'caffeelabs.app' &&
                   selfLower != 'coffeelabs.app' &&
                   entry.username.toLowerCase() == selfLower;
               return _LiveDirectoryAccountRow(
@@ -892,7 +895,7 @@ class _EmptyAccountSearchState extends StatelessWidget {
     final message = networkFailed
         ? 'Gagal memuat daftar akun dari server. Ketuk Muat Ulang untuk mencoba kembali.'
         : (trimmed.isEmpty
-            ? 'Ketik nama atau @username untuk mencari akun Coffee Labs orang lain'
+            ? 'Ketik nama atau @username untuk mencari akun Caffee Labs orang lain'
             : 'Akun "$trimmed" belum ditemukan.');
 
     return Center(

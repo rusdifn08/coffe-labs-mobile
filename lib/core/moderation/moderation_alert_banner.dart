@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'content_moderation_guard.dart';
 
-/// Komponen umpan balik UI resmi untuk pemblokiran kata terlarang & pelanggaran bahasa Coffee Labs.
+/// Komponen umpan balik UI resmi untuk pemblokiran kata terlarang & pelanggaran bahasa Caffee Labs.
 class ModerationAlertFeedback {
   ModerationAlertFeedback._();
 
@@ -31,7 +31,7 @@ class ModerationAlertFeedback {
             'Akses membuat postingan & komentar dibekukan otomatis selama ${status!.formattedRemaining}.'
         : (verdict.userMessage ??
             'Konten Anda mengandung kata terlarang dan TIDAK dipublikasikan. '
-                'Harap gunakan bahasa yang sopan dan positif di komunitas Coffee Labs.');
+                'Harap gunakan bahasa yang sopan dan positif di komunitas Caffee Labs.');
 
     await showDialog<void>(
       context: context,
@@ -241,7 +241,7 @@ class ModerationAlertFeedback {
               Expanded(
                 child: Text(
                   verdict.userMessage ??
-                      'Konten mengandung kata kasar dan diblokir oleh sistem moderasi Coffee Labs.',
+                      'Konten mengandung kata kasar dan diblokir oleh sistem moderasi Caffee Labs.',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 12.5,

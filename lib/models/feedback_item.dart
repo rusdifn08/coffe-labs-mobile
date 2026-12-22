@@ -55,7 +55,7 @@ class FeedbackCategory {
       key: 'other',
       label: 'Masukan Umum',
       emoji: '💬',
-      description: 'Pujian, pertanyaan, atau masukan lain seputar Coffee Labs.',
+      description: 'Pujian, pertanyaan, atau masukan lain seputar Caffee Labs.',
       icon: CupertinoIcons.chat_bubble_2_fill,
       color: Colors.blue,
     ),

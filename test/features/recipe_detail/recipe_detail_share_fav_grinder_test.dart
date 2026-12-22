@@ -136,7 +136,7 @@ void main() {
 
       final threads = RecipeShareService.formatThreadsPost(recipe);
       expect(threads, contains('https://brewingcoffee.vercel.app/'));
-      expect(threads, contains('#CoffeeLabs'));
+      expect(threads, contains('#CaffeeLabs'));
 
       final ig = RecipeShareService.formatInstagramCaption(recipe);
       expect(ig, contains('https://brewingcoffee.vercel.app/'));

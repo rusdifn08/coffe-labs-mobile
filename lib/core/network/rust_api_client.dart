@@ -6,7 +6,7 @@ import 'dio_client.dart';
 
 part 'rust_api_client.g.dart';
 
-/// Client jaringan terpusat untuk komunikasi dengan Rust (Axum) API backend Coffee Labs
+/// Client jaringan terpusat untuk komunikasi dengan Rust (Axum) API backend Caffee Labs
 /// berbasis Dio dengan Interceptor otentikasi, refresh JWT otomatis, dan pemetaan error global.
 class RustApiClient {
   static const String defaultBaseUrl = AuthAndRefreshInterceptor.defaultBaseUrl;

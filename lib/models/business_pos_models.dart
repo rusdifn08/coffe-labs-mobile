@@ -42,7 +42,7 @@ class BusinessStoreConfig {
     return BusinessStoreConfig(
       id: json['id']?.toString() ?? '',
       ownerUserId: json['owner_user_id']?.toString() ?? '',
-      storeName: json['store_name']?.toString() ?? 'Coffee Labs Bar & Roastery',
+      storeName: json['store_name']?.toString() ?? 'Caffee Labs Bar & Roastery',
       storeTagline: json['store_tagline']?.toString() ?? 'Dashboard Performa & Operasional Kedai',
       cafeSlug: json['cafe_slug']?.toString() ?? '',
       logoIconType: json['logo_icon_type']?.toString() ?? 'flame_bean',
@@ -112,7 +112,7 @@ class BusinessStoreConfig {
     return const BusinessStoreConfig(
       id: 'default',
       ownerUserId: '',
-      storeName: 'Coffee Labs Bar & Roastery',
+      storeName: 'Caffee Labs Bar & Roastery',
       storeTagline: 'Dashboard Performa & Operasional Kedai',
       logoIconType: 'flame_bean',
       aodGridColumns: 3,

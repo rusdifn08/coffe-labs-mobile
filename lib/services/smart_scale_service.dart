@@ -5,11 +5,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import '../models/smart_scale_model.dart';
 
-/// Bluetooth 5.2 Smart Scale Driver for Coffee Labs.
+/// Bluetooth 5.2 Smart Scale Driver for Caffee Labs.
 ///
 /// Works strictly with real Bluetooth LE coffee scales — ZERO simulated/fake data:
 /// - TIMEMORE Black Mirror Dot / Nano / Basic / 2
-/// - Coffee Labs Scale C3 (Native BLE 5.2 protocol)
+/// - Caffee Labs Scale C3 (Native BLE 5.2 protocol)
 /// - Acaia Pearl / Lunar / Pyxis / Cinco / Orion
 /// - Felicita Arc / Incline / Parallel
 /// - Bookoo Themis Mini
@@ -443,7 +443,9 @@ class SmartScaleService extends ChangeNotifier {
   @visibleForTesting
   static ScaleBrand detectBrand(String name, List<Guid> serviceUuids) {
     final lower = name.toLowerCase();
-    if (lower.contains('coffee labs') ||
+    if (lower.contains('caffee labs') ||
+        lower.contains('caffeelabs') ||
+        lower.contains('coffee labs') ||
         lower.contains('coffeelabs') ||
         lower.contains('scale c3') ||
         lower.contains('cl-scale') ||
@@ -754,7 +756,7 @@ class SmartScaleService extends ChangeNotifier {
   static double? parseRawWeightBytes(List<int> bytes, ScaleBrand brand) {
     if (bytes.isEmpty) return null;
 
-    // 1. Coffee Labs Scale C3 Native BLE 5.2 Protocol (Header 0xC3 0x01)
+    // 1. Caffee Labs Scale C3 Native BLE 5.2 Protocol (Header 0xC3 0x01)
     // Frame: [0xC3, 0x01, flags(bit0=neg, bit1=stable), weightHi, weightMid, weightLo, battery, timerHi, timerLo]
     if (brand == ScaleBrand.coffeeLabsC3 &&
         bytes.length >= 6 &&
@@ -852,7 +854,7 @@ class SmartScaleService extends ChangeNotifier {
     if (bytes.isEmpty || !isConnected) return;
 
     try {
-      // Optional battery & timer extraction for Coffee Labs Scale C3
+      // Optional battery & timer extraction for Caffee Labs Scale C3
       if (brand == ScaleBrand.coffeeLabsC3 &&
           bytes.length >= 9 &&
           bytes[0] == 0xC3 &&

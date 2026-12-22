@@ -148,7 +148,7 @@ class SmartScaleDevice {
       case ScaleBrand.timemore:
         return 'TIMEMORE (Black Mirror Dot / Nano / Basic)';
       case ScaleBrand.coffeeLabsC3:
-        return 'Coffee Labs Scale C3 • BLE 5.2';
+        return 'Caffee Labs Scale C3 • BLE 5.2';
       case ScaleBrand.acaia:
         return 'Acaia (Pearl / Lunar / Pyxis)';
       case ScaleBrand.felicita:
@@ -165,7 +165,7 @@ class SmartScaleDevice {
       case ScaleBrand.timemore:
         return 'TIMEMORE';
       case ScaleBrand.coffeeLabsC3:
-        return 'COFFEE LABS C3';
+        return 'CAFFEE LABS C3';
       case ScaleBrand.acaia:
         return 'ACAIA';
       case ScaleBrand.felicita:
@@ -298,13 +298,13 @@ class ScaleBrewLog {
             '• Dose: ${coffeeDoseGrams.toStringAsFixed(1)} g | $yieldLabel: ${finalWeightGrams.toStringAsFixed(1)} g (1:${actualRatio.toStringAsFixed(1)})\n'
             '• Brew Time: $formattedDuration | Avg Flow: ${avgFlowRate.toStringAsFixed(1)} g/s (Peak ${peakFlowRate.toStringAsFixed(1)} g/s)\n'
             '${notes != null && notes!.trim().isNotEmpty ? '• Notes: ${notes!.trim()}\n' : ''}'
-            '#CoffeeLabs #SmartScale #BrewCurve'
+            '#CaffeeLabs #SmartScale #BrewCurve'
         : '☕ Log Kurva Seduhan Smart Scale — $recipeTitle ($modeText)\n'
             '• Timbangan: $deviceName\n'
             '• Dosis: ${coffeeDoseGrams.toStringAsFixed(1)} g | $yieldLabel: ${finalWeightGrams.toStringAsFixed(1)} g (1:${actualRatio.toStringAsFixed(1)})\n'
             '• Waktu Seduh: $formattedDuration | Debit Rata-rata: ${avgFlowRate.toStringAsFixed(1)} g/s (Puncak ${peakFlowRate.toStringAsFixed(1)} g/s)\n'
             '${notes != null && notes!.trim().isNotEmpty ? '• Catatan: ${notes!.trim()}\n' : ''}'
-            '#CoffeeLabs #SmartScale #KurvaSeduh';
+            '#CaffeeLabs #SmartScale #KurvaSeduh';
   }
 
   /// Build recipe snapshot compatible with `SocialService.createPost` so other baristas can copy it.
@@ -417,8 +417,8 @@ class SupportedScaleHardware {
       badgeText: 'SIAP',
     ),
     SupportedScaleHardware(
-      name: 'Coffee Labs Scale C3',
-      protocol: 'Coffee Labs Native BLE 5.2 • Auto-Sync',
+      name: 'Caffee Labs Scale C3',
+      protocol: 'Caffee Labs Native BLE 5.2 • Auto-Sync',
       brand: ScaleBrand.coffeeLabsC3,
       isUpcoming: true,
       badgeText: 'SEGERA HADIR',

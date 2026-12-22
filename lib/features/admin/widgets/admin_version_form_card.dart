@@ -193,7 +193,7 @@ class AdminVersionFormCard extends StatelessWidget {
           _buildTextField(
             controller: downloadUrlCtrl,
             label: 'URL Unduhan Android (.apk)',
-            hint: 'https://github.com/rusdifn08/coffe-labs-mobile/releases/latest/download/Coffe_Labs_25.apk',
+            hint: 'https://github.com/rusdifn08/coffe-labs-mobile/releases/latest/download/Caffee_Labs_25.apk',
           ),
           const SizedBox(height: 14),
 
@@ -201,7 +201,7 @@ class AdminVersionFormCard extends StatelessWidget {
           _buildTextField(
             controller: iosDownloadUrlCtrl,
             label: 'URL Unduhan iOS (.ipa)',
-            hint: 'https://github.com/rusdifn08/coffe-labs-mobile/releases/latest/download/CoffeLabs25.ipa',
+            hint: 'https://github.com/rusdifn08/coffe-labs-mobile/releases/latest/download/CaffeeLabs25.ipa',
           ),
         ],
       ),

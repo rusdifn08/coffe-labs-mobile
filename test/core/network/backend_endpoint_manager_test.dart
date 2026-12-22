@@ -62,7 +62,7 @@ void main() {
             return http.Response(
               jsonEncode({
                 'status': 'ok',
-                'app': 'Coffee Labs Enterprise API',
+                'app': 'Caffee Labs Enterprise API',
                 'db_ok': true,
               }),
               200,
@@ -133,7 +133,7 @@ void main() {
           }
           if (uri.toString() == 'https://vps-backup.coffeelabs.id/api/health') {
             return http.Response(
-              jsonEncode({'status': 'ok', 'app': 'Coffee Labs Enterprise API'}),
+              jsonEncode({'status': 'ok', 'app': 'Caffee Labs Enterprise API'}),
               200,
             );
           }
@@ -177,7 +177,7 @@ void main() {
             );
           }
           return http.Response(
-            jsonEncode({'status': 'ok', 'app': 'Coffee Labs Enterprise API'}),
+            jsonEncode({'status': 'ok', 'app': 'Caffee Labs Enterprise API'}),
             200,
           );
         },

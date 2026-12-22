@@ -1,8 +1,8 @@
-/// Generator string QRIS Dinamis standar EMVCo Indonesia (NMID Coffee Labs)
+/// Generator string QRIS Dinamis standar EMVCo Indonesia (NMID Caffee Labs)
 /// dengan checksum CRC-16/CCITT-FALSE (polynomial 0x1021, init 0xFFFF).
 class MarketplaceQrisPayloadBuilder {
   static const String nmid = 'ID1026049882714';
-  static const String merchantName = 'COFFEE LABS ROASTERY';
+  static const String merchantName = 'CAFFEE LABS ROASTERY';
   static const String merchantCity = 'JAKARTA';
 
   static String _tlv(String tag, String value) {

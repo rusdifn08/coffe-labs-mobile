@@ -133,7 +133,7 @@ class QrisImageSaverService {
       if (Platform.isWindows) {
         final userProfile = Platform.environment['USERPROFILE'];
         if (userProfile != null && userProfile.isNotEmpty) {
-          final picsDir = Directory(p.join(userProfile, 'Pictures', 'CoffeeLabs'));
+          final picsDir = Directory(p.join(userProfile, 'Pictures', 'CaffeeLabs'));
           if (!await picsDir.exists()) {
             await picsDir.create(recursive: true);
           }

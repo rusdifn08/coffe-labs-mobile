@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../data/roastery_catalog.dart';
+import '../../../../shared/design_system/atoms/coffee_bean_icon.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../bean_scanner/models/resolved_coffee_bean.dart';
 import '../../../bean_scanner/widgets/smart_bean_camera_popup_modal.dart';
@@ -75,10 +77,12 @@ class SmartBeanQuickSelectorSheet extends StatefulWidget {
     Map<String, dynamic>? initialBean,
     int initialTab = 0,
   }) {
+    final screenW = MediaQuery.of(context).size.width;
     return showModalBottomSheet<Map<String, dynamic>>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      constraints: BoxConstraints(maxWidth: math.min(screenW, 1020)),
       builder: (_) => SmartBeanQuickSelectorSheet(
         initialBean: initialBean,
         initialTab: initialTab,
@@ -453,84 +457,214 @@ class _SmartBeanQuickSelectorSheetState
                     style: TextStyle(color: AppTheme.textMuted, fontSize: 12.5),
                   ),
                 )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 28),
-                  itemCount: entries.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 8),
-                  itemBuilder: (_, idx) {
-                    final e = entries[idx];
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => Navigator.of(context).pop(e.toSnapshotMap()),
-                      child: Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: AppTheme.borderWarm),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    e.roasteryName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: AppTheme.primaryBrown,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppTheme.bgCream,
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: AppTheme.borderWarm),
-                                  ),
-                                  child: Text(
-                                    e.process,
-                                    style: const TextStyle(
-                                      color: AppTheme.textDark,
-                                      fontSize: 9.8,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              e.beanName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppTheme.textDark,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              '${e.origin} · ${e.tastingNotes}',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppTheme.textMuted,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
-                        ),
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final w = constraints.maxWidth;
+                    final crossAxisCount = w >= 840 ? 4 : (w >= 540 ? 3 : 2);
+                    final currentName = (widget.initialBean?['name'] ?? '')
+                        .toString()
+                        .trim()
+                        .toLowerCase();
+                    return GridView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: crossAxisCount,
+                        mainAxisSpacing: 11,
+                        crossAxisSpacing: 11,
+                        mainAxisExtent: w >= 540 ? 196 : 206,
                       ),
+                      itemCount: entries.length,
+                      itemBuilder: (_, idx) {
+                        final e = entries[idx];
+                        final isSelected = currentName.isNotEmpty &&
+                            e.beanName.toLowerCase() == currentName;
+                        final notes = e.tastingNotes
+                            .split(',')
+                            .map((s) => s.trim())
+                            .where((s) => s.isNotEmpty)
+                            .take(2)
+                            .toList();
+                        return RepaintBoundary(
+                          child: Material(
+                            color: AppTheme.surfaceWhite,
+                            borderRadius: BorderRadius.circular(18),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(18),
+                              onTap: () =>
+                                  Navigator.of(context).pop(e.toSnapshotMap()),
+                              child: Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: isSelected
+                                        ? AppTheme.accentGold
+                                        : AppTheme.borderWarm,
+                                    width: isSelected ? 2.0 : 1.0,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppTheme.primaryBrown
+                                          .withValues(alpha: 0.05),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.all(6),
+                                          decoration: BoxDecoration(
+                                            color: AppTheme.primaryBrown
+                                                .withValues(alpha: 0.1),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: const CoffeeBeanIcon(
+                                            size: 13,
+                                            color: AppTheme.primaryBrown,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Expanded(
+                                          child: Text(
+                                            e.roasteryName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: AppTheme.primaryBrown,
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 7),
+                                    SizedBox(
+                                      height: 35,
+                                      child: Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          e.beanName,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: AppTheme.textDark,
+                                            fontSize: 12.5,
+                                            height: 1.25,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      '${e.origin} · ${e.roastLevel}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: AppTheme.textMuted,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      spacing: 4,
+                                      runSpacing: 4,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF6EFEA),
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                          ),
+                                          child: Text(
+                                            e.process,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: AppTheme.primaryBrown,
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                        if (notes.isNotEmpty)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFECFDF5),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                            ),
+                                            child: Text(
+                                              notes.join(' · '),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Color(0xFF047857),
+                                                fontSize: 9.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    const Spacer(),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      height: 29,
+                                      child: ElevatedButton.icon(
+                                        onPressed: () => Navigator.of(context)
+                                            .pop(e.toSnapshotMap()),
+                                        icon: Icon(
+                                          isSelected
+                                              ? Icons.check_circle_rounded
+                                              : CupertinoIcons.add_circled_solid,
+                                          size: 12,
+                                          color: Colors.white,
+                                        ),
+                                        label: Text(
+                                          isSelected ? 'Terpilih' : 'Pilih Biji',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: isSelected
+                                              ? const Color(0xFF16A34A)
+                                              : AppTheme.primaryBrown,
+                                          padding: EdgeInsets.zero,
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(9),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     );
                   },
                 ),

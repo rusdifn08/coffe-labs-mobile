@@ -594,7 +594,7 @@ class GoogleReviewCardPainter extends CustomPainter {
     );
     _drawCenteredText(
       canvas,
-      'IG: ${config.instagramHandle.isEmpty ? '@coffeelabs.id' : config.instagramHandle}',
+      'IG: ${config.instagramHandle.isEmpty ? '@caffeelabs.id' : config.instagramHandle}',
       Offset(size.width * 0.5, infoBox.top + infoBox.height * 0.70),
       maxWidth: infoBox.width * 0.88,
       style: TextStyle(

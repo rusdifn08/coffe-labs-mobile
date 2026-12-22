@@ -57,7 +57,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Pilih Lisensi Coffee Labs'), findsOneWidget);
+        expect(find.text('Pilih Lisensi Caffee Labs'), findsOneWidget);
         expect(find.textContaining('500+ Resep Juara Dunia & Nusantara'), findsOneWidget);
         expect(find.textContaining('Seduh Tanpa Batas (Unlimited Brews)'), findsOneWidget);
         expect(find.textContaining('Toolkit Barista Lengkap 21 Fitur'), findsOneWidget);
@@ -66,7 +66,7 @@ void main() {
         await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -320));
         await tester.pump();
 
-        expect(find.textContaining('Seluruh Fitur Coffee Labs Pro (500+ Resep, Seduh Tanpa Batas & Toolkit Barista)'), findsOneWidget);
+        expect(find.textContaining('Seluruh Fitur Caffee Labs Pro (500+ Resep, Seduh Tanpa Batas & Toolkit Barista)'), findsOneWidget);
         expect(find.textContaining('POS Kasir Lengkap'), findsOneWidget);
         expect(find.textContaining('Display Kiosk Pelanggan'), findsOneWidget);
         expect(find.textContaining('Stok Opname'), findsOneWidget);

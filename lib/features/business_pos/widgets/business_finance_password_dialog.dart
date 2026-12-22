@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../theme/business_theme.dart';
 import '../providers/business_enterprise_provider.dart';
 
-/// Dialog cerah bergaya Coffee Labs untuk mengatur, memverifikasi, atau mengubah
+/// Dialog cerah bergaya Caffee Labs untuk mengatur, memverifikasi, atau mengubah
 /// Password Owner Keuangan & visibilitas angka Omset Home (`***`).
 class BusinessFinancePasswordDialog {
   BusinessFinancePasswordDialog._();

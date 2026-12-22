@@ -10,7 +10,7 @@ const List<Roastery> roasteriesPart16 = [
     latitude: -6.4025,
     longitude: 106.7942,
     cluster: 'Klaster III: Jabodetabek Specialty & Kompetisi',
-    imageUrl: 'assets/images/avatars/covers/mikael_jasin.jpg',
+    imageUrl: 'assets/images/roasteries/tadi_pagi_coffee_roastery.webp',
     rating: 4.8,
     salesHighlight: 'Kurasi 100 Roastery Terpopuler',
     specialties: 'Indonesian Specialty Single Origin & Filter',
@@ -27,6 +27,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/tadi_pagi_coffee_roastery_gayo_golden_wine.webp',
         ),
         CoffeeLineupItem(
           name: 'Uwu Strawberry Anaerob',
@@ -39,6 +40,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/tadi_pagi_coffee_roastery_uwu_strawberry_anaerob.webp',
         ),
         CoffeeLineupItem(
           name: 'Bali Kintamani Fullwash',
@@ -51,6 +53,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/tadi_pagi_coffee_roastery_bali_kintamani_fullwash.webp',
         ),
         CoffeeLineupItem(
           name: 'Batu Layang FullWash',
@@ -63,6 +66,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/tadi_pagi_coffee_roastery_batu_layang_fullwash.webp',
         ),
         CoffeeLineupItem(
           name: 'Papandayan Hejo',
@@ -75,6 +79,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/tadi_pagi_coffee_roastery_papandayan_hejo.webp',
         ),
     ],
   ),
@@ -86,7 +91,7 @@ const List<Roastery> roasteriesPart16 = [
     latitude: -6.1683,
     longitude: 106.7589,
     cluster: 'Klaster III: Jabodetabek Specialty & Kompetisi',
-    imageUrl: 'assets/images/avatars/covers/mikael_jasin.jpg',
+    imageUrl: 'assets/images/roasteries/say_something_coffee.webp',
     rating: 4.8,
     salesHighlight: 'Kurasi 100 Roastery Terpopuler',
     specialties: 'Indonesian Specialty Single Origin & Filter',
@@ -103,6 +108,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/say_something_coffee_mountwa_pineapple_cranberry.webp',
         ),
         CoffeeLineupItem(
           name: 'Macadamia Rancabali Apricot Tea',
@@ -115,6 +121,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/say_something_coffee_macadamia_rancabali_apricot_tea.webp',
         ),
         CoffeeLineupItem(
           name: 'Sumatra Pink Bubble Gum',
@@ -127,6 +134,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/say_something_coffee_sumatra_pink_bubble_gum.webp',
         ),
         CoffeeLineupItem(
           name: 'Sumatra Karo Musk Melon',
@@ -139,6 +147,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/say_something_coffee_sumatra_karo_musk_melon.webp',
         ),
         CoffeeLineupItem(
           name: 'Colombia Oak Barrel Maraschino',
@@ -151,6 +160,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/say_something_coffee_colombia_oak_barrel_maraschino.webp',
         ),
     ],
   ),
@@ -162,7 +172,7 @@ const List<Roastery> roasteriesPart16 = [
     latitude: -6.9175,
     longitude: 107.6191,
     cluster: 'Klaster II: Pionir Specialty & Bandung',
-    imageUrl: 'assets/images/avatars/covers/mikael_jasin.jpg',
+    imageUrl: 'assets/images/roasteries/night_owl_roastery.webp',
     rating: 4.8,
     salesHighlight: 'Kurasi 100 Roastery Terpopuler',
     specialties: 'Indonesian Specialty Single Origin & Filter',
@@ -179,6 +189,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/night_owl_roastery_red_daifuku.webp',
         ),
         CoffeeLineupItem(
           name: 'Apple Shot',
@@ -191,6 +202,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/night_owl_roastery_apple_shot.webp',
         ),
         CoffeeLineupItem(
           name: 'Pisang Coklat',
@@ -203,6 +215,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/night_owl_roastery_pisang_coklat.webp',
         ),
     ],
   ),
@@ -214,7 +227,7 @@ const List<Roastery> roasteriesPart16 = [
     latitude: -6.1683,
     longitude: 106.7589,
     cluster: 'Klaster III: Jabodetabek Specialty & Kompetisi',
-    imageUrl: 'assets/images/avatars/covers/mikael_jasin.jpg',
+    imageUrl: 'assets/images/roasteries/roemah_koffie_indonesia.webp',
     rating: 4.8,
     salesHighlight: 'Kurasi 100 Roastery Terpopuler',
     specialties: 'Indonesian Specialty Single Origin & Filter',
@@ -231,6 +244,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/roemah_koffie_indonesia_bolelebo.webp',
         ),
         CoffeeLineupItem(
           name: 'Tondiku',
@@ -243,6 +257,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/roemah_koffie_indonesia_tondiku.webp',
         ),
         CoffeeLineupItem(
           name: 'Laruik Sanjo',
@@ -255,6 +270,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/roemah_koffie_indonesia_laruik_sanjo.webp',
         ),
         CoffeeLineupItem(
           name: 'Anak Daro',
@@ -267,6 +283,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/roemah_koffie_indonesia_anak_daro.webp',
         ),
     ],
   ),
@@ -278,7 +295,7 @@ const List<Roastery> roasteriesPart16 = [
     latitude: -6.1683,
     longitude: 106.7589,
     cluster: 'Klaster III: Jabodetabek Specialty & Kompetisi',
-    imageUrl: 'assets/images/avatars/covers/mikael_jasin.jpg',
+    imageUrl: 'assets/images/roasteries/manasa_coffee.webp',
     rating: 4.8,
     salesHighlight: 'Kurasi 100 Roastery Terpopuler',
     specialties: 'Indonesian Specialty Single Origin & Filter',
@@ -295,6 +312,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp285.000',
           originalPackage: 'Asli: Rp285.000 / 200g',
           badge: '🏆 Competition Series',
+          bagImageUrl: 'assets/images/beans/manasa_coffee_java_geisha.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabika Garut Nanas',
@@ -307,6 +325,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/manasa_coffee_arabika_garut_nanas.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabika Mekarwangi',
@@ -319,6 +338,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/manasa_coffee_arabika_mekarwangi.webp',
         ),
         CoffeeLineupItem(
           name: 'Tangy Berry',
@@ -331,6 +351,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/manasa_coffee_tangy_berry.webp',
         ),
         CoffeeLineupItem(
           name: 'Robusta Medan Tiam',
@@ -343,6 +364,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp110.000',
           originalPackage: 'Asli: Rp110.000 / 200g',
           badge: '⚡ Espresso & Milk Based',
+          bagImageUrl: 'assets/images/beans/manasa_coffee_robusta_medan_tiam.webp',
         ),
     ],
   ),
@@ -354,7 +376,7 @@ const List<Roastery> roasteriesPart16 = [
     latitude: -6.2615,
     longitude: 106.8106,
     cluster: 'Klaster III: Jabodetabek Specialty & Kompetisi',
-    imageUrl: 'assets/images/avatars/covers/mikael_jasin.jpg',
+    imageUrl: 'assets/images/roasteries/constant_roastery.webp',
     rating: 4.8,
     salesHighlight: 'Kurasi 100 Roastery Terpopuler',
     specialties: 'Indonesian Specialty Single Origin & Filter',
@@ -371,6 +393,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/constant_roastery_puntang_gilbas.webp',
         ),
         CoffeeLineupItem(
           name: 'Calamansi Sunburst',
@@ -383,6 +406,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/constant_roastery_calamansi_sunburst.webp',
         ),
         CoffeeLineupItem(
           name: 'Banoffee',
@@ -395,6 +419,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/constant_roastery_banoffee.webp',
         ),
         CoffeeLineupItem(
           name: 'Malabar Tropical',
@@ -407,6 +432,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/constant_roastery_malabar_tropical.webp',
         ),
         CoffeeLineupItem(
           name: 'Princess Peach',
@@ -419,6 +445,7 @@ const List<Roastery> roasteriesPart16 = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/constant_roastery_princess_peach.webp',
         ),
     ],
   ),

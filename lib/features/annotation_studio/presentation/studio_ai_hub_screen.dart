@@ -10,8 +10,8 @@ import 'widgets/studio_cloud_sync_sheet.dart';
 import 'widgets/studio_live_diagnostic_sheet.dart';
 import 'widgets/studio_model_manager_sheet.dart';
 
-/// Studio AI Hub Screen: Pusat kendali dan pilihan fitur AI Computer Vision Coffee Labs
-/// Didesain dengan tema cerah premium khas Coffee Labs (Warm Cream & Espresso),
+/// Studio AI Hub Screen: Pusat kendali dan pilihan fitur AI Computer Vision Caffee Labs
+/// Didesain dengan tema cerah premium khas Caffee Labs (Warm Cream & Espresso),
 /// layout card compact, icon custom tematik, dan tanpa teks deskripsi yang panjang.
 class StudioAiHubScreen extends ConsumerStatefulWidget {
   const StudioAiHubScreen({super.key});

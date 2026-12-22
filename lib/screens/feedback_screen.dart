@@ -220,7 +220,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Suara Anda Membangun Coffee Labs',
+                          'Suara Anda Membangun Caffee Labs',
                           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
                         ),
                         SizedBox(height: 4),

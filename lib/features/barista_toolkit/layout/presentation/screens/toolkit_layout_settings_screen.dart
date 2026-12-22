@@ -1485,8 +1485,8 @@ class _ToolkitLayoutSettingsScreenState
                           ? 'Custom layout saved automatically'
                           : 'Tata letak kustom tersimpan otomatis')
                       : (_isEn
-                          ? 'Default Coffee Labs layout'
-                          : 'Tata letak standar Coffee Labs'),
+                          ? 'Default Caffee Labs layout'
+                          : 'Tata letak standar Caffee Labs'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -1658,8 +1658,8 @@ class _ToolkitLayoutSettingsScreenState
         ),
         content: Text(
           _isEn
-              ? 'All sections, tool positions, pins, and visibility settings will return to Coffee Labs defaults.'
-              : 'Urutan bagian, posisi alat, alat disematkan, dan pengaturan tampil akan dikembalikan ke standar awal Coffee Labs.',
+              ? 'All sections, tool positions, pins, and visibility settings will return to Caffee Labs defaults.'
+              : 'Urutan bagian, posisi alat, alat disematkan, dan pengaturan tampil akan dikembalikan ke standar awal Caffee Labs.',
           style: const TextStyle(fontSize: 13, color: AppTheme.textMuted),
         ),
         actions: [

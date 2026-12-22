@@ -22,7 +22,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
         ) {
             // Baca langsung dari Direct-Boot Device Protected Storage (sebelum PIN/pola HP dibuka)
             if (KioskDirectBootStore.isKioskLocked(context)) {
-                Log.i(TAG, "⚡ Direct-Boot: AOD Kiosk is active! Launching Coffee Labs MainActivity...")
+                Log.i(TAG, "⚡ Direct-Boot: AOD Kiosk is active! Launching Caffee Labs MainActivity...")
                 val launchIntent = Intent(context, MainActivity::class.java).apply {
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or

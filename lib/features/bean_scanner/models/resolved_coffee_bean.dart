@@ -200,7 +200,7 @@ class RecommendedRecipeSummary {
       'title': name,
       'author': bean.roasteryName != 'Specialty Roastery'
           ? '${bean.roasteryName} • Smart AI'
-          : 'Coffee Labs Smart AI',
+          : 'Caffee Labs Smart AI',
       'category': category,
       'method': method,
       'beanName': displayBean,

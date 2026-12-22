@@ -25,7 +25,7 @@ class AuthHeader extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         const Text(
-          'Coffee Labs',
+          'Caffee Labs',
           style: TextStyle(
             fontFamily: 'Playfair Display',
             fontSize: 32,

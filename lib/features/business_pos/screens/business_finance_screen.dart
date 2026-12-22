@@ -30,7 +30,7 @@ class _BusinessFinanceScreenState extends ConsumerState<BusinessFinanceScreen> {
   String _typeFilter = 'Semua'; // Semua, Pemasukan, Pengeluaran
   int _selectedSubTab = 0; // 0 = P&L & Buku Kas, 1 = Analitik & Jam Sibuk
   int _brewCapacity = 0;
-  String _storeName = 'Kedai Coffee Labs';
+  String _storeName = 'Kedai Caffee Labs';
   static const List<String> _periods = [
     'Hari Ini',
     'Kemarin',

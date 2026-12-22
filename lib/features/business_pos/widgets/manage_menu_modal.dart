@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../../../models/business_pos_models.dart';
 import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
+import '../../business_security/models/business_security_models.dart';
+import '../../business_security/services/business_security_service.dart';
 import 'add_menu_item_modal.dart';
 import 'business_menu_asset_image.dart';
 
@@ -161,8 +163,14 @@ class _ManageMenuModalState extends State<ManageMenuModal> {
       ),
     );
 
-    if (confirm == true) {
-      await BusinessPosApiService.deleteMenuItem(item.id);
+    if (confirm == true && mounted) {
+      final verified = await BusinessSecurityService.guardScope(
+        context,
+        scope: SecurityScope.deleteData,
+        actionLabel: 'Hapus Menu "${item.name}"',
+      );
+      if (!verified || !mounted) return;
+      await BusinessPosApiService.deleteMenuItem(item.id, itemSnapshot: item);
       setState(() {
         _items.removeWhere((i) => i.id == item.id);
       });

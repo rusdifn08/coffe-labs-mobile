@@ -206,7 +206,7 @@ class _KioskSetupChecklistModalState extends ConsumerState<KioskSetupChecklistMo
             _buildCheckItem(
               icon: CupertinoIcons.home,
               title: 'Home Launcher Hijack',
-              subtitle: 'Menekan tombol Home fisik akan mengarahkan pelanggan kembali ke Coffee Labs.',
+              subtitle: 'Menekan tombol Home fisik akan mengarahkan pelanggan kembali ke Caffee Labs.',
               isGranted: true,
               actionWidget: TextButton(
                 onPressed: () => KioskEngineService.promptSelectHomeLauncher(),

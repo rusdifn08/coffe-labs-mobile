@@ -2,7 +2,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../models/business_pos_models.dart';
 import '../../../../models/subscription_plan.dart';
+import '../../../../providers/workspace_mode_provider.dart';
 import '../../../../services/auth_service.dart';
 import '../../../../services/language_service.dart';
 import '../../../../services/subscription_service.dart';
@@ -11,6 +13,9 @@ import '../../../../widgets/toolkit_card.dart';
 import '../../../auth/controllers/auth_controller.dart';
 import '../../../business_pos/screens/business_main_layout.dart';
 import '../../../business_radar/presentation/screens/business_radar_manager_screen.dart';
+import '../../../business_security/models/business_security_models.dart';
+import '../../../business_security/screens/business_security_settings_screen.dart';
+import '../../../business_security/services/business_security_service.dart';
 import '../../../live_brew/presentation/screens/customer_live_brew_tracker_screen.dart';
 import '../../../profile/widgets/subscription_checkout_sheet.dart';
 import '../../../review_studio/presentation/screens/google_review_qr_studio_screen.dart';
@@ -28,11 +33,27 @@ class BusinessPlanHubScreen extends ConsumerStatefulWidget {
 
 class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
   bool _hasLocalBusinessSub = false;
+  BusinessSecurityConfig _securityConfig = const BusinessSecurityConfig();
 
   @override
   void initState() {
     super.initState();
+    BusinessSecurityService.changeNotifier.addListener(_loadSecurityStatus);
     _loadLocalSubStatus();
+    _loadSecurityStatus();
+  }
+
+  @override
+  void dispose() {
+    BusinessSecurityService.changeNotifier.removeListener(_loadSecurityStatus);
+    super.dispose();
+  }
+
+  Future<void> _loadSecurityStatus() async {
+    try {
+      final cfg = await BusinessSecurityService.loadConfig();
+      if (mounted) setState(() => _securityConfig = cfg);
+    } catch (_) {}
   }
 
   Future<void> _loadLocalSubStatus() async {
@@ -228,12 +249,44 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
                   gradientColors: const [Color(0xFFFAF3EC), Color(0xFFEFE2D3)],
                   title: 'POS Kasir & AOD Display',
                   subtitle: 'Mesin kasir AMOLED kiosk, stok opname & struk',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const BusinessMainLayout(),
-                    ),
-                  ),
+                  onTap: () async {
+                    final verified = await BusinessSecurityService.guardScope(
+                      context,
+                      scope: SecurityScope.enterBusinessMode,
+                    );
+                    if (!verified || !context.mounted) return;
+                    await ref
+                        .read(workspaceModeProvider.notifier)
+                        .forceSetMode(WorkspaceMode.business);
+                    if (!context.mounted) return;
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const BusinessMainLayout(),
+                      ),
+                    );
+                  },
+                ),
+                _BusinessHubCard(
+                  key: const Key('biz_card_security_lock'),
+                  icon: CupertinoIcons.lock_shield_fill,
+                  iconColor: const Color(0xFF7C2D12),
+                  gradientColors: const [Color(0xFFFEF3C7), Color(0xFFFDE68A)],
+                  title: 'Keamanan & Kunci Mode',
+                  subtitle: _securityConfig.isActive
+                      ? 'Aktif (${_securityConfig.method.label}) • ${_securityConfig.activeProtectedScopeCount} proteksi'
+                      : 'Atur PIN, Password atau Pola untuk Mode, Keuangan & Hapus Data',
+                  badgeLabel: _securityConfig.isActive
+                      ? _securityConfig.method.label.toUpperCase()
+                      : 'ATUR KUNCI',
+                  badgeBg: _securityConfig.isActive
+                      ? const Color(0xFFDCFCE7)
+                      : const Color(0xFFFFF8E1),
+                  badgeFg: _securityConfig.isActive
+                      ? const Color(0xFF15803D)
+                      : const Color(0xFF92400E),
+                  onTap: () =>
+                      BusinessSecuritySettingsScreen.openProtected(context),
                 ),
               ]),
             ),
@@ -279,7 +332,7 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: const Text(
-                    'COFFEE LABS BUSINESS SUITE',
+                    'CAFFEE LABS BUSINESS SUITE',
                     style: TextStyle(
                       fontSize: 9.5,
                       fontWeight: FontWeight.w800,
@@ -634,7 +687,7 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Stiker & Kartu QR Google Review Studio (300 DPI, PDF Auto-A4 & NFC Card Writer) dirancang untuk pemilik kedai kopi pada paket Coffee Labs Business. Anda tetap dapat mencoba pratinjau desain secara langsung.',
+                'Stiker & Kartu QR Google Review Studio (300 DPI, PDF Auto-A4 & NFC Card Writer) dirancang untuk pemilik kedai kopi pada paket Caffee Labs Business. Anda tetap dapat mencoba pratinjau desain secara langsung.',
                 style: TextStyle(
                   fontSize: 12.5,
                   color: AppTheme.textMuted,
@@ -750,7 +803,7 @@ class _BusinessPlanHubScreenState extends ConsumerState<BusinessPlanHubScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Kelola toko resmi ala Shopee (produk varian berat x gilingan, kompresi foto WebP ultra-compact, etalase, voucher diskon & pesanan real-time) dengan paket Coffee Labs Business. Anda tetap dapat mencoba mode pratinjau.',
+                'Kelola toko resmi ala Shopee (produk varian berat x gilingan, kompresi foto WebP ultra-compact, etalase, voucher diskon & pesanan real-time) dengan paket Caffee Labs Business. Anda tetap dapat mencoba mode pratinjau.',
                 style: TextStyle(
                   fontSize: 12.5,
                   color: AppTheme.textMuted,

@@ -46,7 +46,7 @@ class _SellerStoreSettingsScreenState
   void initState() {
     super.initState();
     _draft = ref.read(sellerStoreControllerProvider).store ??
-        const SellerStoreProfile(storeName: 'Toko Coffee Labs', cityOrigin: 'Jakarta');
+        const SellerStoreProfile(storeName: 'Toko Caffee Labs', cityOrigin: 'Jakarta');
     _nameCtrl = TextEditingController(text: _draft.storeName);
     _cityCtrl = TextEditingController(text: _draft.cityOrigin);
     _addrCtrl = TextEditingController(text: _draft.pickupAddress);

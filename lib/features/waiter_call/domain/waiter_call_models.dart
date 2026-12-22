@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 String buildPublicWaiterCallUrl(String cafeSlug, String seatSlug) {
-  final c = cafeSlug.trim().isEmpty ? 'coffee-labs' : cafeSlug.trim().toLowerCase();
+  final c = cafeSlug.trim().isEmpty ? 'caffee-labs' : cafeSlug.trim().toLowerCase();
   final s = seatSlug.trim().isEmpty ? 'meja-01' : seatSlug.trim().toLowerCase();
   return 'https://brewingcoffee.vercel.app/call/$c/$s';
 }

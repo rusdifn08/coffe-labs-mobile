@@ -336,8 +336,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             Expanded(
                               child: Text(
                                 isEn
-                                    ? 'Add your email to enable password reset & Coffee Labs updates.'
-                                    : 'Tambahkan email aktif agar bisa reset lupa password & terima info Coffee Labs.',
+                                    ? 'Add your email to enable password reset & Caffee Labs updates.'
+                                    : 'Tambahkan email aktif agar bisa reset lupa password & terima info Caffee Labs.',
                                 style: TextStyle(fontSize: 11.5, color: Colors.amber.shade900, fontWeight: FontWeight.w600),
                               ),
                             ),
@@ -745,7 +745,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           : (user.isBusiness
               ? 'BUSINESS CAFE'
               : (user.isPro
-                  ? 'COFFEE LABS PRO'
+                  ? 'CAFFEE LABS PRO'
                   : (isFullTrial
                       ? 'TRIAL 7H FULL (NON-BISNIS)'
                       : 'AKUN TERDAFTAR (TRIAL)')));

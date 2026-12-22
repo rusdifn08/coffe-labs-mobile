@@ -28,8 +28,8 @@ class TableQrSuitePdfExporter {
     List<TableQrSeatItem>? seatsToExport,
   }) async {
     final doc = pw.Document(
-      title: 'Coffee Labs 3-in-1 Table QR (${config.cafeDisplayName})',
-      author: 'Coffee Labs Business Studio',
+      title: 'Caffee Labs 3-in-1 Table QR (${config.cafeDisplayName})',
+      author: 'Caffee Labs Business Studio',
     );
 
     final targetSeats =
@@ -108,8 +108,8 @@ class TableQrSuitePdfExporter {
   }) async {
     final doc = pw.Document(
       title:
-          'Coffee Labs 3-in-1 ${sheetFormat.label} (${config.cafeDisplayName})',
-      author: 'Coffee Labs Business Studio',
+          'Caffee Labs 3-in-1 ${sheetFormat.label} (${config.cafeDisplayName})',
+      author: 'Caffee Labs Business Studio',
     );
 
     final plan = PrintImpositionMath.computeAutoImposition(
@@ -261,8 +261,8 @@ class TableQrSuitePdfExporter {
       bytes: capture.bytes,
       pixelWidth: capture.pixelWidth,
       pixelHeight: capture.pixelHeight,
-      albumName: 'Coffee Labs Studio',
-      fileName: 'CoffeeLabs_3in1_QR_$slug',
+      albumName: 'Caffee Labs Studio',
+      fileName: 'CaffeeLabs_3in1_QR_$slug',
     );
     if (saved.savedToGallery) {
       return 'PNG 300 DPI (${capture.pixelWidth}×${capture.pixelHeight} px) disimpan ke Galeri!';
@@ -272,7 +272,7 @@ class TableQrSuitePdfExporter {
     }
     await UnifiedQrExportService.sharePngBytes(
       bytes: capture.bytes,
-      fileName: 'CoffeeLabs_3in1_$slug',
+      fileName: 'CaffeeLabs_3in1_$slug',
       text: 'Kartu QR Meja 3-in-1 ${config.cafeDisplayName} (${config.activeSeat.seatLabel})',
     );
     return 'PNG 300 DPI siap dibagikan!';
@@ -297,7 +297,7 @@ class TableQrSuitePdfExporter {
     final slug = sanitizeTableSlug('${config.cafeSlug}_${config.activeSeat.seatSlug}');
     await UnifiedQrExportService.sharePngBytes(
       bytes: capture.bytes,
-      fileName: 'CoffeeLabs_3in1_$slug',
+      fileName: 'CaffeeLabs_3in1_$slug',
       subject: 'Kartu QR Meja 3-in-1 ${config.cafeDisplayName}',
       text:
           'Kartu QR Meja 3-in-1 ${config.cafeDisplayName} (${config.activeSeat.seatLabel}) • ${capture.pixelWidth}×${capture.pixelHeight} px (300 DPI)',
@@ -929,8 +929,8 @@ class TableQrSuitePdfExporter {
         if (config.showFooterBranding)
           pw.Text(
             config.instagramHandle.trim().isNotEmpty
-                ? '${config.instagramHandle.trim()} | Coffee Labs'
-                : 'Coffee Labs Smart Table',
+                ? '${config.instagramHandle.trim()} | Caffee Labs'
+                : 'Caffee Labs Smart Table',
             style: pw.TextStyle(
               fontSize: unitSize * 0.025,
               fontWeight: pw.FontWeight.bold,

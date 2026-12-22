@@ -291,6 +291,14 @@ enum TableQrPrintSizePreset {
     heightMm: 105,
     recommendedArrangement: TableQrLayoutArrangement.threeColumnsHorizontal,
   ),
+  a6Card4PerA4(
+    code: 'a6_card_4_per_a4',
+    label: 'Kartu A6 (4 per Lembar A4)',
+    shortLabel: 'A6 4/A4',
+    widthMm: 105,
+    heightMm: 148,
+    recommendedArrangement: TableQrLayoutArrangement.oneFeaturedTwoSecondary,
+  ),
   counterWideBar(
     code: 'counter_wide_bar',
     label: 'Counter Acrylic Wide',
@@ -458,14 +466,14 @@ class TableQrSuiteConfig {
   final bool showFooterBranding;
 
   const TableQrSuiteConfig({
-    this.cafeDisplayName = 'Coffee Labs Slow Bar',
-    this.cafeSlug = 'coffee-labs',
+    this.cafeDisplayName = 'Caffee Labs Slow Bar',
+    this.cafeSlug = 'caffee-labs',
     this.tagline = 'ALL-IN-ONE SMART TABLE EXPERIENCE',
     this.headlineText = 'Scan Sesuai Kebutuhan Meja Anda',
     this.footerNote = 'Terima kasih telah menikmati kopi bersama kami',
     this.wifiSsid = '',
     this.wifiPassword = '',
-    this.instagramHandle = '@coffeelabs.id',
+    this.instagramHandle = '@caffeelabs.id',
     this.logoBase64,
     this.theme = TableQrSuiteTheme.darkAcrylicGold,
     this.arrangement = TableQrLayoutArrangement.threeColumnsHorizontal,
@@ -796,13 +804,13 @@ class TableQrSuiteConfig {
     final rawCafeName = json['cafe_display_name']?.toString().trim() ?? '';
     final sanitizedCafeName =
         (rawCafeName.isEmpty || rawCafeName.toLowerCase().contains('bisnis123'))
-            ? 'Coffee Labs Slow Bar'
+            ? 'Caffee Labs Slow Bar'
             : rawCafeName;
     final rawCafeSlug = json['cafe_slug']?.toString().trim() ?? '';
     final sanitizedCafeSlug =
         (rawCafeSlug.isEmpty || rawCafeSlug.toLowerCase().contains('bisnis123'))
-            ? (sanitizedCafeName == 'Coffee Labs Slow Bar'
-                ? 'coffee-labs'
+            ? (sanitizedCafeName == 'Caffee Labs Slow Bar'
+                ? 'caffee-labs'
                 : sanitizeTableSlug(sanitizedCafeName))
             : rawCafeSlug;
 
@@ -818,7 +826,7 @@ class TableQrSuiteConfig {
       wifiSsid: json['wifi_ssid']?.toString() ?? '',
       wifiPassword: json['wifi_password']?.toString() ?? '',
       instagramHandle:
-          json['instagram_handle']?.toString() ?? '@coffeelabs.id',
+          json['instagram_handle']?.toString() ?? '@caffeelabs.id',
       logoBase64: json['logo_base64']?.toString(),
       theme: TableQrSuiteTheme.fromCode(json['theme']?.toString()),
       arrangement:

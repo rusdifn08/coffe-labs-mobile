@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../admin_control/controllers/system_control_sync_controller.dart';
 import '../screens/affiliate_hub_screen.dart';
 
-/// Kartu kompak Program Afiliasi Coffee Labs pada halaman Profil.
+/// Kartu kompak Program Afiliasi Caffee Labs pada halaman Profil.
 /// Persentase komisi (mis. 10% atau 20%) & hak akses (Khusus Pro vs Pro & Free)
 /// tersinkron real-time dari Admin Control Panel.
 class AffiliateProfileLauncherCard extends ConsumerWidget {

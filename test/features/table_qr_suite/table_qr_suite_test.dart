@@ -116,7 +116,7 @@ void main() {
           theme: theme,
           arrangement: TableQrLayoutArrangement.values[theme.index % 3],
           logoBase64: base64Encode(jpgLogo),
-          wifiSsid: 'CoffeeLabs-5G',
+          wifiSsid: 'CaffeeLabs-5G',
           wifiPassword: 'v60',
           seats: List.generate(
             4,
@@ -306,8 +306,8 @@ void main() {
         'width_mm': 210,
         'height_mm': 297,
       });
-      expect(restored.cafeDisplayName, 'Coffee Labs Slow Bar');
-      expect(restored.cafeSlug, 'coffee-labs');
+      expect(restored.cafeDisplayName, 'Caffee Labs Slow Bar');
+      expect(restored.cafeSlug, 'caffee-labs');
       expect(restored.sizePreset, TableQrPrintSizePreset.a4Portrait);
       expect(restored.activeQrs, equals([TableQrKind.waiterCall, TableQrKind.googleReview]));
 

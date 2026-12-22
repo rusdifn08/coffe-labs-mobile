@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../../services/business_pos_api_service.dart';
 import '../../../theme/business_theme.dart';
+import '../../business_security/models/business_security_models.dart';
+import '../../business_security/services/business_security_service.dart';
 import '../providers/business_enterprise_provider.dart';
 import '../services/thermal_receipt_service.dart';
 
@@ -75,7 +77,7 @@ class ShiftSummaryScreen extends ConsumerWidget {
               final storeCfg = await BusinessPosApiService.fetchStoreConfig();
               final resolvedName = (storeCfg?.storeName.trim().isNotEmpty ?? false)
                   ? storeCfg!.storeName.trim()
-                  : 'Kedai Coffee Labs';
+                  : 'Kedai Caffee Labs';
               final report = ref
                   .read(businessEnterpriseProvider.notifier)
                   .buildOwnerReportText(resolvedName);
@@ -412,7 +414,14 @@ class ShiftSummaryScreen extends ConsumerWidget {
                         ),
                       );
 
-                      if (confirm == true) {
+                      if (confirm == true && context.mounted) {
+                        final verified =
+                            await BusinessSecurityService.guardScope(
+                          context,
+                          scope: SecurityScope.deleteData,
+                          actionLabel: 'Tutup & Reset Shift Kasir',
+                        );
+                        if (!verified || !context.mounted) return;
                         onResetShift();
                         if (context.mounted) {
                           Navigator.pop(context);

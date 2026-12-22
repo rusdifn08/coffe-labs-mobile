@@ -50,7 +50,7 @@ import '../services/kiosk_engine_service.dart';
 
 part 'app_router.g.dart';
 
-/// Konstanta jalur rute deklaratif aplikasi Coffee Labs.
+/// Konstanta jalur rute deklaratif aplikasi Caffee Labs.
 class AppRoutes {
   static const String splash = '/splash';
   static const String onboarding = '/onboarding';

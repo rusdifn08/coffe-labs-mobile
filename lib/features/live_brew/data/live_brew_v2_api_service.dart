@@ -35,12 +35,16 @@ class LiveBrewV2ApiService {
   final Dio _dio;
   LiveBrewV2ApiService(this._dio);
 
-  /// Normalizes any legacy/unhosted domain (`coffeelabs.com`, `coffeelabs.app`)
+  /// Normalizes any legacy/unhosted domain (`caffeelabs.com`, `caffeelabs.app`, `coffeelabs.com`, `coffeelabs.app`)
   /// returned by cached sessions to the live public web viewer URL.
   static String normalizePublicShareUrl(String rawUrl) {
     final trimmed = rawUrl.trim();
     if (trimmed.isEmpty) return '$publicWebBaseUrl/livebrew';
     return trimmed
+        .replaceFirst('https://caffeelabs.com', publicWebBaseUrl)
+        .replaceFirst('http://caffeelabs.com', publicWebBaseUrl)
+        .replaceFirst('https://caffeelabs.app', publicWebBaseUrl)
+        .replaceFirst('http://caffeelabs.app', publicWebBaseUrl)
         .replaceFirst('https://coffeelabs.com', publicWebBaseUrl)
         .replaceFirst('http://coffeelabs.com', publicWebBaseUrl)
         .replaceFirst('https://coffeelabs.app', publicWebBaseUrl)
@@ -51,12 +55,16 @@ class LiveBrewV2ApiService {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return const ParsedLiveBrewTarget();
 
-    // Support HTTPS URLs (brewingcoffee.vercel.app, coffeelabs.app, coffeelabs.com) and coffeelabs:// deep links
+    // Support HTTPS URLs (brewingcoffee.vercel.app, caffeelabs.app, coffeelabs.app) and caffeelabs:// / coffeelabs:// deep links
     final uri = Uri.tryParse(trimmed);
     if (uri != null &&
-        (uri.scheme == 'http' || uri.scheme == 'https' || uri.scheme == 'coffeelabs')) {
+        (uri.scheme == 'http' ||
+            uri.scheme == 'https' ||
+            uri.scheme == 'caffeelabs' ||
+            uri.scheme == 'coffeelabs')) {
       final segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-      if (uri.scheme == 'coffeelabs' && uri.host == 'livebrew') {
+      if ((uri.scheme == 'caffeelabs' || uri.scheme == 'coffeelabs') &&
+          uri.host == 'livebrew') {
         if (segs.length >= 2) {
           return ParsedLiveBrewTarget(
             cafeSlug: segs[0].toLowerCase(),

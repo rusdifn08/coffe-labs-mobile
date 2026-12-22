@@ -526,7 +526,7 @@ class _RadarMapCanvasState extends State<RadarMapCanvas> {
                   urlTemplate:
                       _basemapStyle.buildUrlTemplate(_customGoogleApiKey),
                   subdomains: _basemapStyle.subdomains,
-                  userAgentPackageName: 'Mozilla/5.0 (CoffeeLabs/3.0)',
+                  userAgentPackageName: 'Mozilla/5.0 (CaffeeLabs/3.0)',
                   tileProvider: CancellableNetworkTileProvider(),
                   maxNativeZoom: 19,
                 ),

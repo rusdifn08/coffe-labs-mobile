@@ -248,7 +248,7 @@ class PushDeepLinkPayload {
   }
 
   /// Normalisasi rute blueprint (/social/chat/room/..., /social/threads/...) agar
-  /// konsisten 100% dengan definisi GoRouter di Coffee Labs.
+  /// konsisten 100% dengan definisi GoRouter di Caffee Labs.
   static String normalizeDeepLinkPath(String rawPath) {
     final trimmed = rawPath.trim();
     if (trimmed.isEmpty) return '/notifications';

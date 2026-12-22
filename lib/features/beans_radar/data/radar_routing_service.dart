@@ -41,7 +41,7 @@ class RadarRoutingService {
               BaseOptions(
                 connectTimeout: const Duration(seconds: 7),
                 receiveTimeout: const Duration(seconds: 10),
-                headers: const {'User-Agent': 'CoffeeLabsRadar/3.0'},
+                headers: const {'User-Agent': 'CaffeeLabsRadar/3.0'},
               ),
             );
 

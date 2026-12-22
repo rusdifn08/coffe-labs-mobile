@@ -89,8 +89,8 @@ enum ToolkitGridDensity {
 enum ToolkitPresetId {
   standard(
     id: 'standard',
-    titleId: 'Standar Coffee Labs',
-    titleEn: 'Coffee Labs Default',
+    titleId: 'Standar Caffee Labs',
+    titleEn: 'Caffee Labs Default',
     descriptionId:
         'Urutan bawaan seimbang: Learning Brew, Ekosistem, Lab Ekstraksi, dan Sains Kopi.',
     descriptionEn:

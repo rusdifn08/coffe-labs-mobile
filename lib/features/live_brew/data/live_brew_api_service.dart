@@ -13,7 +13,7 @@ class LiveBrewApiService {
   final Dio _dio;
   LiveBrewApiService(this._dio);
 
-  static const String landingBaseUrl = 'https://coffeelabs.app';
+  static const String landingBaseUrl = 'https://caffeelabs.app';
 
   Future<(String wsBaseUrl, String? jwtToken)> resolveWsBaseAndToken() async {
     final base = await AuthAndRefreshInterceptor.resolveActiveBaseUrl();
@@ -57,11 +57,11 @@ class LiveBrewApiService {
       data: {
         'table_id': tableId,
         'pos_order_id': posOrderId,
-        'customer_display_name': customerName ?? 'Pelanggan Coffee Labs',
+        'customer_display_name': customerName ?? 'Pelanggan Caffee Labs',
         'recipe_title': recipe['title']?.toString() ?? 'V60 Live Brew',
         'brew_method': recipe['method']?.toString() ?? 'V60',
         'bean_name': recipe['beanName']?.toString() ?? 'Malabar Wine Reserve',
-        'roastery_name': recipe['roastery']?.toString() ?? 'Coffee Labs Slow Bar',
+        'roastery_name': recipe['roastery']?.toString() ?? 'Caffee Labs Slow Bar',
         'bean_origin': recipe['origin']?.toString() ?? 'Jawa Barat, 1500 MDPL',
         'bean_process': recipe['process']?.toString() ?? 'Wine Natural',
         'tasting_notes': notes,

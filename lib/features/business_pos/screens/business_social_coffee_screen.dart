@@ -41,7 +41,7 @@ class _BusinessSocialCoffeeScreenState
   List<SocialPost> _posts = [];
   bool _loadingFeed = true;
   bool _isPosting = false;
-  String _currentUsername = 'coffeelabs.app';
+  String _currentUsername = 'caffeelabs.app';
 
   final TextEditingController _composerCtrl = TextEditingController();
   final TextEditingController _badgeLabelCtrl = TextEditingController();
@@ -84,8 +84,8 @@ class _BusinessSocialCoffeeScreenState
     ),
     (
       id: 'coffee_labs_verified',
-      label: 'Coffee Labs Verified',
-      badge: 'Coffee Labs Verified',
+      label: 'Caffee Labs Verified',
+      badge: 'Caffee Labs Verified',
       accent: Color(0xFF1D4ED8),
     ),
   ];

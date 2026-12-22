@@ -200,7 +200,7 @@ void main() {
         await tester.tap(find.byKey(const Key('review_resolve_btn')));
         await tester.pumpAndSettle();
         expect(
-          find.textContaining('Target: Coffee Labs Slow Bar (ChIJTestCoffeeCafe88)'),
+          find.textContaining('Target: Caffee Labs Slow Bar (ChIJTestCoffeeCafe88)'),
           findsOneWidget,
         );
 

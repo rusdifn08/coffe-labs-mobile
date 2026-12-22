@@ -36,6 +36,7 @@ class BusinessHomeCardPref {
     'stock_opname',
     'display_kiosk',
     'table_qr_suite',
+    'google_review',
     'seller_hub',
     'social_coffee',
     'settings_staff',
@@ -51,6 +52,7 @@ class BusinessHomeCardPref {
       'stock_opname': 5,
       'display_kiosk': 0,
       'table_qr_suite': 1,
+      'google_review': 5,
       'seller_hub': 2,
       'social_coffee': 4,
       'settings_staff': 3,
@@ -242,8 +244,9 @@ class BusinessSocialProfileConfig {
         return 'Verified Roastery';
       case 'slow_bar_partner':
         return 'Slow Bar Partner';
+      case 'caffee_labs_verified':
       case 'coffee_labs_verified':
-        return 'Coffee Labs Verified';
+        return 'Caffee Labs Verified';
       case 'official_cafe':
       default:
         return 'Official Cafe';

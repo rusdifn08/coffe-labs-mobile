@@ -837,7 +837,7 @@ class _ActionTile extends StatelessWidget {
 }
 
 /// Compact one-tap paper size bar (`A4`, `A5`, `A6` + optional extended table/sticker sizes + orientation swap)
-/// shared across all 4 Coffee Labs QR studios so users can switch sizes rapidly.
+/// shared across all 4 Caffee Labs QR studios so users can switch sizes rapidly.
 class UnifiedQrQuickSizeStrip extends StatelessWidget {
   final UnifiedQrPrintConfig config;
   final ValueChanged<UnifiedQrSizePreset> onSelectPreset;
@@ -869,6 +869,8 @@ class UnifiedQrQuickSizeStrip extends StatelessWidget {
     final isA4 = _matchesPaper(config.widthMm, config.heightMm, 210.0, 297.0);
     final isA5 = _matchesPaper(config.widthMm, config.heightMm, 148.0, 210.0);
     final isA6 = _matchesPaper(config.widthMm, config.heightMm, 105.0, 148.0);
+    final isA6Card4PerA4 = _matchesPaper(config.widthMm, config.heightMm, 105.0, 148.0) &&
+        config.sizePreset == UnifiedQrSizePreset.a6Card4PerA4;
     final isSticker70 = _matchesPaper(config.widthMm, config.heightMm, 70.0, 70.0);
     final isCashier80x120 =
         _matchesPaper(config.widthMm, config.heightMm, 80.0, 120.0);
@@ -879,6 +881,7 @@ class UnifiedQrQuickSizeStrip extends StatelessWidget {
         (!isA4 &&
             !isA5 &&
             !isA6 &&
+            !isA6Card4PerA4 &&
             !isSticker70 &&
             !isCashier80x120 &&
             !isCr80 &&
@@ -984,12 +987,19 @@ class UnifiedQrQuickSizeStrip extends StatelessWidget {
           buildBtn(
             key: Key('${keyPrefix}a6'),
             label: 'A6',
-            active: isA6,
+            active: isA6 && !isA6Card4PerA4,
             onTap: () => onSelectPreset(
               landscape
                   ? UnifiedQrSizePreset.tentA6Landscape
                   : UnifiedQrSizePreset.tentA6,
             ),
+          ),
+          const SizedBox(width: 5),
+          buildBtn(
+            key: Key('${keyPrefix}a6_4per_a4'),
+            label: 'A6 4/A4',
+            active: isA6Card4PerA4,
+            onTap: () => onSelectPreset(UnifiedQrSizePreset.a6Card4PerA4),
           ),
           if (showExtendedPresets) ...[
             const SizedBox(width: 5),

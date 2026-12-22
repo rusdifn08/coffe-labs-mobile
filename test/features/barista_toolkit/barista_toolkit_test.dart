@@ -116,7 +116,7 @@ void main() {
       final vault = EncryptedEbookVaultService.instance;
       const testCode = 'CL-BOOK-UNIT-TEST';
       final cek = vault.deriveBundledTrialCek(testCode);
-      final fakePdf = Uint8List.fromList(utf8.encode('%PDF-1.7\n%CoffeeLabsVault\n'));
+      final fakePdf = Uint8List.fromList(utf8.encode('%PDF-1.7\n%CaffeeLabsVault\n'));
       final encrypted = await vault.encryptPayloadInIsolate(
         payload: fakePdf,
         cekBytes: cek,

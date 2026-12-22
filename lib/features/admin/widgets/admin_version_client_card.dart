@@ -311,7 +311,7 @@ class AdminVersionClientCard extends StatelessWidget {
                       if (!ok) {
                         setDialogState(() {
                           testing = false;
-                          feedback = 'Gagal: pastikan URL HTTPS valid & /api/health merespons Coffee Labs OK.';
+                          feedback = 'Gagal: pastikan URL HTTPS valid & /api/health merespons Caffee Labs OK.';
                         });
                         return;
                       }

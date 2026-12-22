@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../network/backend_endpoint_manager.dart';
 
-/// Pengelola aset media Object Storage / Multi-CDN untuk Coffee Labs.
+/// Pengelola aset media Object Storage / Multi-CDN untuk Caffee Labs.
 ///
 /// Aset media berat (gambar biji kopi, cover & portrait barista, logo roastery,
 /// ilustrasi metode seduh, dan musik lounge) di-offload keluar dari APK ke
@@ -58,6 +58,11 @@ class CloudAssetManager {
   static bool isCloudAsset(String rawPath) {
     final normalized = _normalizePath(rawPath);
     if (normalized.isEmpty) return false;
+    if ((normalized.startsWith('assets/images/roasteries/') ||
+            normalized.startsWith('assets/images/beans/')) &&
+        normalized.toLowerCase().endsWith('.webp')) {
+      return false;
+    }
     for (final prefix in offloadedPrefixes) {
       if (normalized.startsWith(prefix)) return true;
     }

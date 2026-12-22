@@ -262,7 +262,7 @@ class WaiterCallStickerWidget extends StatelessWidget {
                                   ),
                                   SizedBox(height: pad * 0.2),
                                   Text(
-                                    'Coffee Labs Instant Concierge',
+                                    'Caffee Labs Instant Concierge',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -332,7 +332,7 @@ class WaiterCallStickerWidget extends StatelessWidget {
                             ),
                             SizedBox(height: pad * 0.18),
                             Text(
-                              'Coffee Labs Instant Concierge',
+                              'Caffee Labs Instant Concierge',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -373,8 +373,8 @@ class WaiterCallQrExporter {
       bytes: capture.bytes,
       pixelWidth: capture.pixelWidth,
       pixelHeight: capture.pixelHeight,
-      fileName: 'CoffeeLabs_PanggilWaiters_$safeSlug',
-      albumName: 'Coffee Labs Studio',
+      fileName: 'CaffeeLabs_PanggilWaiters_$safeSlug',
+      albumName: 'Caffee Labs Studio',
     );
     if (saved.savedToGallery) {
       return 'PNG 300 DPI (${capture.pixelWidth}×${capture.pixelHeight} px) disimpan ke Galeri!';
@@ -438,7 +438,7 @@ class WaiterCallQrExporter {
             const WaiterStickerPrintSpec(
               seatLabel: 'Meja 01',
               zoneArea: 'Indoor',
-              callUrl: 'https://brewingcoffee.vercel.app/call/coffee-labs/meja-01',
+              callUrl: 'https://brewingcoffee.vercel.app/call/caffee-labs/meja-01',
             ),
           ]
         : specsFrom(seats);
@@ -630,7 +630,7 @@ class WaiterCallQrExporter {
                           ),
                           pw.SizedBox(height: pad * 0.2),
                           pw.Text(
-                            'Coffee Labs Instant Concierge',
+                            'Caffee Labs Instant Concierge',
                             style: pw.TextStyle(
                               fontSize: (unit * 0.042).clamp(6.0, 8.5),
                               color: pdfFg,
@@ -706,7 +706,7 @@ class WaiterCallQrExporter {
                     ),
                     pw.SizedBox(height: pad * 0.2),
                     pw.Text(
-                      'Coffee Labs Instant Concierge',
+                      'Caffee Labs Instant Concierge',
                       style: pw.TextStyle(
                         fontSize: (unit * 0.036).clamp(6.0, 8.5),
                         color: pdfFg,
@@ -753,7 +753,7 @@ class WaiterCallQrExporter {
     );
     await UnifiedQrExportService.printPdfBytes(
       bytes: bytes,
-      jobName: 'CoffeeLabs_PanggilWaiters_$cafeName',
+      jobName: 'CaffeeLabs_PanggilWaiters_$cafeName',
     );
   }
 
@@ -791,7 +791,7 @@ class WaiterCallQrExporter {
     );
     await UnifiedQrExportService.sharePdfBytes(
       bytes: bytes,
-      fileName: 'CoffeeLabs_PanggilWaiters_$cafeName',
+      fileName: 'CaffeeLabs_PanggilWaiters_$cafeName',
     );
   }
 

@@ -23,7 +23,7 @@ internal object QrisNotificationGatewayImpl : QrisNotificationGateway {
     override fun openNotificationAccessSettings(context: Context) {
         Toast.makeText(
             context,
-            "Bridge QRIS hanya tersedia di build Coffee Labs Merchant.",
+            "Bridge QRIS hanya tersedia di build Caffee Labs Merchant.",
             Toast.LENGTH_LONG,
         ).show()
     }

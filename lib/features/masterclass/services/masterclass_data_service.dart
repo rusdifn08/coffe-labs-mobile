@@ -233,7 +233,7 @@ class MasterclassDataService {
     );
 
     final recipeTitle = (recipe['title'] ?? 'Resep Spesialti').toString();
-    final brewer = (recipe['brewer'] ?? 'Coffee Labs Master Barista').toString();
+    final brewer = (recipe['brewer'] ?? 'Caffee Labs Master Barista').toString();
     final methodLabel = (recipe['method'] ?? family.label).toString();
     final num coffeeGrams = (recipe['coffeeWeightGrams'] is num) ? (recipe['coffeeWeightGrams'] as num) : 15;
     final int waterGrams = (recipe['totalWaterWeightGrams'] is num) ? (recipe['totalWaterWeightGrams'] as num).toInt() : 225;

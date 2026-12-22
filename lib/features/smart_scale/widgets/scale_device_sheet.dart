@@ -7,7 +7,7 @@ import '../../../services/language_service.dart';
 import '../../../services/smart_scale_service.dart';
 import '../../../theme/app_theme.dart';
 
-/// Coffee Labs bright-theme Bluetooth 5.2 Smart Scale scanner sheet.
+/// Caffee Labs bright-theme Bluetooth 5.2 Smart Scale scanner sheet.
 /// Scans exclusively for real physical BLE coffee scales — ZERO fake devices.
 class ScaleDeviceSheet extends StatelessWidget {
   final SmartScaleService scaleService;
@@ -330,7 +330,7 @@ class ScaleDeviceSheet extends StatelessWidget {
                       const SizedBox(height: 16),
                     ],
 
-                    // 2. Supported Hardware Catalog (TIMEMORE Dot + Coffee Labs Scale C3)
+                    // 2. Supported Hardware Catalog (TIMEMORE Dot + Caffee Labs Scale C3)
                     Text(
                       isEn
                           ? 'COMPATIBLE BLUETOOTH 5.2 SCALES'

@@ -22,7 +22,7 @@ void main() {
     }
   });
 
-  testWidgets('SplashScreen displays animated Coffee Labs logo and navigates cleanly', (tester) async {
+  testWidgets('SplashScreen displays animated Caffee Labs logo and navigates cleanly', (tester) async {
     SharedPreferences.setMockInitialValues({
       'coffeehub_user_name': 'Barista Test',
       'coffeehub_is_trial_mode': true,
@@ -60,7 +60,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 500));
 
-    expect(find.text('Coffee Labs'), findsOneWidget);
+    expect(find.text('Caffee Labs'), findsOneWidget);
     expect(find.text('MASTER YOUR BREW'), findsOneWidget);
     expect(find.text('SPECIALTY BREWING INTELLIGENCE'), findsOneWidget);
     expect(find.byType(CustomPaint), findsWidgets);
@@ -75,7 +75,7 @@ void main() {
     expect(navigatedRoute, AppRoutes.home);
   });
 
-  testWidgets('AuthHeader renders transparent Coffee Labs emblem', (tester) async {
+  testWidgets('AuthHeader renders transparent Caffee Labs emblem', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Scaffold(
@@ -84,7 +84,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Coffee Labs'), findsOneWidget);
+    expect(find.text('Caffee Labs'), findsOneWidget);
     final image = tester.widget<Image>(find.byType(Image));
     expect((image.image as AssetImage).assetName, 'assets/images/coffee_labs_emblem.png');
   });

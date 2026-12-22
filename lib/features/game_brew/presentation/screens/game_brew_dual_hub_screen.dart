@@ -9,7 +9,7 @@ import 'discipline_level_map_screen.dart';
 import 'latte_art_3d_stage_screen.dart';
 import 'manual_brew_3d_stage_screen.dart';
 
-/// Main Entry Hub for Coffee Labs Game Brew Studio 3D v2.0:
+/// Main Entry Hub for Caffee Labs Game Brew Studio 3D v2.0:
 /// - 2 Flagship Interactive 3D Discipline Cards:
 ///     1. Manual Brew 3D Simulator (10-Level Adventure Dasar -> Master WBrC + Technique Drills)
 ///     2. Latte Art 3D Simulator (10-Level Adventure Dasar -> Master WLAC + Pattern Drills)

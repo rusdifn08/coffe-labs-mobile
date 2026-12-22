@@ -252,7 +252,7 @@ class LocalPushOrchestrator {
     );
 
     const windows = WindowsInitializationSettings(
-      appName: 'Coffee Labs',
+      appName: 'Caffee Labs',
       appUserModelId: 'com.supernovalabs.coffeelabs',
       guid: 'd49b0314-ee7a-4626-bf79-97cdb8a991b8',
     );
@@ -510,7 +510,7 @@ class LocalPushOrchestrator {
     final StyleInformation styleInfo;
     if (isChat) {
       final senderName =
-          payload.title.trim().isEmpty ? 'Barista Coffee Labs' : payload.title.trim();
+          payload.title.trim().isEmpty ? 'Barista Caffee Labs' : payload.title.trim();
       final sender = Person(
         name: senderName,
         key: payload.actorId ?? senderName,
@@ -583,7 +583,7 @@ class LocalPushOrchestrator {
 
     await plugin.show(
       id: notifId,
-      title: payload.title.isEmpty ? 'Coffee Labs' : payload.title,
+      title: payload.title.isEmpty ? 'Caffee Labs' : payload.title,
       body: payload.body,
       notificationDetails: details,
       payload: payload.toJsonString(),

@@ -175,8 +175,8 @@ class _FakeBeansRadarRepository extends BeansRadarRepository {
       },
       phoneNumber: '0812-3456-7890',
       whatsappNumber: '6281234567890',
-      instagramHandle: 'coffeelabs.id',
-      websiteUrl: 'https://coffeelabs.id',
+      instagramHandle: 'caffeelabs.id',
+      websiteUrl: 'https://caffeelabs.id',
       isFavorite: false,
       linkedRoasteryLineups: const [],
     );

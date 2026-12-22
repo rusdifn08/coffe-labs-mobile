@@ -454,7 +454,7 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
             numericFallbackCode: '000001',
             brandedUrl:
                 'https://brewingcoffee.vercel.app/b/${branding.cafeSlug}/meja-01',
-            deepLinkUrl: 'coffeelabs://livebrew/${branding.cafeSlug}/meja-01',
+            deepLinkUrl: 'caffeelabs://livebrew/${branding.cafeSlug}/meja-01',
           );
     var exporting = false;
 
@@ -854,7 +854,7 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
           child: LiveBrewTierGateCard(
             title: 'Studio Barcode Meja & POS Sync ($tierLabel)',
             defaultDescription:
-                'Aktifkan Coffee Labs $tierLabel untuk membuat QR Meja kustom, mengatur pesanan meja secara live, cetak PDF Table Tent, & Printer Thermal.',
+                'Aktifkan Caffee Labs $tierLabel untuk membuat QR Meja kustom, mengatur pesanan meja secara live, cetak PDF Table Tent, & Printer Thermal.',
             requiredTierLabel: tierLabel,
             recommendedUpgradeTier: LiveBrewAccessConfig.recommendedUpgradeTier(
               lbCfg.tableQrStudioMinTier,
@@ -869,9 +869,9 @@ class _BusinessSeatStudioTabState extends ConsumerState<BusinessSeatStudioTab> {
     final branding = state.branding ??
         BusinessBrandingModel(
           storeId: '',
-          cafeSlug: _slugCtrl.text.isEmpty ? 'coffee-labs-bar' : _slugCtrl.text,
+          cafeSlug: _slugCtrl.text.isEmpty ? 'caffee-labs-bar' : _slugCtrl.text,
           cafeDisplayName:
-              _nameCtrl.text.isEmpty ? 'Coffee Labs Bar' : _nameCtrl.text,
+              _nameCtrl.text.isEmpty ? 'Caffee Labs Bar' : _nameCtrl.text,
         );
 
     return RefreshIndicator(

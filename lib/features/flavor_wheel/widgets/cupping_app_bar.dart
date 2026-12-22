@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../screens/brew_journal_screen.dart';
 import '../../../../theme/app_theme.dart';
 
-/// Clean Coffee Labs light-theme AppBar for SCA Cupping with crisp contrast
+/// Clean Caffee Labs light-theme AppBar for SCA Cupping with crisp contrast
 /// and zero overflow on narrow mobile screens.
 class CuppingAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onOpenBeanCatalog;

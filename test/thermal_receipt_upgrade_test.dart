@@ -29,7 +29,7 @@ void main() {
         tastingNotes: ['Balanced Sweetness', 'Clean Acidity', 'Aromatic Finish'],
       );
 
-      expect(text, contains('☕ COFFEE LABS ☕'));
+      expect(text, contains('☕ CAFFEE LABS ☕'));
       expect(text, contains('SPECIALTY COFFEE HUB'));
       expect(text, contains('================================'));
       expect(text, contains('No. Sesi'));

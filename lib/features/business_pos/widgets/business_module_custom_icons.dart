@@ -4,7 +4,7 @@ import '../../../theme/business_theme.dart';
 import '../models/business_enterprise_models.dart';
 
 /// Koleksi ikon vektor kustom bertema Specialty Coffee Minimalist-Modern
-/// untuk seluruh 10 modul di Mode Bisnis Coffee Labs.
+/// untuk seluruh 10 modul di Mode Bisnis Caffee Labs.
 ///
 /// Seluruh ikon digambar di grid koordinat 24x24 yang seragam dengan
 /// proporsi garis, radius sudut, dan gaya duotone yang konsisten.
@@ -430,6 +430,57 @@ class _BusinessModuleGlyphPainter extends CustomPainter {
           ..lineTo(17.2, 18.3)
           ..lineTo(19.6, 15.8);
         canvas.drawPath(sealChk, thinStroke);
+
+      case 'google_review':
+        // Google Review: Star badge + QR code pattern + speech bubble
+        // Star outline
+        final starPath = Path()
+          ..moveTo(12, 3.5)
+          ..lineTo(14, 8.5)
+          ..lineTo(19, 8.5)
+          ..lineTo(15, 11.5)
+          ..lineTo(16.5, 16.5)
+          ..lineTo(12, 13.5)
+          ..lineTo(7.5, 16.5)
+          ..lineTo(9, 11.5)
+          ..lineTo(5, 8.5)
+          ..lineTo(10, 8.5)
+          ..close();
+        canvas.drawPath(starPath, fill);
+        canvas.drawPath(starPath, stroke);
+
+        // QR finder squares (mini)
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(4.5, 3.5, 3.5, 3.5),
+            const Radius.circular(0.6),
+          ),
+          thinStroke,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(16, 3.5, 3.5, 3.5),
+            const Radius.circular(0.6),
+          ),
+          thinStroke,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            const Rect.fromLTWH(4.5, 17, 3.5, 3.5),
+            const Radius.circular(0.6),
+          ),
+          thinStroke,
+        );
+
+        // Google "G" hint at bottom
+        canvas.drawArc(
+          const Rect.fromLTWH(9, 17.5, 6, 6),
+          -math.pi * 0.1,
+          math.pi * 1.8,
+          false,
+          thinStroke,
+        );
+        canvas.drawLine(const Offset(12.5, 21.5), const Offset(15.5, 21.5), thinStroke);
 
       case 'settings_staff':
       default:

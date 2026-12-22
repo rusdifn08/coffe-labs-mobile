@@ -271,7 +271,7 @@ class _AllInOneTableQrStudioScreenState
                       );
                       await TableQrSuitePdfExporter.sharePdf(
                         bytes,
-                        'CoffeeLabs_3in1_Batch_${cfg.seats.length}_Meja.pdf',
+                        'CaffeeLabs_3in1_Batch_${cfg.seats.length}_Meja.pdf',
                       );
                     },
                   );
@@ -297,7 +297,7 @@ class _AllInOneTableQrStudioScreenState
                       );
                       await TableQrSuitePdfExporter.sharePdf(
                         bytes,
-                        'CoffeeLabs_3in1_Sheet_A4.pdf',
+                        'CaffeeLabs_3in1_Sheet_A4.pdf',
                       );
                     },
                   );
@@ -322,7 +322,7 @@ class _AllInOneTableQrStudioScreenState
                       );
                       await TableQrSuitePdfExporter.sharePdf(
                         bytes,
-                        'CoffeeLabs_3in1_Sheet_A3Plus.pdf',
+                        'CaffeeLabs_3in1_Sheet_A3Plus.pdf',
                       );
                     },
                   );
@@ -782,6 +782,8 @@ class _AllInOneTableQrStudioScreenState
       UnifiedQrSizePreset.tentA6 => TableQrPrintSizePreset.tentA6Portrait,
       UnifiedQrSizePreset.tentA6Landscape =>
         TableQrPrintSizePreset.tentA6Landscape,
+      UnifiedQrSizePreset.a6Card4PerA4 =>
+        TableQrPrintSizePreset.a6Card4PerA4,
       _ => TableQrPrintSizePreset.custom,
     };
   }

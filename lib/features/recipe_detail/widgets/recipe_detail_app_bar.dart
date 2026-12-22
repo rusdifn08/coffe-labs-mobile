@@ -124,7 +124,7 @@ class RecipeDetailAppBar extends StatelessWidget {
             ),
             child: IconButton(
               padding: EdgeInsets.zero,
-              tooltip: 'Bagikan Resep ke Sosmed & Coffee Labs Web',
+              tooltip: 'Bagikan Resep ke Sosmed & Caffee Labs Web',
               icon: const Icon(CupertinoIcons.share, color: Colors.white, size: 18),
               onPressed: () => RecipeShareSheet.show(context, scaledRecipe),
             ),

@@ -202,7 +202,7 @@ class LmsCourseModel {
         slug: j['slug']?.toString() ?? '',
         title: j['title']?.toString() ?? '',
         subtitle: j['subtitle']?.toString() ?? '',
-        instructorName: j['instructor_name']?.toString() ?? 'Coffee Labs Faculty',
+        instructorName: j['instructor_name']?.toString() ?? 'Caffee Labs Faculty',
         difficulty: j['difficulty']?.toString() ?? 'NOVICE',
         requiredTier: j['required_tier']?.toString() ?? 'Trial',
         isUnlocked: j['is_unlocked'] != false,

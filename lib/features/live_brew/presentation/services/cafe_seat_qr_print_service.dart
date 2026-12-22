@@ -299,8 +299,8 @@ class CafeSeatQrPrintService {
       bytes: capture.bytes,
       pixelWidth: capture.pixelWidth,
       pixelHeight: capture.pixelHeight,
-      fileName: 'CoffeeLabs_LiveBrew_$safeSlug',
-      albumName: 'Coffee Labs Live Brew',
+      fileName: 'CaffeeLabs_LiveBrew_$safeSlug',
+      albumName: 'Caffee Labs Live Brew',
     );
     if (saved.savedToGallery) {
       return 'PNG 300 DPI (${capture.pixelWidth}×${capture.pixelHeight} px) disimpan ke Galeri!';
@@ -417,7 +417,7 @@ class CafeSeatQrPrintService {
               capacityPersons: 2,
               numericFallbackCode: '000001',
               brandedUrl: 'https://brewingcoffee.vercel.app/b/${branding.cafeSlug}/meja-01',
-              deepLinkUrl: 'coffeelabs://livebrew/${branding.cafeSlug}/meja-01',
+              deepLinkUrl: 'caffeelabs://livebrew/${branding.cafeSlug}/meja-01',
             ),
           ]
         : seats;

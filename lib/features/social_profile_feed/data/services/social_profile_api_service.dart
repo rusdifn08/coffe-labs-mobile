@@ -244,7 +244,7 @@ class SocialProfileApiService {
     }
   }
 
-  /// Pencarian instan di RAM L1 terhadap seluruh akun Coffee Labs yang sudah pernah dimuat.
+  /// Pencarian instan di RAM L1 terhadap seluruh akun Caffee Labs yang sudah pernah dimuat.
   List<ProfileDirectoryEntry> searchCachedProfiles(String? rawQuery) {
     if (_knownProfilesById.isEmpty) return const [];
     return sortAndRankProfiles(_knownProfilesById.values, rawQuery);

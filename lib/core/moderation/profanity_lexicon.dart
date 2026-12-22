@@ -1,4 +1,4 @@
-/// Leksikon moderasi kata kasar multibahasa Coffee Labs (15+ bahasa + anti-spam judi online).
+/// Leksikon moderasi kata kasar multibahasa Caffee Labs (15+ bahasa + anti-spam judi online).
 ///
 /// Terbagi menjadi 4 lapisan presisi tinggi agar 0% false positive pada kosakata kopi:
 /// 1. `severeSubstringTerms`: umpatan/kata kasar tegas (Latin & non-Latin: Hanzi, Hangul, Kana,

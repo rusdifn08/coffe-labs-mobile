@@ -1,8 +1,8 @@
-# ☕ Coffee Labs Mobile (`coffee_hub_mobile`)
+# ☕ Caffee Labs Mobile (`coffee_hub_mobile`)
 
 <div align="center">
 
-![Coffee Labs Banner](https://raw.githubusercontent.com/rusdifn08/coffe-labs-mobile/main/assets/images/logo.png)
+![Caffee Labs Banner](https://raw.githubusercontent.com/rusdifn08/coffe-labs-mobile/main/assets/images/logo.png)
 
 **The Ultimate Precision Specialty Coffee Platform & Cognitive Brewing Companion**  
 *Seduh Kopi Presisi, Standar Barista Juara Dunia.*
@@ -37,7 +37,7 @@
 
 ## 📖 Ringkasan Proyek (Overview)
 
-**Coffee Labs Mobile** adalah ekosistem aplikasi *mobile specialty coffee* terlengkap yang dirancang untuk barista profesional, pemilik kedai kopi (slow bar & specialty roastery), dan antusias seduh rumahan (*home brewer*). 
+**Caffee Labs Mobile** adalah ekosistem aplikasi *mobile specialty coffee* terlengkap yang dirancang untuk barista profesional, pemilik kedai kopi (slow bar & specialty roastery), dan antusias seduh rumahan (*home brewer*). 
 
 Aplikasi ini menggabungkan sains ekstraksi kopi presisi (*SCA Golden Cup Standard*), kecerdasan buatan visi komputer (*Cognitive Sommelier AI & OCR*), kontrol hardware *Internet of Things* (IoT Bluetooth Scale & Thermal ESC/POS Printer), serta platform sosial komunitas dan sistem POS bisnis roastery dalam satu pengalaman mobile yang elegan dan modern.
 
@@ -268,7 +268,7 @@ Modul `business_pos` mendukung pencetakan langsung struk barista:
 * Format struk *Slow Bar Log*:
   ```text
   ================================
-            COFFEE LABS           
+            CAFFEE LABS           
        SLOW BAR EXTRACTION LOG    
   ================================
   Tanggal  : 23 Okt 2026 10:15
@@ -283,7 +283,7 @@ Modul `business_pos` mendukung pencetakan langsung struk barista:
   Yield    : 20.70% (Gold Cup Standard)
   Notes    : Winey, Dark Cherry, Rum
   ================================
-    Master Your Brew with CoffeeLabs
+    Master Your Brew with CaffeeLabs
   ```
 
 ---
@@ -427,7 +427,7 @@ Yang dinilai bukan niat, tapi apa yang **bisa** dilakukan aplikasi.
 ### Verifikasi mandiri sebelum rilis
 
 ```bash
-# 1. Sertifikat harus "Coffe Labs", BUKAN "Android Debug"
+# 1. Sertifikat harus "Caffee Labs" / "Coffe Labs", BUKAN "Android Debug"
 apksigner verify --print-certs build/app/outputs/flutter-apk/app-store-arm64-v8a-release.apk
 
 # 2. Tiga permission berisiko harus TIDAK muncul
@@ -475,7 +475,7 @@ shorebird patch ios
 
 ## 📄 Lisensi & Hak Cipta
 
-Hak Cipta © 2026 **Coffee Labs**. Seluruh hak cipta dilindungi undang-undang (*All Rights Reserved*).  
+Hak Cipta © 2026 **Caffee Labs**. Seluruh hak cipta dilindungi undang-undang (*All Rights Reserved*).  
 Dikembangkan dengan penuh dedikasi untuk memajukan industri kopi spesialti Indonesia dan dunia.
 
 Dikelola dan dipelihara oleh: **[@rusdifn08](https://github.com/rusdifn08)**  

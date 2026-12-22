@@ -486,7 +486,7 @@ class _ThermalReceiptSheetState extends State<ThermalReceiptSheet> {
     final title = widget.recipe['title']?.toString() ?? 'Specialty Brew';
     final author = _settings.baristaName.isNotEmpty
         ? _settings.baristaName
-        : (widget.recipe['author']?.toString() ?? 'Coffee Labs Barista');
+        : (widget.recipe['author']?.toString() ?? 'Caffee Labs Barista');
     final method = widget.recipe['method']?.toString() ?? 'V60 Pour Over';
     final coffeeWeight = widget.recipe['coffeeWeightGrams'] ?? 15;
     final waterWeight = widget.recipe['totalWaterWeightGrams'] ?? 225;

@@ -36,7 +36,7 @@ enum FeatureLockStatus {
     }
   }
 
-  /// Warna teks utama, badge & ikon sesuai matriks arsitektur Coffee Labs.
+  /// Warna teks utama, badge & ikon sesuai matriks arsitektur Caffee Labs.
   Color get accentTextColor {
     switch (this) {
       case FeatureLockStatus.unlocked:
@@ -122,7 +122,7 @@ enum FeatureLockStatus {
       case FeatureLockStatus.maintenance:
         return 'Fitur sedang dalam pemeliharaan terjadwal oleh Admin. Silakan coba kembali sesaat lagi.';
       case FeatureLockStatus.comingSoon:
-        return 'Fitur baru ini sedang disiapkan tim Coffee Labs dan akan segera meluncur untuk Anda.';
+        return 'Fitur baru ini sedang disiapkan tim Caffee Labs dan akan segera meluncur untuk Anda.';
       case FeatureLockStatus.updated:
         return 'Pembaruan versi terbaru sedang diterapkan agar pengalaman menyeduh makin optimal.';
     }
@@ -736,7 +736,7 @@ class SystemControlSnapshot {
     DynamicPlanPricingItem(
       planCode: 'PRO_LIFETIME',
       targetTier: 'pro',
-      displayName: 'Coffee Labs Pro Lifetime',
+      displayName: 'Caffee Labs Pro Lifetime',
       durationDays: 36500,
       basePriceIdr: 99000,
       originalPriceIdr: 490000,
@@ -747,7 +747,7 @@ class SystemControlSnapshot {
     DynamicPlanPricingItem(
       planCode: 'BUSINESS_LIFETIME',
       targetTier: 'business',
-      displayName: 'Coffee Labs Business Lifetime',
+      displayName: 'Caffee Labs Business Lifetime',
       durationDays: 36500,
       basePriceIdr: 249000,
       originalPriceIdr: 1490000,

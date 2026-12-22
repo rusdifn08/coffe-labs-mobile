@@ -18,8 +18,8 @@ if (-not $cleanPrimary.StartsWith("https://")) {
 if (-not $SkipHealthCheck) {
   Write-Host "Menguji kesehatan server baru: $cleanPrimary/api/health ..." -ForegroundColor Cyan
   $health = Invoke-RestMethod -Uri "$cleanPrimary/api/health" -TimeoutSec 10
-  if ($health.status -ne "ok" -or -not ($health.app -match "Coffee Labs")) {
-    throw "Server $cleanPrimary belum merespons Coffee Labs /api/health OK. Migrasi dibatalkan agar user tetap aman!"
+  if ($health.status -ne "ok" -or -not ($health.app -match "Caffee Labs|Coffee Labs")) {
+    throw "Server $cleanPrimary belum merespons Caffee Labs /api/health OK. Migrasi dibatalkan agar user tetap aman!"
   }
   Write-Host "OK: Server baru sehat ($($health.app), db_ok=$($health.db_ok))" -ForegroundColor Green
 }

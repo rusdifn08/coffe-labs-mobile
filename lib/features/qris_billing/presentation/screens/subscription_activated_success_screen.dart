@@ -95,7 +95,7 @@ class _SubscriptionActivatedSuccessScreenState
   Widget build(BuildContext context) {
     final isBusiness = widget.newTier.toLowerCase() == 'business';
     final tierTitle =
-        isBusiness ? 'Coffee Labs Business' : 'Coffee Labs Pro';
+        isBusiness ? 'Caffee Labs Business' : 'Caffee Labs Pro';
     final expLabel = widget.isLifetime
         ? 'Aktif Penuh (Sekali Bayar)'
         : (widget.expiresAt != null
@@ -210,7 +210,7 @@ class _SubscriptionActivatedSuccessScreenState
                       const SizedBox(height: 8),
                       Text(
                         isBusiness
-                            ? 'Seluruh fitur Coffee Labs Pro + Business Roastery Studio, POS Kasir, Kiosk AMOLED AOD, dan Studio QR Meja/Kursi Live Brew 2.0 langsung terbuka!'
+                            ? 'Seluruh fitur Caffee Labs Pro + Business Roastery Studio, POS Kasir, Kiosk AMOLED AOD, dan Studio QR Meja/Kursi Live Brew 2.0 langsung terbuka!'
                             : 'Seluruh 500+ resep juara dunia, seduh tanpa batas, Toolkit Barista, Pustaka E-Book DRM, Akademi LMS, dan AI Bean Scanner kini langsung terbuka!',
                         textAlign: TextAlign.center,
                         style: const TextStyle(

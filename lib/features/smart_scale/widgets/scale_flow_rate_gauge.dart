@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../models/smart_scale_model.dart';
 import '../../../theme/app_theme.dart';
 
-/// Coffee Labs bright-theme mode-aware Flow Rate meter (g/s).
+/// Caffee Labs bright-theme mode-aware Flow Rate meter (g/s).
 class ScaleFlowRateGauge extends StatelessWidget {
   final double flowRate;
   final ScaleBrewMode mode;

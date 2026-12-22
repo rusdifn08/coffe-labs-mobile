@@ -248,7 +248,7 @@ class SellerStoreProfile {
     this.defaultPreorderDays = 0,
     this.chatAutoReplyEnabled = true,
     this.chatAutoReplyMessage =
-        'Halo! Terima kasih sudah menghubungi toko kami di Coffee Labs.',
+        'Halo! Terima kasih sudah menghubungi toko kami di Caffee Labs.',
     this.payoutBankName,
     this.payoutAccountNumber,
     this.payoutAccountHolder,
@@ -323,7 +323,7 @@ class SellerStoreProfile {
     return SellerStoreProfile(
       id: (j['id'] ?? '').toString(),
       storeSlug: (j['store_slug'] ?? '').toString(),
-      storeName: (j['store_name'] ?? 'Toko Coffee Labs').toString(),
+      storeName: (j['store_name'] ?? 'Toko Caffee Labs').toString(),
       storeDescription: (j['store_description'] ?? '').toString(),
       logoUrl: (j['logo_url'] ?? '').toString(),
       logoPublicId: j['logo_cloudinary_public_id']?.toString(),

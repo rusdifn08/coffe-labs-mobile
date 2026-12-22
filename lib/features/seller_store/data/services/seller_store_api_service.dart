@@ -149,7 +149,7 @@ class SellerStoreApiService {
       'folder': folder,
       'file': MultipartFile.fromBytes(
         media.webpBytes,
-        filename: 'coffeelabs_${budget.apiKind}.webp',
+        filename: 'caffeelabs_${budget.apiKind}.webp',
       ),
     });
 

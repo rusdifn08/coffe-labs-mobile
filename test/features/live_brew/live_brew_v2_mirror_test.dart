@@ -29,8 +29,8 @@ LiveSessionMirrorSnapshot _sampleSnapshot({
   return LiveSessionMirrorSnapshot(
     sessionId: 'sess-real-001',
     shareCode: '8492019384726',
-    shareUrl: 'https://coffeelabs.com/livebrew/kopi-senja/meja-04',
-    deepLinkUrl: 'coffeelabs://livebrew/kopi-senja/meja-04',
+    shareUrl: 'https://caffeelabs.com/livebrew/kopi-senja/meja-04',
+    deepLinkUrl: 'caffeelabs://livebrew/kopi-senja/meja-04',
     isBusinessSession: true,
     storeId: 'store-001',
     seatId: 'seat-004',
@@ -148,7 +148,7 @@ void main() {
       expect(t1.shareCode, '7123456789012');
 
       final t2 = LiveBrewV2ApiService.parseUserInputOrUrl(
-        'https://coffeelabs.com/livebrew/kopi-senja/meja-04',
+        'https://caffeelabs.com/livebrew/kopi-senja/meja-04',
       );
       expect(t2.isBrandedSeat, isTrue);
       expect(t2.cafeSlug, 'kopi-senja');
@@ -161,11 +161,18 @@ void main() {
       expect(t3.seatSlug, 'kursi-bar-02');
 
       final t4 = LiveBrewV2ApiService.parseUserInputOrUrl(
-        'coffeelabs://livebrew/kopi-senja/meja-01',
+        'caffeelabs://livebrew/kopi-senja/meja-01',
       );
       expect(t4.isBrandedSeat, isTrue);
       expect(t4.cafeSlug, 'kopi-senja');
       expect(t4.seatSlug, 'meja-01');
+
+      final t4Legacy = LiveBrewV2ApiService.parseUserInputOrUrl(
+        'coffeelabs://livebrew/kopi-senja/meja-01',
+      );
+      expect(t4Legacy.isBrandedSeat, isTrue);
+      expect(t4Legacy.cafeSlug, 'kopi-senja');
+      expect(t4Legacy.seatSlug, 'meja-01');
 
       final t5 = LiveBrewV2ApiService.parseUserInputOrUrl(
         'https://brewingcoffee.vercel.app/livebrew/3456789012345',
@@ -174,6 +181,12 @@ void main() {
       expect(t5.isBrandedSeat, isFalse);
       expect(t5.shareCode, '3456789012345');
 
+      expect(
+        LiveBrewV2ApiService.normalizePublicShareUrl(
+          'https://caffeelabs.com/livebrew/kopi-senja/meja-01',
+        ),
+        'https://brewingcoffee.vercel.app/livebrew/kopi-senja/meja-01',
+      );
       expect(
         LiveBrewV2ApiService.normalizePublicShareUrl(
           'https://coffeelabs.com/livebrew/kopi-senja/meja-01',
@@ -218,8 +231,8 @@ void main() {
           zoneArea: 'Lantai 1',
           capacityPersons: 2,
           numericFallbackCode: '7000000000001',
-          brandedUrl: 'https://coffeelabs.com/livebrew/kopi-senja/meja-01',
-          deepLinkUrl: 'coffeelabs://livebrew/kopi-senja/meja-01',
+          brandedUrl: 'https://caffeelabs.com/livebrew/kopi-senja/meja-01',
+          deepLinkUrl: 'caffeelabs://livebrew/kopi-senja/meja-01',
         ),
         CafeSeatModel(
           id: 's2',
@@ -230,8 +243,8 @@ void main() {
           zoneArea: 'Slow Bar',
           capacityPersons: 1,
           numericFallbackCode: '7000000000002',
-          brandedUrl: 'https://coffeelabs.com/livebrew/kopi-senja/kursi-bar-02',
-          deepLinkUrl: 'coffeelabs://livebrew/kopi-senja/kursi-bar-02',
+          brandedUrl: 'https://caffeelabs.com/livebrew/kopi-senja/kursi-bar-02',
+          deepLinkUrl: 'caffeelabs://livebrew/kopi-senja/kursi-bar-02',
         ),
       ];
 
@@ -265,7 +278,7 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 120));
 
-      // Verify Bright Coffee Labs AppBar
+      // Verify Bright Caffee Labs AppBar
       final appBar = tester.widget<AppBar>(find.byType(AppBar));
       expect(appBar.backgroundColor, AppTheme.bgCream);
       expect(appBar.foregroundColor, AppTheme.textDark);
@@ -322,8 +335,8 @@ void main() {
           zoneArea: 'Slow Bar',
           capacityPersons: 2,
           numericFallbackCode: '7000000000004',
-          brandedUrl: 'https://coffeelabs.com/livebrew/kopi-senja/meja-04',
-          deepLinkUrl: 'coffeelabs://livebrew/kopi-senja/meja-04',
+          brandedUrl: 'https://caffeelabs.com/livebrew/kopi-senja/meja-04',
+          deepLinkUrl: 'caffeelabs://livebrew/kopi-senja/meja-04',
         ),
         posOrderProgress: const PosOrderProgressModel(
           posOrderNumber: '#POS-204',
@@ -395,7 +408,7 @@ void main() {
             capacityPersons: 2,
             numericFallbackCode: '7000000000001',
             brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-senja/meja-01',
-            deepLinkUrl: 'coffeelabs://livebrew/kopi-senja/meja-01',
+            deepLinkUrl: 'caffeelabs://livebrew/kopi-senja/meja-01',
             activeItemsCount: 1,
           ),
           CafeSeatModel(
@@ -408,7 +421,7 @@ void main() {
             capacityPersons: 1,
             numericFallbackCode: '7000000000002',
             brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-senja/kursi-bar-02',
-            deepLinkUrl: 'coffeelabs://livebrew/kopi-senja/kursi-bar-02',
+            deepLinkUrl: 'caffeelabs://livebrew/kopi-senja/kursi-bar-02',
           ),
         ],
       );
@@ -448,7 +461,7 @@ void main() {
             capacityPersons: 2,
             numericFallbackCode: '7000000000001',
             brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-senja/meja-01',
-            deepLinkUrl: 'coffeelabs://livebrew/kopi-senja/meja-01',
+            deepLinkUrl: 'caffeelabs://livebrew/kopi-senja/meja-01',
             activeItemsCount: 1,
           ),
           CafeSeatModel(
@@ -461,7 +474,7 @@ void main() {
             capacityPersons: 1,
             numericFallbackCode: '7000000000002',
             brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-senja/kursi-bar-02',
-            deepLinkUrl: 'coffeelabs://livebrew/kopi-senja/kursi-bar-02',
+            deepLinkUrl: 'caffeelabs://livebrew/kopi-senja/kursi-bar-02',
           ),
         ],
       );

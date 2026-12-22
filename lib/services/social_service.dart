@@ -218,7 +218,7 @@ class SocialService {
             category: 'Moderasi Komunitas',
             userMessage: _extractServerMessage(
               res.body,
-              'Postingan ditolak oleh sistem moderasi bahasa Coffee Labs.',
+              'Postingan ditolak oleh sistem moderasi bahasa Caffee Labs.',
             ),
             banStatus: banStatus,
           ),
@@ -629,7 +629,7 @@ class SocialService {
             category: 'Moderasi Komunitas',
             userMessage: _extractServerMessage(
               res.body,
-              'Komentar ditolak oleh sistem moderasi bahasa Coffee Labs.',
+              'Komentar ditolak oleh sistem moderasi bahasa Caffee Labs.',
             ),
             banStatus: banStatus,
           ),

@@ -164,7 +164,7 @@ class _AdminControlPanelScreenState
               : FeatureLockStatus.unlocked,
           lockTitle: shouldLock ? 'Maintenance Sistem Terjadwal' : '',
           lockMessage: shouldLock
-              ? 'Tim Coffee Labs sedang melakukan pemeliharaan sistem menyeluruh.'
+              ? 'Tim Caffee Labs sedang melakukan pemeliharaan sistem menyeluruh.'
               : '',
         );
     if (!mounted) return;

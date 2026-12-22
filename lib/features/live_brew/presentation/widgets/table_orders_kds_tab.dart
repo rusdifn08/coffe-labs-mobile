@@ -91,7 +91,7 @@ class _TableOrdersKdsTabState extends ConsumerState<TableOrdersKdsTab> {
           child: LiveBrewTierGateCard(
             title: 'Manajemen Pesanan Meja ($tierLabel)',
             defaultDescription:
-                'Kelola status masakan dapur, minuman bar, & estimasi waktu tunggu per meja secara live dengan paket Coffee Labs $tierLabel.',
+                'Kelola status masakan dapur, minuman bar, & estimasi waktu tunggu per meja secara live dengan paket Caffee Labs $tierLabel.',
             requiredTierLabel: tierLabel,
             recommendedUpgradeTier: LiveBrewAccessConfig.recommendedUpgradeTier(
               lbCfg.tableQrStudioMinTier,

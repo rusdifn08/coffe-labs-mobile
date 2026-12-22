@@ -7,7 +7,7 @@ import 'package:coffee_hub_mobile/features/brew/timer/widgets/brew_spec_header_b
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Capture Pixel-Perfect Coffee Labs Mobile Brew Screen', (WidgetTester tester) async {
+  testWidgets('Capture Pixel-Perfect Caffee Labs Mobile Brew Screen', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2340);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.resetPhysicalSize);
@@ -76,7 +76,7 @@ void main() {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Coffee Labs Brew Timer',
+                  'Caffee Labs Brew Timer',
                   style: TextStyle(
                     color: Color(0xFF332B25),
                     fontSize: 18,

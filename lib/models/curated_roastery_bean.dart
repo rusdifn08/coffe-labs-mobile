@@ -86,36 +86,20 @@ class CuratedRoasteryBean {
         .where((s) => s.isNotEmpty)
         .toList();
 
-    // 1. Roastery Logo: Exact match for this roastery's own brand ID
-    final String logo = 'assets/images/roasteries/${roastery.id}.png';
+    // 1. Roastery Logo: Gunakan logo terkompresi lokal/terverifikasi milik roastery ini
+    final String logo = roastery.imageUrl.startsWith('assets/images/roasteries/')
+        ? roastery.imageUrl
+        : 'assets/images/roasteries/${roastery.id}.webp';
 
-    // 2. Packaging Image: Generate slug for exact bean match
+    // 2. Packaging Image: Gunakan bagImageUrl terverifikasi atau slug WebP kanonis
     final slug = item.name
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
         .replaceAll(RegExp(r'^_+|_+$'), '');
 
-    String pack = 'assets/images/beans/${roastery.id}_$slug.jpg';
-
-    // Check if official marketplace packaging photo exists
-    final rId = roastery.id;
-    if (rId == 'indibro_sutoyo_mknd') {
-      if (slug.contains('kintamani')) {
-        pack = 'assets/images/beans/mknd_bali_kintamani.jpg';
-      } else if (slug.contains('excelsa')) {
-        pack = 'assets/images/beans/mknd_kopi_excelsa.jpg';
-      } else if (slug.contains('toraja') || slug.contains('sapan')) {
-        pack = 'assets/images/beans/mknd_toraja_sapan.jpg';
-      }
-    } else if (rId == 'fugol_coffee') {
-      if (slug.contains('roast_a') || slug.contains('filter_a')) {
-        pack = 'assets/images/beans/fugol_sample_a.jpg';
-      } else if (slug.contains('roast_b') || slug.contains('filter_b')) {
-        pack = 'assets/images/beans/fugol_sample_b.jpg';
-      } else if (slug.contains('kamojang')) {
-        pack = 'assets/images/beans/kamojang_classico.jpg';
-      }
-    }
+    final String pack = (item.bagImageUrl != null && item.bagImageUrl!.trim().isNotEmpty)
+        ? item.bagImageUrl!
+        : 'assets/images/beans/${roastery.id}_$slug.webp';
 
     BeanDripper dripper = BeanDripper.v60;
     String opinion;

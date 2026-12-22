@@ -10,7 +10,6 @@ import '../features/gamification/models/coffee_level.dart';
 import '../features/gamification/services/gamification_service.dart';
 import '../features/gamification/widgets/level_roadmap_modal.dart';
 import '../features/recipes/controllers/recipe_list_controller.dart';
-import '../features/home/widgets/home_admin_quick_bar.dart';
 import '../features/home/widgets/home_quick_access_section.dart';
 import '../features/home/widgets/home_brew_methods_section.dart';
 import '../features/home/widgets/home_bean_recommender_banner.dart';
@@ -30,7 +29,7 @@ import '../utils/barista_utils.dart';
 import '../widgets/home_header_profile_row.dart';
 import 'brew_methods_screen.dart';
 
-/// Halaman Beranda Coffee Labs yang terintegrasi penuh dengan Riverpod ConsumerStatefulWidget.
+/// Halaman Beranda Caffee Labs yang terintegrasi penuh dengan Riverpod ConsumerStatefulWidget.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -40,7 +39,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _showBrewMethods = false;
-  bool _isAdmin = false;
   String _userName = 'Barista';
   String? _userImagePath;
   List<Map<String, dynamic>> _baristas = [];
@@ -83,7 +81,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ProfileService.getUserImagePath(),
       ApiService.getUniqueBaristas(),
       GamificationService.instance.getStats(),
-      AuthService.isAdmin(),
     ]);
     if (!mounted) return;
     setState(() {
@@ -91,7 +88,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _userImagePath = results[1] as String?;
       _baristas = results[2] as List<Map<String, dynamic>>;
       _gamificationStats = results[3] as GamificationStats;
-      _isAdmin = results[4] as bool;
       _lastBaristasRef = null;
     });
   }
@@ -220,10 +216,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
                   // Quick Access Section (Social, Live Brew, Beans Radar)
                   HomeQuickAccessSection(isEn: isEn),
-                  if (_isAdmin) ...[
-                    const SizedBox(height: 14),
-                    HomeAdminQuickBar(isEn: isEn),
-                  ],
                   const SizedBox(height: 20),
 
                   // Brew Methods Section (Disusun berdasarkan frekuensi seduh user)

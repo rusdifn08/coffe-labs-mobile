@@ -157,7 +157,7 @@ void main() {
     final businessUser = AuthUser.fromJson({
       'id': 'uuid-biz-1',
       'username': 'bisnis123',
-      'full_name': 'Coffee Labs Business Demo',
+      'full_name': 'Caffee Labs Business Demo',
       'role': 'user',
       'status': 'approved',
       'tier': 'business',
@@ -238,13 +238,13 @@ void main() {
       'latest_build_number': 10,
       'is_force_update': true,
       'release_notes': 'Pembaruan native arsitektur besar.',
-      'download_url': 'https://coffee-labs.id/download',
+      'download_url': 'https://caffeelabs.id/download',
     });
     expect(forceStore.isUpToDate, isFalse);
     expect(forceStore.isShorebirdPatch, isFalse);
     expect(forceStore.isStoreUpdate, isTrue);
     expect(forceStore.isForceUpdate, isTrue);
-    expect(forceStore.downloadUrl, equals('https://coffee-labs.id/download'));
+    expect(forceStore.downloadUrl, equals('https://caffeelabs.id/download'));
   });
 
   test('AppUpdateService Shorebird graceful fallback in test/debug environment', () {

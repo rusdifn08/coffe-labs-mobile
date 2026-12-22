@@ -9,12 +9,14 @@ import '../core/router/app_router.dart';
 import '../features/auth/controllers/auth_controller.dart';
 import '../features/brew/controllers/brew_history_controller.dart';
 import '../features/recipes/controllers/recipe_list_controller.dart';
+import '../models/business_pos_models.dart';
+import '../providers/workspace_mode_provider.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../services/trial_service.dart';
 import '../widgets/splash_brew_animation.dart';
 
-/// Halaman pembuka (Splash Screen) Coffee Labs beranimasi koreografis profesional:
+/// Halaman pembuka (Splash Screen) Caffee Labs beranimasi koreografis profesional:
 /// - Kanvas Warm Cream Atelier (#FFFDF9 -> #F6EDE0 -> #EADBC6) selaras ikon & tema terang resmi.
 /// - Emblem orbital-atom & Chemex transparan bebas latar putih dengan kilau emas menyapu.
 /// - Cincin telemetri orbital & partikel satelit berputar halus di belakang emblem.
@@ -123,11 +125,13 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
           .catchError((_) => null),
       AuthService.isLoggedIn(),
       TrialService.isTrialMode(),
+      WorkspaceModeController.isPersistedBusinessMode(),
     ]);
 
     final authUser = results[0] as AuthUser?;
     final isAuthed = authUser != null || (results[1] as bool);
     final isTrial = results[2] as bool;
+    final isPersistedBusiness = results[3] as bool;
 
     // 4. Pastikan durasi total splash konsisten ~1250ms (tidak menunggu 1450ms ekstra setelah network timeout)
     const minSplashMs = 1250;
@@ -137,7 +141,16 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
     }
 
     if (!mounted) return;
-    context.go((isAuthed || isTrial) ? AppRoutes.home : AppRoutes.onboarding);
+    if (!isAuthed && !isTrial) {
+      context.go(AppRoutes.onboarding);
+      return;
+    }
+    if (isPersistedBusiness) {
+      ref.read(workspaceModeProvider.notifier).forceSetMode(WorkspaceMode.business);
+      context.go(AppRoutes.businessMode);
+      return;
+    }
+    context.go(AppRoutes.home);
   }
 
   @override
@@ -159,7 +172,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
             radius: 1.15,
             colors: [
               Color(0xFFFFFCF7), // Sorotan krem hangat di belakang logo
-              Color(0xFFF6EDE0), // Krem signature Coffee Labs
+              Color(0xFFF6EDE0), // Krem signature Caffee Labs
               Color(0xFFE9DAC4), // Parchment hangat di tepian
             ],
             stops: [0.0, 0.56, 1.0],
@@ -263,7 +276,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
 
                         const SizedBox(height: 18),
 
-                        // 2. Tipografi Judul 'Coffee Labs' Espresso Modern
+                        // 2. Tipografi Judul 'Caffee Labs' Espresso Modern
                         FadeTransition(
                           opacity: _textFade,
                           child: Transform.translate(
@@ -271,7 +284,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
                             child: Column(
                               children: [
                                 Text(
-                                  'Coffee Labs',
+                                  'Caffee Labs',
                                   style: GoogleFonts.poppins(
                                     fontSize: 33,
                                     fontWeight: FontWeight.w800,

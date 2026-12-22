@@ -119,7 +119,7 @@ class _AffiliateHubScreenState extends ConsumerState<AffiliateHubScreen> {
     SharePlus.instance.share(
       ShareParams(
         text:
-            'Yuk upgrade Coffee Labs Pro atau Business pakai kode referral saya: ${wallet.affiliateCode} '
+            'Yuk upgrade Caffee Labs Pro atau Business pakai kode referral saya: ${wallet.affiliateCode} '
             'untuk langsung dapat diskon ${terms.buyerDiscountPercent}%!\n'
             'Daftar / buka di sini: ${wallet.shareLink}',
       ),
@@ -187,7 +187,7 @@ class _AffiliateHubScreenState extends ConsumerState<AffiliateHubScreen> {
         elevation: 0,
         toolbarHeight: 48,
         title: const Text(
-          'Program Afiliasi Coffee Labs',
+          'Program Afiliasi Caffee Labs',
           style: TextStyle(
             color: Color(0xFFF9F5EE),
             fontSize: 15.5,
@@ -311,7 +311,7 @@ class _AffiliateHubScreenState extends ConsumerState<AffiliateHubScreen> {
               ),
               const SizedBox(height: 10),
               Text(
-                'Jadi Partner Afiliasi Coffee Labs & Raih Komisi ${terms.commissionPercent}%!',
+                'Jadi Partner Afiliasi Caffee Labs & Raih Komisi ${terms.commissionPercent}%!',
                 style: const TextStyle(
                   color: Color(0xFFF9F5EE),
                   fontSize: 17,
@@ -321,7 +321,7 @@ class _AffiliateHubScreenState extends ConsumerState<AffiliateHubScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Setiap akun Coffee Labs Pro & Business otomatis mendapatkan kode referral pribadi. '
+                'Setiap akun Caffee Labs Pro & Business otomatis mendapatkan kode referral pribadi. '
                 'Bagikan kode Anda ke sesama pecinta kopi — teman Anda hemat ${terms.buyerDiscountPercent}% dan Anda langsung dapat komisi ${terms.commissionPercent}%!',
                 style: const TextStyle(
                   color: Color(0xFFCBBFB2),

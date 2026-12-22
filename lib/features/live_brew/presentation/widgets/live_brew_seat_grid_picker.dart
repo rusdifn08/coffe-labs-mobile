@@ -167,7 +167,7 @@ class LiveBrewSeatGridPicker extends StatelessWidget {
 
   Widget _buildSeatCard(CafeSeatModel seat, {required bool selected}) {
     final bool hasOrders = seat.activeItemsCount > 0;
-    final bool hasSession = seat.activeLiveSessionId != null;
+    final bool hasSession = seat.isLiveBrewingActive;
     final String statusLabel = hasOrders
         ? '${seat.activeItemsCount} Item'
         : (hasSession ? 'LIVE' : 'Kosong');

@@ -166,7 +166,7 @@ class _OledDiagnosticScreenState extends State<OledDiagnosticScreen> {
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Sistem Coffee Labs secara cerdas menggeser posisi kartu menu dan border sebesar 1-3 piksel setiap 3 menit untuk menjaga masa pakai fosfor organik layar OLED.',
+                    'Sistem Caffee Labs secara cerdas menggeser posisi kartu menu dan border sebesar 1-3 piksel setiap 3 menit untuk menjaga masa pakai fosfor organik layar OLED.',
                     style: TextStyle(color: Color(0xFFA5A5A5), fontSize: 12, height: 1.4),
                   ),
                   const SizedBox(height: 14),

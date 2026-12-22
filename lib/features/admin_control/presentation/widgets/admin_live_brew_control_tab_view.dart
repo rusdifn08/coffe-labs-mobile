@@ -24,7 +24,7 @@ class _AdminLiveBrewControlTabViewState
     extends ConsumerState<AdminLiveBrewControlTabView> {
   static const List<({String id, String title, String subtitle})> _tierOptions = [
     (id: 'free', title: 'Free / Semua', subtitle: 'Free, Pro & Bisnis'),
-    (id: 'pro', title: 'Pro & Bisnis', subtitle: 'Minimal Coffee Labs Pro'),
+    (id: 'pro', title: 'Pro & Bisnis', subtitle: 'Minimal Caffee Labs Pro'),
     (id: 'business', title: 'Khusus Bisnis', subtitle: 'Khusus Kafe & Roastery'),
     (id: 'admin', title: 'Khusus Admin', subtitle: 'Mode internal QA Admin'),
   ];

@@ -58,7 +58,7 @@ class SubscriptionPlanCatalogItem {
               .toString(),
       targetTier: tier,
       displayName: (j['display_name'] ??
-              (isBiz ? 'Coffee Labs Business' : 'Coffee Labs Pro'))
+              (isBiz ? 'Caffee Labs Business' : 'Caffee Labs Pro'))
           .toString(),
       durationDays: ((j['duration_days'] as num?) ?? 36500).toInt(),
       basePriceIdr: basePrice,
@@ -70,12 +70,12 @@ class SubscriptionPlanCatalogItem {
     );
   }
 
-  /// Katalog resmi Coffee Labs Pro & Business (Promo Akhir 2026 • Sekali Bayar).
+  /// Katalog resmi Caffee Labs Pro & Business (Promo Akhir 2026 • Sekali Bayar).
   static const List<SubscriptionPlanCatalogItem> defaultCatalog = [
     SubscriptionPlanCatalogItem(
       planCode: 'PRO_LIFETIME',
       targetTier: 'pro',
-      displayName: 'Coffee Labs Pro',
+      displayName: 'Caffee Labs Pro',
       durationDays: 36500,
       basePriceIdr: 99000,
       normalPriceIdr: 490000,
@@ -85,20 +85,20 @@ class SubscriptionPlanCatalogItem {
         'Seduh Tanpa Batas & Alarm Latar Belakang Cold Brew',
         'Toolkit Barista 21 Fitur (Smart Brew AI, Grinder Matrix, TDS)',
         '10 World Coffee E-Books, Akademi LMS & AI Bean Scanner',
-        'Otomatis Jadi Partner Afiliasi Coffee Labs (Komisi 20%)',
+        'Otomatis Jadi Partner Afiliasi Caffee Labs (Komisi 20%)',
         'Live Brew QR 2.0 & Bebas Iklan 100% Selamanya',
       ],
     ),
     SubscriptionPlanCatalogItem(
       planCode: 'BUSINESS_LIFETIME',
       targetTier: 'business',
-      displayName: 'Coffee Labs Business',
+      displayName: 'Caffee Labs Business',
       durationDays: 36500,
       basePriceIdr: 249000,
       normalPriceIdr: 1490000,
       features: [
         'Sekali Bayar • Lisensi Komersial Bisnis (Promo s/d 31 Des 2026)',
-        'Seluruh Fitur Coffee Labs Pro (500+ Resep & Toolkit 21 Fitur)',
+        'Seluruh Fitur Caffee Labs Pro (500+ Resep & Toolkit 21 Fitur)',
         'Business Roastery Studio: 1 Profil Roastery & Lineup Kopi Publik',
         'POS Kasir Lengkap, Smart Bean Vault & Cetak Struk Bluetooth',
         'Strict AMOLED AOD Kiosk Mode Anti Burn-In & Kunci PIN',

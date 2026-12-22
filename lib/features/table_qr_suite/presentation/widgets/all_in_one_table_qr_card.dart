@@ -620,8 +620,8 @@ class AllInOneTableQrCard extends StatelessWidget {
           Flexible(
             child: Text(
               config.instagramHandle.trim().isNotEmpty
-                  ? '${config.instagramHandle.trim()} • Coffee Labs'
-                  : 'Coffee Labs Smart Table',
+                  ? '${config.instagramHandle.trim()} • Caffee Labs'
+                  : 'Caffee Labs Smart Table',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.right,

@@ -22,7 +22,7 @@ class ReviewImageExportResult {
 
 /// Renders true 300 DPI offscreen images (`ui.PictureRecorder` + `Canvas`)
 /// directly from exact millimeter dimensions and saves them to the phone
-/// gallery (`Coffee Labs Studio` album) / local file or shares them to a print shop.
+/// gallery (`Caffee Labs Studio` album) / local file or shares them to a print shop.
 class ReviewCardImageExporter {
   ReviewCardImageExporter._();
 
@@ -76,8 +76,8 @@ class ReviewCardImageExporter {
         bytes: bytes,
         pixelWidth: pxW,
         pixelHeight: pxH,
-        albumName: 'Coffee Labs Studio',
-        fileName: 'CoffeeLabs_GoogleReview_${slug}_$sideTag',
+        albumName: 'Caffee Labs Studio',
+        fileName: 'CaffeeLabs_GoogleReview_${slug}_$sideTag',
       );
       anySavedToGallery = anySavedToGallery || saved.savedToGallery;
       lastSavedPath = saved.savedPath ?? lastSavedPath;

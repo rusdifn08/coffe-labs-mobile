@@ -63,7 +63,7 @@ class SharedRecipeSummaryData {
   String get shareUrl => shareUri.toString();
 }
 
-/// Service arsitektur share resep Coffee Labs ke WhatsApp, Instagram, Threads,
+/// Service arsitektur share resep Caffee Labs ke WhatsApp, Instagram, Threads,
 /// dan media sosial lain lengkap dengan poster grafis & deep link landing page.
 class RecipeShareService {
   RecipeShareService._();
@@ -84,7 +84,7 @@ class RecipeShareService {
       recipe['title']?.toString() ?? 'Specialty Coffee Brew',
     ).trim();
     final title = rawTitle.length > 70 ? rawTitle.substring(0, 70) : rawTitle;
-    final rawAuthor = recipe['author']?.toString() ?? 'Coffee Labs Barista';
+    final rawAuthor = recipe['author']?.toString() ?? 'Caffee Labs Barista';
     final author = BaristaUtils.cleanName(rawAuthor);
     final method = recipe['method']?.toString().trim().isNotEmpty == true
         ? recipe['method'].toString().trim()
@@ -115,7 +115,7 @@ class RecipeShareService {
   }
 
   static SharedRecipeSummaryData summarize(Map<String, dynamic> recipe) {
-    final rawAuthor = recipe['author']?.toString() ?? 'Coffee Labs Barista';
+    final rawAuthor = recipe['author']?.toString() ?? 'Caffee Labs Barista';
     final authorName = BaristaUtils.cleanName(rawAuthor);
     final countryCode = BaristaUtils.countryCode(rawAuthor);
     final title = CoffeeTranslator.translateTitle(
@@ -227,7 +227,7 @@ class RecipeShareService {
       ..writeln('⚗️ Alat: *${d.method}*')
       ..writeln('🫘 Biji: ${d.beanName} (${d.process})')
       ..writeln('')
-      ..writeln('📋 *Resep Presisi Coffee Labs*')
+      ..writeln('📋 *Resep Presisi Caffee Labs*')
       ..writeln('• Dose Kopi : *${d.coffeeWeight}g*')
       ..writeln(
         d.iceWeight > 0
@@ -254,7 +254,7 @@ class RecipeShareService {
 
     b
       ..writeln('')
-      ..writeln('🔥 Cobain resep ini dengan Guided Timer presisi di *Coffee Labs*:')
+      ..writeln('🔥 Cobain resep ini dengan Guided Timer presisi di *Caffee Labs*:')
       ..write('👉 ${d.shareUrl}');
     return b.toString();
   }
@@ -272,9 +272,9 @@ class RecipeShareService {
         'Spec: $waterLine | ${d.waterTemp}°C | ${d.timeFormatted}\n'
         'Grind: ${d.shortGrind}\n'
         'Tasting notes: $notesLine\n\n'
-        'Cek timer & resep lengkapnya di Coffee Labs:\n'
+        'Cek timer & resep lengkapnya di Caffee Labs:\n'
         '${d.shareUrl}\n\n'
-        '#CoffeeLabs #SpecialtyCoffee #ManualBrew #PourOver';
+        '#CaffeeLabs #SpecialtyCoffee #ManualBrew #PourOver';
   }
 
   /// Format Instagram Story/Feed caption (disalin otomatis ke clipboard saat share PNG).
@@ -284,8 +284,8 @@ class RecipeShareService {
         '👨🏻‍🍳 By ${d.authorName} • ${d.method}\n'
         '📐 ${d.coffeeWeight}g coffee → ${d.totalWater}g water (${d.ratio}) at ${d.waterTemp}°C (${d.timeFormatted})\n'
         '✨ Notes: ${d.tastingNotes.join(', ')}\n\n'
-        'Seduh presisi bareng Coffee Labs 👉 ${d.shareUrl}\n'
-        '#CoffeeLabs #SpecialtyCoffee #ManualBrewIndonesia #V60 #BaristaRecipe';
+        'Seduh presisi bareng Caffee Labs 👉 ${d.shareUrl}\n'
+        '#CaffeeLabs #SpecialtyCoffee #ManualBrewIndonesia #V60 #BaristaRecipe';
   }
 
   /// Menangkap poster `RecipeShareCard` ke file PNG resolusi tinggi.
@@ -307,7 +307,7 @@ class RecipeShareService {
           .replaceAll(RegExp(r'^_+|_+$'), '');
       final safeSlug = slug.isEmpty ? 'resep' : slug;
       final file = File(
-        '${tempDir.path}/CoffeeLabs_${safeSlug}_${DateTime.now().millisecondsSinceEpoch}.png',
+        '${tempDir.path}/CaffeeLabs_${safeSlug}_${DateTime.now().millisecondsSinceEpoch}.png',
       );
       await file.writeAsBytes(bytes);
       return file;
@@ -377,14 +377,14 @@ class RecipeShareService {
           ShareParams(
             files: [XFile(posterFile.path, mimeType: 'image/png')],
             text: text,
-            subject: '${d.title} — Coffee Labs',
+            subject: '${d.title} — Caffee Labs',
           ),
         );
       } else {
         await SharePlus.instance.share(
           ShareParams(
             text: text,
-            subject: '${d.title} — Coffee Labs',
+            subject: '${d.title} — Caffee Labs',
           ),
         );
       }

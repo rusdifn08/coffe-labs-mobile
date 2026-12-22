@@ -99,6 +99,8 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="caffeelabs.app" android:pathPrefix="/c"/>
+                <data android:scheme="https" android:host="caffeelabs.app" android:pathPrefix="/livebrew"/>
                 <data android:scheme="https" android:host="coffeelabs.app" android:pathPrefix="/c"/>
                 <data android:scheme="https" android:host="coffeelabs.app" android:pathPrefix="/livebrew"/>
             </intent-filter>
@@ -106,6 +108,8 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="caffeelabs" android:host="club"/>
+                <data android:scheme="caffeelabs" android:host="livebrew"/>
                 <data android:scheme="coffeelabs" android:host="club"/>
                 <data android:scheme="coffeelabs" android:host="livebrew"/>
             </intent-filter>

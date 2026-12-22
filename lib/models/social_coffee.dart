@@ -27,8 +27,9 @@ class BusinessPostMeta {
         return 'Verified Roastery';
       case 'slow_bar_partner':
         return 'Slow Bar Partner';
+      case 'caffee_labs_verified':
       case 'coffee_labs_verified':
-        return 'Coffee Labs Verified';
+        return 'Caffee Labs Verified';
       case 'official_cafe':
       default:
         return 'Official Cafe';

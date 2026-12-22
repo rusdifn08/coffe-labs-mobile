@@ -44,7 +44,7 @@ class _FakeBizAuthController extends AuthController {
   Future<AuthUser?> build() async => const AuthUser(
         id: 'biz-1',
         username: 'bisnis123',
-        email: 'biz@coffeelabs.id',
+        email: 'biz@caffeelabs.id',
         fullName: 'Bisnis Demo',
         role: 'user',
         status: 'active',
@@ -141,7 +141,7 @@ void main() {
       try {
         SharedPreferences.setMockInitialValues({
           'coffeehub_auth_user_json':
-              '{"id":"biz-1","username":"bisnis123","email":"biz@coffeelabs.id","tier":"Business","role":"user"}',
+              '{"id":"biz-1","username":"bisnis123","email":"biz@caffeelabs.id","tier":"Business","role":"user"}',
         });
         await tester.binding.setSurfaceSize(const Size(360, 780));
         await tester.pumpWidget(

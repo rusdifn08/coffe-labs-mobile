@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../../theme/business_theme.dart';
+import '../../business_security/models/business_security_models.dart';
+import '../../business_security/services/business_security_service.dart';
 import '../models/business_stock_models.dart';
 import '../services/business_stock_service.dart';
 
@@ -220,6 +222,13 @@ class _BusinessStockOpnameScreenState extends State<BusinessStockOpnameScreen> {
                           backgroundColor: BusinessTheme.bgDark,
                           deleteIcon: const Icon(CupertinoIcons.xmark_circle_fill, size: 16),
                           onDeleted: () async {
+                            final verified =
+                                await BusinessSecurityService.guardScope(
+                              ctx,
+                              scope: SecurityScope.deleteData,
+                              actionLabel: 'Hapus Kategori Stok "$cat"',
+                            );
+                            if (!verified) return;
                             await BusinessStockService.removeCustomCategory(cat);
                             if (_selectedCustomCategory == cat) {
                               _selectedCustomCategory = null;

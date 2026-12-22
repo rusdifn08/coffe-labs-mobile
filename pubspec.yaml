@@ -142,6 +142,8 @@ flutter:
     - assets/images/avatars/
     - assets/images/characters/
     - assets/images/grinders/
+    - assets/images/roasteries/
+    - assets/images/beans/
     - shorebird.yaml
 
   # To add assets to your application, add an assets section, like this:

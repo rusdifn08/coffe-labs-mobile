@@ -356,7 +356,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
 
               if (_step == 1) ...[
                 const Text(
-                  'Masukkan alamat email atau username akun Coffee Labs Anda. Kode reset 6 digit akan dikirim langsung ke kotak masuk email Anda.',
+                  'Masukkan alamat email atau username akun Caffee Labs Anda. Kode reset 6 digit akan dikirim langsung ke kotak masuk email Anda.',
                   style: TextStyle(fontSize: 13, color: AppTheme.textMuted, height: 1.45),
                 ),
                 const SizedBox(height: 14),

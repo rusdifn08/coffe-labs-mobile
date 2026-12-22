@@ -6,7 +6,7 @@ import '../../../core/assets/cloud_asset_manager.dart';
 /// 1) Cover foto barista/resep (`coverImageUrl`, abaikan `generic_fallback.jpg`)
 /// 2) Foto portrait barista (`portraitUrl`)
 /// 3) Ilustrasi 3D alat seduh (`assets/images/methods/<method>.png`)
-/// 4) Latar gradien espresso premium Coffee Labs (tanpa pernah memunculkan error box).
+/// 4) Latar gradien espresso premium Caffee Labs (tanpa pernah memunculkan error box).
 class RecipeCoverBackground extends StatelessWidget {
   final String? coverImageUrl;
   final String? portraitUrl;

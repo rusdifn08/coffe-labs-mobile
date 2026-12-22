@@ -163,7 +163,7 @@ class _SubscriptionPlanSelectorScreenState
         toolbarHeight: 48,
         iconTheme: const IconThemeData(color: Color(0xFFF9F5EE)),
         title: const Text(
-          'Pilih Lisensi Coffee Labs',
+          'Pilih Lisensi Caffee Labs',
           style: TextStyle(
             color: Color(0xFFF9F5EE),
             fontSize: 15.5,
@@ -286,8 +286,8 @@ class _SubscriptionPlanSelectorScreenState
                             Flexible(
                               child: Text(
                                 selectedPlan.isBusiness
-                                    ? 'Coffee Labs Business'
-                                    : 'Coffee Labs Pro',
+                                    ? 'Caffee Labs Business'
+                                    : 'Caffee Labs Pro',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -627,8 +627,8 @@ class _SubscriptionPlanSelectorScreenState
                         children: [
                           Text(
                             plan.isBusiness
-                                ? 'Coffee Labs Business'
-                                : 'Coffee Labs Pro',
+                                ? 'Caffee Labs Business'
+                                : 'Caffee Labs Pro',
                             style: const TextStyle(
                               color: Color(0xFFF9F5EE),
                               fontSize: 15,

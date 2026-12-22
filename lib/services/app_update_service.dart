@@ -178,7 +178,7 @@ class AppUpdateService {
         'rawBuildNumber': 2024,
         'patchNumber': 0,
         'nextPatchNumber': null,
-        'appName': 'Coffee Labs',
+        'appName': 'Caffee Labs',
       };
     }
   }
@@ -257,7 +257,8 @@ class AppUpdateService {
       }
 
       if (response.statusCode == 200) {
-        final migrationHint = response.headers['x-coffeelabs-api-base'];
+        final migrationHint = response.headers['x-caffeelabs-api-base'] ??
+            response.headers['x-coffeelabs-api-base'];
         if (migrationHint != null && migrationHint.trim().isNotEmpty) {
           unawaited(
             BackendEndpointManager.instance.applyServerMigrationHint(migrationHint),
@@ -507,7 +508,7 @@ class AppUpdateService {
           ],
         ),
         content: Text(
-          '$patchLabel selesai diunduh & terverifikasi untuk Coffee Labs v${info['version']}.\n\n'
+          '$patchLabel selesai diunduh & terverifikasi untuk Caffee Labs v${info['version']}.\n\n'
           'Tutup penuh aplikasi (swipe dari Recent Apps) lalu buka kembali agar pembaruan langsung aktif tanpa install APK baru.',
           style: const TextStyle(fontSize: 13.5, height: 1.45),
         ),
@@ -549,7 +550,7 @@ class AppUpdateService {
           ],
         ),
         content: Text(
-          'Coffee Labs v${info['version']} (Build #${info['rawBuildNumber'] ?? info['buildNumber']})\n'
+          'Caffee Labs v${info['version']} (Build #${info['rawBuildNumber'] ?? info['buildNumber']})\n'
           'Patch Aktif: #${info['patchNumber'] ?? 0}\n\n'
           'Diagnostik: $detail\n\n'
           'Pastikan koneksi internet stabil lalu coba lagi, atau unduh rilis terbaru jika ada pembaruan native.',
@@ -596,7 +597,7 @@ class AppUpdateService {
           ],
         ),
         content: Text(
-          'Coffee Labs v${info['version']} (Build #$rawBuild)\n'
+          'Caffee Labs v${info['version']} (Build #$rawBuild)\n'
           'Status Mesin Update: $shorebirdBadge\n\n'
           'Anda sudah menggunakan versi paling mutakhir.',
           style: const TextStyle(fontSize: 13.5, height: 1.45),
@@ -667,7 +668,7 @@ class AppUpdateService {
     if (uri == null) return false;
     final opened = await launchExternalUri(uri);
     if (opened) return true;
-    // Fallback terakhir: buka Landing Page resmi Coffee Labs jika direct APK intent ditolak
+    // Fallback terakhir: buka Landing Page resmi Caffee Labs jika direct APK intent ditolak
     final landingUri = Uri.parse('https://brewingcoffee.vercel.app/');
     if (uri.toString() != landingUri.toString()) {
       return launchExternalUri(landingUri);

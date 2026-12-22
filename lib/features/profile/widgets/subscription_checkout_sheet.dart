@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../models/subscription_plan.dart';
 import '../../qris_billing/presentation/screens/subscription_plan_selector_screen.dart';
 
-/// Entry point terpadu pembelian lisensi Coffee Labs Pro & Business.
+/// Entry point terpadu pembelian lisensi Caffee Labs Pro & Business.
 /// Menggunakan sistem **QRIS Dinamis Zero-Gateway Livin' Merchant (`Coffeelabs`)**
 /// dengan sinkronisasi real-time WebSocket & aktivasi akun instan tanpa simulasi.
 class SubscriptionCheckoutSheet extends StatelessWidget {

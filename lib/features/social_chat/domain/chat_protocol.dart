@@ -464,7 +464,7 @@ sealed class ServerFrame with _$ServerFrame {
           notificationId: payload['notification_id']?.toString() ?? '',
           category: payload['category']?.toString() ?? 'SOCIAL_GRAPH',
           eventType: payload['event_type']?.toString() ?? 'GENERIC',
-          title: payload['title']?.toString() ?? 'Coffee Labs',
+          title: payload['title']?.toString() ?? 'Caffee Labs',
           body: payload['body']?.toString() ?? '',
           deepLinkPath:
               payload['deep_link_path']?.toString() ?? '/notifications',

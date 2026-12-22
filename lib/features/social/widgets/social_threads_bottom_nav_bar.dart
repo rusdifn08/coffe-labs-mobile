@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import '../../../theme/app_theme.dart';
 
 /// Bottom navigation bar ala Threads (5 slot, tombol "+" tengah dalam pill bulat)
-/// dengan skema warna Warm Cream & Espresso Coffee Labs.
+/// dengan skema warna Warm Cream & Espresso Caffee Labs.
 class SocialThreadsBottomNavBar extends StatelessWidget {
   final int currentTabIndex; // 0: Home, 1: Search, 2: Activity, 3: Profile
   final int unreadNotifications;

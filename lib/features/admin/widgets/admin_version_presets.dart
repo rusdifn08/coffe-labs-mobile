@@ -50,7 +50,7 @@ class AdminVersionPresets extends StatelessWidget {
                   contentManifestVersion: currentManifestVersion,
                   forceUpdate: false,
                   patchRequired: false,
-                  notes: 'Coffee Labs v$currentVersion berjalan stabil dan mutakhir.',
+                  notes: 'Caffee Labs v$currentVersion berjalan stabil dan mutakhir.',
                 ),
               ),
               const SizedBox(width: 8),

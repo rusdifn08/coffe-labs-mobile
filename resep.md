@@ -1,4 +1,4 @@
-# ☕ Katalog Lengkap Resep Coffee Labs
+# ☕ Katalog Lengkap Resep Caffee Labs
 
 > **Total Resep:** 478 Resep Terkurasi  
 > **Standar Seduh:** Specialty Coffee Association (SCA) & World Coffee Championship (WCC)  

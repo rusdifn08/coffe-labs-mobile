@@ -1,6 +1,8 @@
 package com.supernovalabs.coffeelabs
 
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.view.KeyEvent
 import com.supernovalabs.coffeelabs.kiosk.KioskDirectBootStore
 import com.supernovalabs.coffeelabs.kiosk.KioskManager
@@ -19,6 +21,7 @@ class MainActivity : FlutterActivity() {
     // (download manual) atau Play In-App Updates, bukan self-install.
     private val KIOSK_CHANNEL = "com.coffeelabs.app/kiosk_engine"
     private val QRIS_BRIDGE_CHANNEL = "com.coffeelabs.app/qris_bridge"
+    private val WAITER_ALARM_CHANNEL = "com.coffeelabs.app/waiter_alarm_audio"
 
     private lateinit var kioskManager: KioskManager
     private var kioskMethodChannel: MethodChannel? = null
@@ -140,6 +143,44 @@ class MainActivity : FlutterActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // Waiter Call hard-alarm: boost STREAM_ALARM so bell still rings on silent/vibrate.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WAITER_ALARM_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                when (call.method) {
+                    "boostAlarmVolumeMax" -> {
+                        try {
+                            val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                            val previous = audio.getStreamVolume(AudioManager.STREAM_ALARM)
+                            audio.setStreamVolume(AudioManager.STREAM_ALARM, max, 0)
+                            // Also nudge music/notification streams for louder dual-path playback.
+                            val musicMax = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                            audio.setStreamVolume(AudioManager.STREAM_MUSIC, musicMax, 0)
+                            result.success(
+                                mapOf(
+                                    "previous" to previous,
+                                    "max" to max,
+                                )
+                            )
+                        } catch (e: Exception) {
+                            result.error("ALARM_VOLUME_ERROR", e.localizedMessage, null)
+                        }
+                    }
+                    "restoreAlarmVolume" -> {
+                        try {
+                            val volume = call.argument<Int>("volume") ?: 0
+                            val max = audio.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+                            val clamped = volume.coerceIn(0, max)
+                            audio.setStreamVolume(AudioManager.STREAM_ALARM, clamped, 0)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("ALARM_VOLUME_RESTORE_ERROR", e.localizedMessage, null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     override fun onResume() {

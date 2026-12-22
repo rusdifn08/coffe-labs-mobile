@@ -238,7 +238,7 @@ class _CoffeePlaceDetailBodyState extends State<_CoffeePlaceDetailBody> {
                                       ),
                                       SizedBox(width: 4),
                                       Text(
-                                        'Roastery Partner Coffee Labs',
+                                        'Roastery Partner Caffee Labs',
                                         style: TextStyle(
                                           color: Colors.white,
                                           fontSize: 11,

@@ -8,6 +8,8 @@ import '../../../models/business_pos_models.dart';
 import '../../../providers/pos_cart_provider.dart';
 import '../../../providers/workspace_mode_provider.dart';
 import '../../../services/business_pos_api_service.dart';
+import '../../business_security/models/business_security_models.dart';
+import '../../business_security/services/business_security_service.dart';
 import '../../qris_billing/domain/services/emvco_qris_converter.dart';
 import '../services/thermal_receipt_service.dart';
 import '../widgets/add_menu_item_modal.dart';
@@ -1357,6 +1359,13 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                 title: const Text('Hapus Menu Ini', style: TextStyle(color: Colors.redAccent)),
                 onTap: () async {
                   Navigator.pop(sheetCtx);
+                  if (!mounted) return;
+                  final verified = await BusinessSecurityService.guardScope(
+                    context,
+                    scope: SecurityScope.deleteData,
+                    actionLabel: 'Hapus Menu "${item.name}"',
+                  );
+                  if (!verified || !mounted) return;
                   await BusinessPosApiService.deleteMenuItem(
                     item.id,
                     itemSnapshot: item,

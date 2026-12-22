@@ -417,7 +417,7 @@ class BusinessEnterpriseNotifier extends Notifier<BusinessEnterpriseState> {
                 'Barista Shift Pagi',
                 'Barista Shift Sore',
               ],
-              storeAddress: 'Coffee Labs Slow Bar & Roastery',
+              storeAddress: 'Caffee Labs Slow Bar & Roastery',
             )
           : BusinessEnterpriseSettings(
               openingCashRp: 0,

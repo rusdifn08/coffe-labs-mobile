@@ -10,7 +10,7 @@ const List<Roastery> roasteriesPart1b = [
       latitude: -6.2307,
       longitude: 106.8087,
       cluster: 'Klaster I: Ritel Nasional & Skala Industri',
-      imageUrl: 'assets/images/avatars/covers/harison_chandra.jpg',
+      imageUrl: 'assets/images/roasteries/otten_coffee.webp',
       rating: 4.9,
       salesHighlight: 'Penyuplai Terbesar Ribuan Kafe',
       specialties: 'Commercial House Blend & Single Origin Nusantara',
@@ -26,7 +26,8 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp30.600',
           price200g: 'Rp61.200',
           originalPackage: 'Asli: Rp306.000 / 1kg',
-          badge: 'Signature Crema', 
+          badge: 'Signature Crema',
+          bagImageUrl: 'assets/images/beans/otten_coffee_crema_espresso_blend.webp',
         ),
         CoffeeLineupItem(
           name: '70:30 Signature House Blend',
@@ -38,7 +39,8 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp23.500',
           price200g: 'Rp47.000',
           originalPackage: 'Asli: Rp235.000 / 1kg',
-          badge: 'Best for Kopi Susu', 
+          badge: 'Best for Kopi Susu',
+          bagImageUrl: 'assets/images/beans/otten_coffee_70_30_signature_house_blend.webp',
         ),
         CoffeeLineupItem(
           name: 'Premium Espresso Blend',
@@ -50,6 +52,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp23.000',
           price200g: 'Rp46.000',
           originalPackage: 'Asli: Rp230.000 / 1kg',
+          bagImageUrl: 'assets/images/beans/otten_coffee_premium_espresso_blend.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabica Bali Kintamani',
@@ -61,6 +64,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp67.500',
           price200g: 'Rp135.000',
           originalPackage: 'Rp135.000 / 200g',
+          bagImageUrl: 'assets/images/beans/otten_coffee_arabica_bali_kintamani.webp',
         ),
         CoffeeLineupItem(
           name: 'Flores Bajawa Single Origin',
@@ -72,6 +76,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp31.000',
           price200g: 'Rp62.000',
           originalPackage: 'Kemasan 400g',
+          bagImageUrl: 'assets/images/beans/otten_coffee_flores_bajawa_single_origin.webp',
         ),
         CoffeeLineupItem(
           name: 'Sumatra Mandheling / Lintong',
@@ -83,6 +88,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp62.500',
           price200g: 'Rp125.000',
           originalPackage: 'Rp125.000 / 200g',
+          bagImageUrl: 'assets/images/beans/otten_coffee_sumatra_mandheling_lintong.webp',
         ),
         CoffeeLineupItem(
           name: 'Mt. Kawi',
@@ -95,6 +101,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/otten_coffee_mt_kawi.webp',
         ),
         CoffeeLineupItem(
           name: 'Arjuno Anaerobic Natural',
@@ -107,6 +114,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/otten_coffee_arjuno_anaerobic_natural.webp',
         ),
         CoffeeLineupItem(
           name: 'Wanoja Kamojang Natural Process',
@@ -119,6 +127,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/otten_coffee_wanoja_kamojang_natural_process.webp',
         ),
         CoffeeLineupItem(
           name: 'Toraja Sapan',
@@ -131,6 +140,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/otten_coffee_toraja_sapan.webp',
         ),
         CoffeeLineupItem(
           name: 'Toraja Pulu Pulu',
@@ -143,6 +153,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/otten_coffee_toraja_pulu_pulu.webp',
         ),
         CoffeeLineupItem(
           name: 'Mens Rea Kopi Toraja',
@@ -155,6 +166,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/otten_coffee_mens_rea_kopi_toraja.webp',
         ),
         CoffeeLineupItem(
           name: 'Kintamani Bali',
@@ -167,6 +179,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/otten_coffee_kintamani_bali.webp',
         ),
         CoffeeLineupItem(
           name: 'Mandheling Natural Process / Papua Wamena Bpiri',
@@ -179,6 +192,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/otten_coffee_mandheling_natural_process_papua_wamena_bpiri.webp',
         ),
         CoffeeLineupItem(
           name: 'Ethiopia Sidamo Bensa Natural',
@@ -191,6 +205,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/otten_coffee_ethiopia_sidamo_bensa_natural.webp',
         ),
         CoffeeLineupItem(
           name: 'Ethiopia Yirgacheffe Koke Honey / Guji Hambella Wamena Funky Natural / Guji Shakiso',
@@ -203,6 +218,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/otten_coffee_ethiopia_yirgacheffe_koke_honey_guji_hambella_wamena_funky_natural_guji_shakiso.webp',
         ),
       ],
     ),
@@ -214,7 +230,7 @@ const List<Roastery> roasteriesPart1b = [
       latitude: -6.2415,
       longitude: 106.6288,
       cluster: 'Klaster I: Ritel Nasional & Skala Industri',
-      imageUrl: 'assets/images/avatars/covers/lance_hedrick.jpg',
+      imageUrl: 'assets/images/roasteries/arutala_coffee.webp',
       rating: 4.8,
       salesHighlight: 'Kemasan Desain Elegan Terlaris',
       specialties: 'Koleksi Lengkap Single Origin & House Blend Ritel',
@@ -230,6 +246,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp23.150',
           price200g: 'Rp46.300',
           originalPackage: 'Rp46.300 / 200g',
+          bagImageUrl: 'assets/images/beans/arutala_coffee_robusta_toraja_rantebua.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabika Gayo Takengon',
@@ -241,6 +258,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp47.450',
           price200g: 'Rp94.900',
           originalPackage: 'Rp94.900 / 200g',
+          bagImageUrl: 'assets/images/beans/arutala_coffee_arabika_gayo_takengon.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabika Bali Kintamani',
@@ -252,6 +270,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp46.000',
           price200g: 'Rp92.000',
           originalPackage: 'Rp92.000 / 200g',
+          bagImageUrl: 'assets/images/beans/arutala_coffee_arabika_bali_kintamani.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabika Flores Bajawa',
@@ -263,6 +282,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp46.000',
           price200g: 'Rp92.000',
           originalPackage: 'Rp92.000 / 200g',
+          bagImageUrl: 'assets/images/beans/arutala_coffee_arabika_flores_bajawa.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabika Papua Wamena',
@@ -274,6 +294,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp49.500',
           price200g: 'Rp99.000',
           originalPackage: 'Rp99.000 / 200g',
+          bagImageUrl: 'assets/images/beans/arutala_coffee_arabika_papua_wamena.webp',
         ),
         CoffeeLineupItem(
           name: 'Kopi Susu Blend (Arutala)',
@@ -285,6 +306,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp29.500',
           price200g: 'Rp59.000',
           originalPackage: 'Rp59.000 / 200g',
+          bagImageUrl: 'assets/images/beans/arutala_coffee_kopi_susu_blend_arutala.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabica Gayo Wine',
@@ -297,6 +319,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/arutala_coffee_arabica_gayo_wine.webp',
         ),
         CoffeeLineupItem(
           name: 'Kopi Arabika Toraja Sapan',
@@ -309,6 +332,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/arutala_coffee_kopi_arabika_toraja_sapan.webp',
         ),
         CoffeeLineupItem(
           name: 'Kopi Arabika Aceh Gayo',
@@ -321,6 +345,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/arutala_coffee_kopi_arabika_aceh_gayo.webp',
         ),
         CoffeeLineupItem(
           name: 'Kopi Arabika Mandailing',
@@ -333,6 +358,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/arutala_coffee_kopi_arabika_mandailing.webp',
         ),
         CoffeeLineupItem(
           name: 'Exotic Blend Espresso',
@@ -345,6 +371,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp110.000',
           originalPackage: 'Asli: Rp110.000 / 200g',
           badge: '⚡ Espresso & Milk Based',
+          bagImageUrl: 'assets/images/beans/arutala_coffee_exotic_blend_espresso.webp',
         ),
         CoffeeLineupItem(
           name: 'Intenso Espresso Roast / Blend Italian',
@@ -357,6 +384,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp110.000',
           originalPackage: 'Asli: Rp110.000 / 200g',
           badge: '⚡ Espresso & Milk Based',
+          bagImageUrl: 'assets/images/beans/arutala_coffee_intenso_espresso_roast_blend_italian.webp',
         ),
       ],
     ),
@@ -368,7 +396,7 @@ const List<Roastery> roasteriesPart1b = [
       latitude: -7.7335,
       longitude: 110.3952,
       cluster: 'Klaster I: Ritel Nasional & Skala Industri',
-      imageUrl: 'assets/images/avatars/covers/chad_wang.jpg',
+      imageUrl: 'assets/images/roasteries/semekar_coffee.webp',
       rating: 4.9,
       salesHighlight: 'Viral & Terlaris di Shopee & Blibli',
       specialties: 'Profil Bold Smooth Sangat Ramah Daily Drinker',
@@ -384,6 +412,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp24.950',
           price200g: 'Rp49.900',
           originalPackage: 'Rp49.900 / 200g',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_robusta_aceh_gayo.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabica Aceh Gayo',
@@ -395,6 +424,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp39.500',
           price200g: 'Rp79.000',
           originalPackage: 'Rp79.000 / 200g',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_arabica_aceh_gayo.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabica Bali Kintamani',
@@ -406,6 +436,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp41.000',
           price200g: 'Rp82.000',
           originalPackage: 'Rp82.000 / 200g',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_arabica_bali_kintamani.webp',
         ),
         CoffeeLineupItem(
           name: 'Robusta Temanggung',
@@ -417,6 +448,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp22.500',
           price200g: 'Rp45.000',
           originalPackage: 'Rp45.000 / 200g',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_robusta_temanggung.webp',
         ),
         CoffeeLineupItem(
           name: 'House Blend Espresso',
@@ -428,6 +460,7 @@ const List<Roastery> roasteriesPart1b = [
           price100g: 'Rp29.500',
           price200g: 'Rp59.000',
           originalPackage: 'Rp59.000 / 200g',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_house_blend_espresso.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabika Strawberry Garden Infused',
@@ -440,6 +473,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_arabika_strawberry_garden_infused.webp',
         ),
         CoffeeLineupItem(
           name: 'Rambootan Natural Anerob Infused',
@@ -452,6 +486,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_rambootan_natural_anerob_infused.webp',
         ),
         CoffeeLineupItem(
           name: 'Jeumpa Natural Anaerob',
@@ -464,6 +499,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_jeumpa_natural_anaerob.webp',
         ),
         CoffeeLineupItem(
           name: 'Toraja Pulu Pulu',
@@ -476,6 +512,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_toraja_pulu_pulu.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabika Semeru Single Origin',
@@ -488,6 +525,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_arabika_semeru_single_origin.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabika Floral Velvet Dilmah Teh Infused',
@@ -500,6 +538,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_arabika_floral_velvet_dilmah_teh_infused.webp',
         ),
         CoffeeLineupItem(
           name: 'Warmly Cinnamon Infused',
@@ -512,6 +551,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_warmly_cinnamon_infused.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabika Colombia Sereh Citrus Lemongrass Sequoias / SL',
@@ -524,6 +564,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp175.000',
           originalPackage: 'Asli: Rp175.000 / 200g',
           badge: '✨ Anaerobic Experimental',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_arabika_colombia_sereh_citrus_lemongrass_sequoias_sl.webp',
         ),
         CoffeeLineupItem(
           name: 'Arabika Gesha Panama Natural Anaerob / Sugarcane Decaf',
@@ -536,6 +577,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp285.000',
           originalPackage: 'Asli: Rp285.000 / 200g',
           badge: '🏆 Competition Series',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_arabika_gesha_panama_natural_anaerob_sugarcane_decaf.webp',
         ),
         CoffeeLineupItem(
           name: 'Liberica Wonosalam',
@@ -548,6 +590,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp148.000',
           originalPackage: 'Asli: Rp148.000 / 200g',
           badge: '🌱 Single Origin Specialty',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_liberica_wonosalam.webp',
         ),
         CoffeeLineupItem(
           name: 'Berry Brownie Blend',
@@ -560,6 +603,7 @@ const List<Roastery> roasteriesPart1b = [
           price200g: 'Rp110.000',
           originalPackage: 'Asli: Rp110.000 / 200g',
           badge: '⚡ Espresso & Milk Based',
+          bagImageUrl: 'assets/images/beans/semekar_coffee_berry_brownie_blend.webp',
         ),
       ],
     ),

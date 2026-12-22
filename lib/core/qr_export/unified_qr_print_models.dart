@@ -8,7 +8,7 @@ import '../../features/review_studio/domain/print_imposition_math.dart';
 
 export '../../features/review_studio/domain/print_imposition_math.dart';
 
-/// Unified physical print size presets shared across all Coffee Labs QR Studios:
+/// Unified physical print size presets shared across all Caffee Labs QR Studios:
 /// Live Brew (QR Meja), Waiters Call (Sticker QR), Google Review, and 3-in-1 QR.
 enum UnifiedQrSizePreset {
   sticker70(
@@ -45,6 +45,13 @@ enum UnifiedQrSizePreset {
     shortLabel: 'A6 Land',
     widthMm: 148.0,
     heightMm: 105.0,
+  ),
+  a6Card4PerA4(
+    code: 'A6_CARD_4_PER_A4',
+    label: 'Kartu A6 (4 per Lembar A4)',
+    shortLabel: 'A6 4/A4',
+    widthMm: 105.0,
+    heightMm: 148.0,
   ),
   displayA5(
     code: 'TENT_A5_PORTRAIT',
@@ -137,7 +144,7 @@ enum UnifiedQrSizePreset {
 }
 
 /// Canonical physical dimension, DPI, bleed, and sheet imposition config
-/// synchronized across all 4 Coffee Labs QR studios.
+/// synchronized across all 4 Caffee Labs QR studios.
 class UnifiedQrPrintConfig {
   static const double minDimensionMm = 35.0;
   static const double maxDimensionMm = 420.0;

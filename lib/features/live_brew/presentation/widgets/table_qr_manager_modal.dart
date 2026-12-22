@@ -17,7 +17,7 @@ import '../services/live_brew_qr_card_exporter.dart';
 import 'live_brew_seat_grid_picker.dart';
 import 'live_brew_tier_gate_card.dart';
 
-/// Bright Coffee Labs Live Brew Quick Broadcast & On-Demand QR Modal launched
+/// Bright Caffee Labs Live Brew Quick Broadcast & On-Demand QR Modal launched
 /// directly from `BrewTimerScreen` / World Recipe (Menu ☰ -> Live Brew).
 class TableQrManagerModal extends ConsumerStatefulWidget {
   final Map<String, dynamic>? activeRecipe;
@@ -94,13 +94,13 @@ class _TableQrManagerModalState extends ConsumerState<TableQrManagerModal> {
     final beanSnapshot = beanName.isNotEmpty
         ? <String, dynamic>{
             'name': beanName,
-            'roastery': (recipe?['roaster'] ?? 'Coffee Labs Slow Bar').toString(),
+            'roastery': (recipe?['roaster'] ?? 'Caffee Labs Slow Bar').toString(),
           }
         : null;
 
     await ctrl.startRealSession(
       customerName: _customerCtrl.text.trim().isEmpty
-          ? 'Tamu Coffee Labs'
+          ? 'Tamu Caffee Labs'
           : _customerCtrl.text.trim(),
       methodId: method.toLowerCase().replaceAll(' ', '_'),
       methodName: method,
@@ -477,7 +477,7 @@ class _TableQrManagerModalState extends ConsumerState<TableQrManagerModal> {
                         title: recipeTitle.isNotEmpty
                             ? recipeTitle
                             : (session?.selectedRecipeTitle ??
-                                'Coffee Labs Live Brew'),
+                                'Caffee Labs Live Brew'),
                         subtitle: recipeMethod.isNotEmpty
                             ? recipeMethod
                             : session?.selectedMethodName,

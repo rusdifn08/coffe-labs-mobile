@@ -17,11 +17,11 @@ import '../services/smart_scale_service.dart';
 import '../theme/app_theme.dart';
 import 'brew_timer_screen.dart';
 
-/// Coffee Labs Smart Scale Studio (TIMEMORE Black Mirror Dot-class experience).
+/// Caffee Labs Smart Scale Studio (TIMEMORE Black Mirror Dot-class experience).
 ///
-/// Built in Coffee Labs' warm bright palette (`AppTheme.bgCream`, `Colors.white`,
+/// Built in Caffee Labs' warm bright palette (`AppTheme.bgCream`, `Colors.white`,
 /// `AppTheme.primaryBrown`) with real Bluetooth 5.2 connectivity for TIMEMORE Dot,
-/// Coffee Labs Scale C3 (upcoming), Acaia, Felicita, Bookoo & BLE SIG scales.
+/// Caffee Labs Scale C3 (upcoming), Acaia, Felicita, Bookoo & BLE SIG scales.
 class SmartScaleScreen extends ConsumerStatefulWidget {
   const SmartScaleScreen({super.key});
 
@@ -849,8 +849,8 @@ class _SmartScaleScreenState extends ConsumerState<SmartScaleScreen>
                   Flexible(
                     child: Text(
                       isEn
-                          ? 'Connect TIMEMORE Dot or Coffee Labs Scale C3 for real-time 0.1g telemetry'
-                          : 'Hubungkan TIMEMORE Dot atau Coffee Labs Scale C3 untuk pembacaan real-time 0.1g',
+                          ? 'Connect TIMEMORE Dot or Caffee Labs Scale C3 for real-time 0.1g telemetry'
+                          : 'Hubungkan TIMEMORE Dot atau Caffee Labs Scale C3 untuk pembacaan real-time 0.1g',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 10.8,

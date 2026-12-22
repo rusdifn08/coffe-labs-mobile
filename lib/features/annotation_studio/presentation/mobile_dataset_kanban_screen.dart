@@ -15,7 +15,7 @@ import 'widgets/batch_auto_label_config_sheet.dart';
 import '../../../core/assets/cloud_asset_manager.dart';
 
 /// Roboflow Studio Kanban & Dataset Management Screen
-/// Didesain dengan palet warna cerah resmi Coffee Labs (Warm Cream, White, Espresso & Gold),
+/// Didesain dengan palet warna cerah resmi Caffee Labs (Warm Cream, White, Espresso & Gold),
 /// mendukung multi/single gallery picker yang andal di Windows & Mobile,
 /// serta tombol 1-tap muat contoh dataset demo kemasan kopi.
 class MobileDatasetKanbanScreen extends ConsumerStatefulWidget {

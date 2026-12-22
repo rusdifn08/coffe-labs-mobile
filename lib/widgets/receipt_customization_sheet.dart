@@ -81,11 +81,11 @@ class _ReceiptCustomizationSheetState extends State<ReceiptCustomizationSheet> {
   }
 
   Future<void> _saveSettings() async {
-    final storeName = _storeNameController.text.trim().isEmpty ? 'COFFEE LABS' : _storeNameController.text.trim();
+    final storeName = _storeNameController.text.trim().isEmpty ? 'CAFFEE LABS' : _storeNameController.text.trim();
     final tagline = _taglineController.text.trim().isEmpty ? 'SPECIALTY COFFEE HUB' : _taglineController.text.trim();
-    final barista = _baristaController.text.trim().isEmpty ? 'Coffee Labs Barista' : _baristaController.text.trim();
+    final barista = _baristaController.text.trim().isEmpty ? 'Caffee Labs Barista' : _baristaController.text.trim();
     final footer = _footerController.text.trim().isEmpty ? 'SELAMAT MENIKMATI KOPI ANDA!' : _footerController.text.trim();
-    final social = _socialController.text.trim().isEmpty ? '@coffeelabs.specialty' : _socialController.text.trim();
+    final social = _socialController.text.trim().isEmpty ? '@caffeelabs.specialty' : _socialController.text.trim();
 
     final newSettings = ReceiptSettings(
       storeName: storeName,
@@ -204,7 +204,7 @@ class _ReceiptCustomizationSheetState extends State<ReceiptCustomizationSheet> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '$_selectedIcon  ${_storeNameController.text.trim().isEmpty ? "COFFEE LABS" : _storeNameController.text.trim().toUpperCase()}  $_selectedIcon',
+                                '$_selectedIcon  ${_storeNameController.text.trim().isEmpty ? "CAFFEE LABS" : _storeNameController.text.trim().toUpperCase()}  $_selectedIcon',
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontFamily: 'monospace',
@@ -291,7 +291,7 @@ class _ReceiptCustomizationSheetState extends State<ReceiptCustomizationSheet> {
                           controller: _storeNameController,
                           onChanged: (_) => setState(() {}),
                           decoration: InputDecoration(
-                            hintText: 'Misal: COFFEE LABS / ELIKA ROASTERS',
+                            hintText: 'Misal: CAFFEE LABS / ELIKA ROASTERS',
                             hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
                             filled: true,
                             fillColor: Colors.white,
@@ -372,7 +372,7 @@ class _ReceiptCustomizationSheetState extends State<ReceiptCustomizationSheet> {
                         TextField(
                           controller: _socialController,
                           decoration: InputDecoration(
-                            hintText: 'Misal: @coffeelabs.specialty',
+                            hintText: 'Misal: @caffeelabs.specialty',
                             filled: true,
                             fillColor: Colors.white,
                             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),

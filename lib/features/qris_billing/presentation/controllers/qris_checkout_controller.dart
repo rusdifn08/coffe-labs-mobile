@@ -174,7 +174,7 @@ class QrisCheckoutController extends Notifier<QrisCheckoutState> {
           state = state.copyWith(
             isCreatingInvoice: false,
             errorMessage:
-                'Silakan login ke akun Coffee Labs Anda terlebih dahulu agar lisensi langsung terikat ke akun.',
+                'Silakan login ke akun Caffee Labs Anda terlebih dahulu agar lisensi langsung terikat ke akun.',
           );
           return null;
         }
@@ -433,7 +433,7 @@ class QrisCheckoutController extends Notifier<QrisCheckoutState> {
       await _api.upgradeTierViaRbac(
         targetTier: cur.targetTier,
         paymentReference:
-            'QRIS_COFFEELABS_${cur.invoiceNumber}_${cur.totalPayableIdr}_$refCode',
+            'QRIS_CAFFEELABS_${cur.invoiceNumber}_${cur.totalPayableIdr}_$refCode',
       );
 
       // 4. Aktifkan sesi Pro / Business secara instan

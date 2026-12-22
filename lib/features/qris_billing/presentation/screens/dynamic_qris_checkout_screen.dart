@@ -104,7 +104,7 @@ class _DynamicQrisCheckoutScreenState
           await QrisImageSaverService.captureRepaintBoundaryPng(_qrisCardKey);
       final res = await QrisImageSaverService.saveQrisImage(
         pngBytes: bytes,
-        baseFileName: 'QRIS_CoffeeLabsIndonesia_${invoice.totalPayableIdr}',
+        baseFileName: 'QRIS_CaffeeLabsIndonesia_${invoice.totalPayableIdr}',
         merchantName: IndonesiaQrisStandeeCard.brandMerchantTitle,
         formattedAmount: invoice.formattedTotal,
       );
@@ -138,9 +138,9 @@ class _DynamicQrisCheckoutScreenState
           await QrisImageSaverService.captureRepaintBoundaryPng(_qrisCardKey);
       await QrisImageSaverService.shareQrisImage(
         pngBytes: bytes,
-        baseFileName: 'QRIS_CoffeeLabsIndonesia_${invoice.totalPayableIdr}',
+        baseFileName: 'QRIS_CaffeeLabsIndonesia_${invoice.totalPayableIdr}',
         shareText:
-            'Pembayaran QRIS ${IndonesiaQrisStandeeCard.brandMerchantTitle} — ${invoice.isBusiness ? 'Coffee Labs Business' : 'Coffee Labs Pro'} sebesar ${invoice.formattedTotal} (${invoice.invoiceNumber}).',
+            'Pembayaran QRIS ${IndonesiaQrisStandeeCard.brandMerchantTitle} — ${invoice.isBusiness ? 'Caffee Labs Business' : 'Caffee Labs Pro'} sebesar ${invoice.formattedTotal} (${invoice.invoiceNumber}).',
       );
     } catch (e) {
       if (!mounted) return;
@@ -246,7 +246,7 @@ class _DynamicQrisCheckoutScreenState
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'Sudah menyelesaikan transfer QRIS sebesar ${invoice.formattedTotal}? Masukkan Nomor RRN struk (opsional) atau lampirkan bukti bayar untuk langsung mengaktifkan ${invoice.isBusiness ? 'Coffee Labs Business' : 'Coffee Labs Pro'}.',
+                      'Sudah menyelesaikan transfer QRIS sebesar ${invoice.formattedTotal}? Masukkan Nomor RRN struk (opsional) atau lampirkan bukti bayar untuk langsung mengaktifkan ${invoice.isBusiness ? 'Caffee Labs Business' : 'Caffee Labs Pro'}.',
                       style: const TextStyle(
                         color: _inkMuted,
                         fontSize: 12,
@@ -554,8 +554,8 @@ class _DynamicQrisCheckoutScreenState
                     Expanded(
                       child: Text(
                         invoice.isBusiness
-                            ? 'Coffee Labs Business • Sekali Bayar'
-                            : 'Coffee Labs Pro • Sekali Bayar',
+                            ? 'Caffee Labs Business • Sekali Bayar'
+                            : 'Caffee Labs Pro • Sekali Bayar',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

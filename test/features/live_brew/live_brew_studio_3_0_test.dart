@@ -164,7 +164,7 @@ void main() {
         sessionId: 'sess-30',
         shareCode: '7901234567890',
         shareUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-anjis/meja-04',
-        deepLinkUrl: 'coffeelabs://livebrew/kopi-anjis/meja-04',
+        deepLinkUrl: 'caffeelabs://livebrew/kopi-anjis/meja-04',
         brewerDisplayName: 'risaha15',
         customerName: 'Andi',
         phase: LiveBrewMirrorPhase.brewingActive,
@@ -227,7 +227,7 @@ void main() {
           capacityPersons: 2,
           numericFallbackCode: '7901234567890',
           brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-anjis/meja-04',
-          deepLinkUrl: 'coffeelabs://livebrew/kopi-anjis/meja-04',
+          deepLinkUrl: 'caffeelabs://livebrew/kopi-anjis/meja-04',
         ),
         activeOrder: TableLiveOrderModel(
           id: 'ord-42',
@@ -316,7 +316,7 @@ void main() {
         capacityPersons: 2,
         numericFallbackCode: '7901234567890',
         brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/kopi-anjis/meja-04',
-        deepLinkUrl: 'coffeelabs://livebrew/kopi-anjis/meja-04',
+        deepLinkUrl: 'caffeelabs://livebrew/kopi-anjis/meja-04',
         activeItemsCount: 2,
       );
 
@@ -404,7 +404,7 @@ void main() {
 
       expect(find.byType(LiveBrewTierGateCard), findsOneWidget);
       expect(find.text('AKSES MINIMAL: PRO'), findsOneWidget);
-      expect(find.text('Upgrade ke Coffee Labs Pro'), findsOneWidget);
+      expect(find.text('Upgrade ke Caffee Labs Pro'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -432,7 +432,7 @@ void main() {
           capacityPersons: 2,
           numericFallbackCode: '7000000000001',
           brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/cafe/meja-01',
-          deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-01',
+          deepLinkUrl: 'caffeelabs://livebrew/cafe/meja-01',
         ),
         CafeSeatModel(
           id: 'seat-out',
@@ -445,7 +445,7 @@ void main() {
           numericFallbackCode: '7000000000002',
           brandedUrl:
               'https://brewingcoffee.vercel.app/livebrew/cafe/meja-garden-02',
-          deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-garden-02',
+          deepLinkUrl: 'caffeelabs://livebrew/cafe/meja-garden-02',
         ),
       ];
 
@@ -551,7 +551,7 @@ void main() {
           capacityPersons: 2,
           numericFallbackCode: '7000000000001',
           brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/cafe/meja-01',
-          deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-01',
+          deepLinkUrl: 'caffeelabs://livebrew/cafe/meja-01',
           activeLiveSessionId: 'stale-sess-1',
         );
         const freeSeat = CafeSeatModel(
@@ -564,7 +564,7 @@ void main() {
           capacityPersons: 2,
           numericFallbackCode: '7000000000002',
           brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/cafe/meja-02',
-          deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-02',
+          deepLinkUrl: 'caffeelabs://livebrew/cafe/meja-02',
         );
 
         await tester.pumpWidget(
@@ -649,7 +649,7 @@ void main() {
           sessionId: 'live-sess-2',
           shareCode: '8492019384722',
           shareUrl: 'https://brewingcoffee.vercel.app/livebrew/cafe/meja-02',
-          deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-02',
+          deepLinkUrl: 'caffeelabs://livebrew/cafe/meja-02',
           isBusinessSession: true,
           storeId: 'st-1',
           seatId: 'seat-02',
@@ -772,7 +772,7 @@ void main() {
         capacityPersons: 2,
         numericFallbackCode: '7000000000001',
         brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/cafe/meja-01',
-        deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-01',
+        deepLinkUrl: 'caffeelabs://livebrew/cafe/meja-01',
       );
       const seat5 = CafeSeatModel(
         id: 'seat-05',
@@ -784,7 +784,7 @@ void main() {
         capacityPersons: 4,
         numericFallbackCode: '7000000000005',
         brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/cafe/meja-05',
-        deepLinkUrl: 'coffeelabs://livebrew/cafe/meja-05',
+        deepLinkUrl: 'caffeelabs://livebrew/cafe/meja-05',
       );
 
       await tester.pumpWidget(
@@ -1013,7 +1013,7 @@ void main() {
           capacityPersons: 2,
           numericFallbackCode: '000001',
           brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/fugol/meja-01',
-          deepLinkUrl: 'coffeelabs://livebrew/fugol/meja-01',
+          deepLinkUrl: 'caffeelabs://livebrew/fugol/meja-01',
         );
 
         for (final size in [const Size(1200, 800), const Size(360, 780)]) {

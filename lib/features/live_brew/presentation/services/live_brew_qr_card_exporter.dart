@@ -7,7 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// Generates a branded high-DPI Coffee Labs Live Brew QR Card PNG image
+/// Generates a branded high-DPI Caffee Labs Live Brew QR Card PNG image
 /// complete with recipe/bean details, barista info, scannable QR code,
 /// and instructions inside the image — ready to send directly via WhatsApp
 /// or any messenger along with the clickable live URL.
@@ -56,7 +56,7 @@ class LiveBrewQrCardExporter {
         ..strokeWidth = 3,
     );
 
-    // 3. Top Header Pill (Green Live Dot + Coffee Labs Live Brew)
+    // 3. Top Header Pill (Green Live Dot + Caffee Labs Live Brew)
     const pillW = 430.0;
     const pillH = 54.0;
     final pillRect = RRect.fromRectAndRadius(
@@ -79,7 +79,7 @@ class LiveBrewQrCardExporter {
     );
     _drawCenteredText(
       canvas,
-      text: 'COFFEE LABS • LIVE BREW 1:1',
+      text: 'CAFFEE LABS • LIVE BREW 1:1',
       y: 105,
       xOffset: 16,
       maxWidth: pillW - 40,
@@ -95,7 +95,7 @@ class LiveBrewQrCardExporter {
     double cursorY = 172;
     cursorY += _drawCenteredText(
       canvas,
-      text: title.trim().isEmpty ? 'Coffee Labs Live Brew' : title.trim(),
+      text: title.trim().isEmpty ? 'Caffee Labs Live Brew' : title.trim(),
       y: cursorY,
       maxWidth: _cardWidth - 160,
       maxLines: 2,
@@ -282,7 +282,7 @@ class LiveBrewQrCardExporter {
     String? seatLabel,
   }) async {
     final captionBuffer = StringBuffer()
-      ..writeln('☕ *Live Brew Coffee Labs*')
+      ..writeln('☕ *Live Brew Caffee Labs*')
       ..writeln('*$title*');
     if (specLine != null && specLine.trim().isNotEmpty) {
       captionBuffer.writeln(specLine.trim());
@@ -309,14 +309,14 @@ class LiveBrewQrCardExporter {
       );
       final dir = await getTemporaryDirectory();
       final ts = DateTime.now().millisecondsSinceEpoch;
-      final file = File('${dir.path}/coffee_labs_live_brew_qr_$ts.png');
+      final file = File('${dir.path}/caffee_labs_live_brew_qr_$ts.png');
       await file.writeAsBytes(pngBytes, flush: true);
 
       await SharePlus.instance.share(
         ShareParams(
           files: [XFile(file.path, mimeType: 'image/png', name: 'LiveBrew-QR.png')],
           text: captionBuffer.toString(),
-          subject: 'Coffee Labs Live Brew — $title',
+          subject: 'Caffee Labs Live Brew — $title',
         ),
       );
     } catch (_) {

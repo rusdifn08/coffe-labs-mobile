@@ -138,7 +138,7 @@ void main() {
         capacityPersons: 2,
         numericFallbackCode: '000008',
         brandedUrl: 'https://brewingcoffee.vercel.app/livebrew/fugol/meja-08',
-        deepLinkUrl: 'coffeelabs://livebrew/fugol/meja-08',
+        deepLinkUrl: 'caffeelabs://livebrew/fugol/meja-08',
       );
       expect(seat.parsedDisplayLabel.prefix, 'MEJA');
       expect(seat.parsedDisplayLabel.number, '08');

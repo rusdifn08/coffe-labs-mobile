@@ -16,8 +16,8 @@ class _FakeLiveBrewApiService extends LiveBrewApiService {
           id: 'tbl-4',
           tableNumber: 'Meja 04',
           staticAddressCode: '7104928374615',
-          livebrewUrl: 'https://coffeelabs.app/livebrew/7104928374615',
-          deepLinkUrl: 'coffeelabs://livebrew/7104928374615',
+          livebrewUrl: 'https://caffeelabs.app/livebrew/7104928374615',
+          deepLinkUrl: 'caffeelabs://livebrew/7104928374615',
         ),
       ];
 }
@@ -46,8 +46,16 @@ void main() {
 
     test('LiveBrewApiService extracts 13-digit address codes from Landing Page & Deep Links', () {
       expect(
+        LiveBrewApiService.extractAddressCode('https://caffeelabs.app/livebrew/3201923849204'),
+        '3201923849204',
+      );
+      expect(
         LiveBrewApiService.extractAddressCode('https://coffeelabs.app/livebrew/3201923849204'),
         '3201923849204',
+      );
+      expect(
+        LiveBrewApiService.extractAddressCode('caffeelabs://livebrew/7104928374615'),
+        '7104928374615',
       );
       expect(
         LiveBrewApiService.extractAddressCode('coffeelabs://livebrew/7104928374615'),
@@ -56,14 +64,14 @@ void main() {
       expect(LiveBrewApiService.extractAddressCode('  3201923849204 '), '3201923849204');
     });
 
-    test('Snapshot & Table DTOs preserve coffeelabs.app Landing Page URLs', () {
+    test('Snapshot & Table DTOs use caffeelabs.app Landing Page URLs & caffeelabs:// Deep Links', () {
       final tbl = LiveBrewTableModel.fromJson({
         'id': 'tbl-1',
         'table_number': 'Meja 04',
         'static_address_code': '7104928374615',
       });
-      expect(tbl.livebrewUrl, 'https://coffeelabs.app/livebrew/7104928374615');
-      expect(tbl.deepLinkUrl, 'coffeelabs://livebrew/7104928374615');
+      expect(tbl.livebrewUrl, 'https://caffeelabs.app/livebrew/7104928374615');
+      expect(tbl.deepLinkUrl, 'caffeelabs://livebrew/7104928374615');
     });
 
     testWidgets('CustomerLiveBrewTrackerScreen renders 4-Tab Live Brew Workspace cleanly', (tester) async {

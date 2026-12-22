@@ -6,7 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../data/qris_billing_api_service.dart';
 import '../../domain/qris_billing_models.dart';
 
-/// Panel Khusus Pemilik / Superadmin Coffee Labs:
+/// Panel Khusus Pemilik / Superadmin Caffee Labs:
 /// 1. Aktivasi Android Livin' Merchant Notification Bridge (`id.bmri.livinmerchant`)
 /// 2. Verifikasi & Uji EMVCo Dynamic QRIS + CRC-16 (`Coffeelabs`)
 /// 3. Pantau Mutasi Livin' Merchant Masuk & 1-Tap Approve Invoice `MANUAL_REVIEW`

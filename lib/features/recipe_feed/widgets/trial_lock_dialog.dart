@@ -10,8 +10,8 @@ class RecipeTrialLockDialog {
       context: context,
       title: isEn ? 'Recipe Locked (Trial Mode)' : 'Resep Terkunci (Mode Trial)',
       message: isEn
-          ? 'This recipe is outside the 10 trial recipes limit.\n\nPlease log in or sign up with an Admin-approved account or Coffee Labs Pro to unlock all 500+ champion recipes and enjoy unlimited precision brewing & Barista Toolkit!'
-          : 'Resep ini berada di luar batas 10 resep mode trial.\n\nSilakan login dengan akun yang disetujui Admin atau aktifkan Coffee Labs Pro untuk membuka seluruh 500+ koleksi resep, seduh tanpa batas & Toolkit Barista!',
+          ? 'This recipe is outside the 10 trial recipes limit.\n\nPlease log in or sign up with an Admin-approved account or Caffee Labs Pro to unlock all 500+ champion recipes and enjoy unlimited precision brewing & Barista Toolkit!'
+          : 'Resep ini berada di luar batas 10 resep mode trial.\n\nSilakan login dengan akun yang disetujui Admin atau aktifkan Caffee Labs Pro untuk membuka seluruh 500+ koleksi resep, seduh tanpa batas & Toolkit Barista!',
       onLoginTap: () => AuthNavigationHelper.openLoginScreen(context),
     );
   }

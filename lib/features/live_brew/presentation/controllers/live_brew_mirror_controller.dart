@@ -408,7 +408,7 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
         final serverMsg = (mapped.message.trim().isNotEmpty &&
                 !mapped.message.contains('DioException'))
             ? mapped.message
-            : 'Hak akses fitur Live Brew / Studio Meja saat ini dibatasi oleh konfigurasi tier Admin Coffee Labs.';
+            : 'Hak akses fitur Live Brew / Studio Meja saat ini dibatasi oleh konfigurasi tier Admin Caffee Labs.';
         return (
           message: serverMsg,
           isAuthExpired: false,
@@ -429,7 +429,7 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
           error.type == DioExceptionType.receiveTimeout) {
         return (
           message:
-              'Tidak dapat terhubung ke server Coffee Labs. Periksa koneksi internet Anda lalu coba lagi.',
+              'Tidak dapat terhubung ke server Caffee Labs. Periksa koneksi internet Anda lalu coba lagi.',
           isAuthExpired: false,
         );
       }
@@ -1009,7 +1009,7 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
             .toLowerCase()
             .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
             .replaceAll(RegExp(r'^-+|-+$'), '');
-    final resolvedSlug = cleanSlug.length >= 2 ? cleanSlug : 'coffee-labs-bar';
+    final resolvedSlug = cleanSlug.length >= 2 ? cleanSlug : 'caffee-labs-bar';
 
     final cur = state.branding;
     final optimistic = BusinessBrandingModel(
@@ -1470,7 +1470,7 @@ class LiveBrewMirrorController extends Notifier<LiveBrewMirrorState> {
     final ok = await startRealSession(
       seatId: state.selectedSeatId,
       customerName: state.draftCustomerName.trim().isEmpty
-          ? 'Tamu Coffee Labs'
+          ? 'Tamu Caffee Labs'
           : state.draftCustomerName.trim(),
       methodId: method.toLowerCase().replaceAll(' ', '_'),
       methodName: method,

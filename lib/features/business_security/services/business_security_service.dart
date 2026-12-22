@@ -210,7 +210,7 @@ class BusinessSecurityService {
     return (verified: false, updatedConfig: penalized);
   }
 
-  /// Reset/matikan keamanan memakai Kode Cadangan Offline atau Password Akun Coffee Labs.
+  /// Reset/matikan keamanan memakai Kode Cadangan Offline atau Password Akun Caffee Labs.
   static Future<({bool recovered, String message})> recoverAndResetWithCodeOrPassword({
     required String input,
   }) async {
@@ -218,7 +218,7 @@ class BusinessSecurityService {
     if (trimmed.isEmpty) {
       return (
         recovered: false,
-        message: 'Masukkan Kode Pemulihan atau Password Akun Coffee Labs.',
+        message: 'Masukkan Kode Pemulihan atau Password Akun Caffee Labs.',
       );
     }
 
@@ -246,7 +246,7 @@ class BusinessSecurityService {
       }
     }
 
-    // 2. Cek kecocokan terhadap Password Akun Coffee Labs yang sedang login
+    // 2. Cek kecocokan terhadap Password Akun Caffee Labs yang sedang login
     final user = await AuthService.getCurrentUser();
     if (user != null && user.username.trim().isNotEmpty) {
       final loginCheck = await AuthService.login(

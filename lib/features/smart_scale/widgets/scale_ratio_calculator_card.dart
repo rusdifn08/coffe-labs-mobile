@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../models/smart_scale_model.dart';
 import '../../../theme/app_theme.dart';
 
-/// Coffee Labs bright-theme mode-aware Dose, Ratio & Yield Target Calculator.
+/// Caffee Labs bright-theme mode-aware Dose, Ratio & Yield Target Calculator.
 class ScaleRatioCalculatorCard extends StatelessWidget {
   final bool isEn;
   final ScaleBrewMode mode;

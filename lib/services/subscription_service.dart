@@ -102,7 +102,7 @@ class SubscriptionService {
     return tier == SubscriptionTier.business;
   }
 
-  /// Mengaktifkan paket Coffee Labs Pro atau Business
+  /// Mengaktifkan paket Caffee Labs Pro atau Business
   static Future<void> activatePlan(
     SubscriptionPlan plan, {
     String paymentMethod = 'QRIS Instant',

@@ -68,14 +68,16 @@ class _CommunityDeepLinkListenerState
 
   static String? _extractLiveBrewRoute(Uri uri) {
     final segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-    if (uri.scheme == 'coffeelabs' && uri.host == 'livebrew' && segs.isNotEmpty) {
+    if ((uri.scheme == 'caffeelabs' || uri.scheme == 'coffeelabs') &&
+        uri.host == 'livebrew' &&
+        segs.isNotEmpty) {
       if (segs.length >= 2) {
         return '/livebrew/${segs[0]}/${segs[1]}';
       }
       return '/livebrew/${segs.first}';
     }
     if (uri.scheme.startsWith('http') &&
-        uri.host.contains('coffeelabs.') &&
+        (uri.host.contains('caffeelabs.') || uri.host.contains('coffeelabs.')) &&
         segs.length >= 2 &&
         segs.first == 'livebrew') {
       if (segs.length >= 3) {
@@ -88,14 +90,14 @@ class _CommunityDeepLinkListenerState
 
   static String? _extractClubInviteToken(Uri uri) {
     final segs = uri.pathSegments.where((s) => s.isNotEmpty).toList();
-    if (uri.scheme == 'coffeelabs' &&
+    if ((uri.scheme == 'caffeelabs' || uri.scheme == 'coffeelabs') &&
         uri.host == 'club' &&
         segs.length >= 2 &&
         segs.first == 'join') {
       return segs[1];
     }
     if (uri.scheme.startsWith('http') &&
-        uri.host.contains('coffeelabs.app') &&
+        (uri.host.contains('caffeelabs.app') || uri.host.contains('coffeelabs.app')) &&
         segs.length >= 2 &&
         segs.first == 'c') {
       return segs[1];
