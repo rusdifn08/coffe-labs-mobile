@@ -144,8 +144,11 @@ class CoffeeHubApp extends ConsumerWidget {
 
     ref.listen(authControllerProvider, (prev, next) {
       final wasAuthed = prev?.value != null;
-      final isAuthedNow = next.value != null;
-      if (!wasAuthed && isAuthedNow) {
+      final nextUser = next.value;
+      final isAuthedNow = nextUser != null;
+      final isPaidCloudUser = isAuthedNow &&
+          (nextUser.isPro || nextUser.isBusiness || nextUser.isAdmin);
+      if (!wasAuthed && isPaidCloudUser) {
         unawaited(
           ref
               .read(deviceTokenLifecycleServiceProvider)

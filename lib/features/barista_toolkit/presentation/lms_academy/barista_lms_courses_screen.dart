@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../theme/app_theme.dart';
 import '../../data/barista_toolkit_api_service.dart';
 import '../../data/barista_toolkit_seed_data.dart';
+import '../../data/lms_extended_programs_catalog.dart';
 import '../../domain/barista_toolkit_models.dart';
 import '../ebook_reader/ebook_library_screen.dart';
 import 'lms_program_syllabus_screen.dart';
@@ -68,9 +69,9 @@ class LmsProgramTrack {
       icon: Icons.coffee_maker_rounded,
       accentColor: Color(0xFF9A3412),
       gradientColors: [Color(0xFF431407), Color(0xFF9A3412)],
-      isComingSoon: true,
+      isComingSoon: false,
       levelRange: 'Artisan → Master',
-      modulesMeta: '8 Bab • 26 Sub-Bab',
+      modulesMeta: '4 Bab • 8 Sub-Bab',
       featurePills: ['Pressure Lab', 'Puck Physics', 'Microfoam Science'],
       previewTopics: [
         'Hidraulika Mesin Espresso, Pre-Infusion & Flow Profiling',
@@ -88,9 +89,9 @@ class LmsProgramTrack {
       icon: Icons.donut_large_rounded,
       accentColor: Color(0xFF831843),
       gradientColors: [Color(0xFF4C0519), Color(0xFF9D174D)],
-      isComingSoon: true,
+      isComingSoon: false,
       levelRange: 'Novice → Q-Calibrated',
-      modulesMeta: '7 Bab • 24 Sub-Bab',
+      modulesMeta: '4 Bab • 8 Sub-Bab',
       featurePills: ['SCA & CVA Form', 'Flavor Matrix', 'Triangulation Drill'],
       previewTopics: [
         'Fisiologi Olfaktori, Retronasal & Kalibrasi Roda Rasa SCA',
@@ -108,9 +109,9 @@ class LmsProgramTrack {
       icon: Icons.local_fire_department_rounded,
       accentColor: Color(0xFFB45309),
       gradientColors: [Color(0xFF451A03), Color(0xFFB45309)],
-      isComingSoon: true,
+      isComingSoon: false,
       levelRange: 'Artisan → Master Roaster',
-      modulesMeta: '8 Bab • 28 Sub-Bab',
+      modulesMeta: '4 Bab • 8 Sub-Bab',
       featurePills: ['Kurva RoR Lab', 'Maillard & DTR', 'Defect Audit'],
       previewTopics: [
         'Termodinamika Drum, Fluid Bed & Energi Panas Penyangraian',
@@ -128,9 +129,9 @@ class LmsProgramTrack {
       icon: Icons.eco_rounded,
       accentColor: Color(0xFF0F766E),
       gradientColors: [Color(0xFF042F2E), Color(0xFF0F766E)],
-      isComingSoon: true,
+      isComingSoon: false,
       levelRange: 'Entrepreneur → Architect',
-      modulesMeta: '7 Bab • 22 Sub-Bab',
+      modulesMeta: '4 Bab • 8 Sub-Bab',
       featurePills: ['Post-Harvest Bio', 'Kalkulasi HPP', 'Bar Workflow'],
       previewTopics: [
         'Anatomi Ceri Kopi, Varietas Unggul & Mikrobiologi Fermentasi',
@@ -142,9 +143,8 @@ class LmsProgramTrack {
   ];
 }
 
-/// Halaman katalog utama Akademi Barista LMS: menampilkan 5 kartu program kopi
-/// (1 program aktif "Sains & Teknik Manual Brew" + 4 program profesional "Coming Soon")
-/// sebelum masuk ke halaman silabus bab/sub-bab.
+/// Halaman katalog utama Akademi Barista LMS: menampilkan 5 program kopi aktif
+/// sebelum masuk ke halaman silabus bab/sub-bab & lab interaktif.
 class BaristaLmsCoursesScreen extends ConsumerStatefulWidget {
   const BaristaLmsCoursesScreen({super.key});
 
@@ -155,230 +155,70 @@ class BaristaLmsCoursesScreen extends ConsumerStatefulWidget {
 
 class _BaristaLmsCoursesScreenState
     extends ConsumerState<BaristaLmsCoursesScreen> {
-  late List<LmsCourseModel> _manualBrewCourses;
+  final Map<String, List<LmsCourseModel>> _coursesByTrack = {};
 
   @override
   void initState() {
     super.initState();
-    _manualBrewCourses = BaristaToolkitFallbackSeed.offlineCourses();
+    _coursesByTrack['manual_brew_science'] =
+        BaristaToolkitFallbackSeed.offlineCourses();
+    for (final track in LmsProgramTrack.catalog) {
+      if (track.id != 'manual_brew_science') {
+        _coursesByTrack[track.id] =
+            LmsExtendedProgramsCatalog.coursesForTrack(track.id);
+      }
+    }
     _loadProgress();
   }
 
   Future<void> _loadProgress() async {
     final api = ref.read(baristaToolkitApiProvider);
-    final offlineRaw = await BaristaToolkitFallbackSeed.loadOfflineCoursesAsync();
-    var courses = await api.reconcileCoursesAccess(offlineRaw);
+    final offlineRaw =
+        await BaristaToolkitFallbackSeed.loadOfflineCoursesAsync();
+    var manualCourses = await api.reconcileCoursesAccess(offlineRaw);
     try {
       final remote = await api.fetchLmsCourses();
       if (remote.isNotEmpty) {
-        courses = remote;
+        manualCourses = remote;
       }
     } catch (_) {}
+
+    final updated = <String, List<LmsCourseModel>>{
+      'manual_brew_science': manualCourses,
+    };
+    for (final track in LmsProgramTrack.catalog) {
+      if (track.id == 'manual_brew_science') continue;
+      final base = LmsExtendedProgramsCatalog.coursesForTrack(track.id);
+      updated[track.id] = await api.reconcileCoursesAccess(base);
+    }
+
     if (!mounted) return;
     setState(() {
-      _manualBrewCourses = courses;
+      _coursesByTrack
+        ..clear()
+        ..addAll(updated);
     });
   }
 
-  void _openManualBrewSyllabus() {
+  void _openTrackSyllabus(LmsProgramTrack track) {
+    final trackCourses = _coursesByTrack[track.id] ?? const [];
     Navigator.of(context)
         .push(
           MaterialPageRoute<void>(
             builder: (_) => LmsProgramSyllabusScreen(
-              programTitle: 'Sains & Teknik Manual Brew',
-              initialCourses: _manualBrewCourses,
+              trackId: track.id,
+              programTitle: track.title,
+              initialCourses: trackCourses,
             ),
           ),
         )
         .then((_) => _loadProgress());
   }
 
-  void _showComingSoonPreview(LmsProgramTrack track) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppTheme.bgCream,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppTheme.primaryBrown.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: track.gradientColors,
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: Icon(track.icon, color: AppTheme.accentGold, size: 26),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFF3CD),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: const Color(0xFFD97706).withValues(alpha: 0.4),
-                              ),
-                            ),
-                            child: const Text(
-                              'COMING SOON',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 0.6,
-                                color: Color(0xFF92400E),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            track.title,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.textDark,
-                              height: 1.2,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  track.description,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: Color(0xFF5D4D44),
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppTheme.borderWarm),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Pratinjau Modul yang Sedang Disusun',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.primaryBrown,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      ...track.previewTopics.asMap().entries.map(
-                            (e) => Padding(
-                              padding: const EdgeInsets.only(bottom: 7),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Container(
-                                    width: 20,
-                                    height: 20,
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: track.accentColor.withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      '${e.key + 1}',
-                                      style: TextStyle(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: track.accentColor,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      e.value,
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppTheme.textDark,
-                                        height: 1.35,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  height: 46,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: AppTheme.primaryBrown,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text(
-                      'Mengerti',
-                      style: TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final allLessons = _manualBrewCourses.expand((c) => c.lessons).toList();
+    final allCourses = _coursesByTrack.values.expand((list) => list).toList();
+    final allLessons = allCourses.expand((c) => c.lessons).toList();
     final completedLessons = allLessons.where((l) => l.isCompleted).length;
     final totalXp = allLessons
         .where((l) => l.isCompleted)
@@ -463,15 +303,22 @@ class _BaristaLmsCoursesScreenState
             ),
             const SizedBox(height: 10),
             ...LmsProgramTrack.catalog.map(
-              (track) => Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: _buildProgramCard(
-                  track: track,
-                  totalChapters: _manualBrewCourses.length,
-                  totalLessons: allLessons.length,
-                  completedLessons: completedLessons,
-                ),
-              ),
+              (track) {
+                final trackCourses = _coursesByTrack[track.id] ?? const [];
+                final trackLessons =
+                    trackCourses.expand((c) => c.lessons).toList();
+                final trackCompleted =
+                    trackLessons.where((l) => l.isCompleted).length;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: _buildProgramCard(
+                    track: track,
+                    totalChapters: trackCourses.length,
+                    totalLessons: trackLessons.length,
+                    completedLessons: trackCompleted,
+                  ),
+                );
+              },
             ),
           ],
         ),
@@ -535,7 +382,9 @@ class _BaristaLmsCoursesScreenState
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '$activePrograms Program Aktif • $upcomingPrograms Program Segera Hadir',
+                      upcomingPrograms > 0
+                          ? '$activePrograms Program Aktif • $upcomingPrograms Segera Hadir'
+                          : '$activePrograms Program Aktif & Siap Dipelajari',
                       style: const TextStyle(
                         color: AppTheme.accentGold,
                         fontSize: 11.5,
@@ -613,9 +462,7 @@ class _BaristaLmsCoursesScreenState
       child: InkWell(
         key: Key('lms_program_card_${track.id}'),
         borderRadius: BorderRadius.circular(20),
-        onTap: isComingSoon
-            ? () => _showComingSoonPreview(track)
-            : _openManualBrewSyllabus,
+        onTap: () => _openTrackSyllabus(track),
         child: Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),

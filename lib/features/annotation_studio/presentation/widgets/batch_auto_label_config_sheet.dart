@@ -227,52 +227,46 @@ class _BatchAutoLabelConfigSheetState extends ConsumerState<BatchAutoLabelConfig
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFEFE8DE)),
               ),
-              child: Column(
-                children: [
-                  RadioListTile<bool>(
-                    value: true,
-                    groupValue: _autoCreateNew,
-                    activeColor: const Color(0xFF7C3AED),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                    dense: true,
-                    title: const Text(
-                      'Cocokkan (>=85%) atau Otomatis Buat Class Baru',
-                      style: TextStyle(color: textDark, fontSize: 11.5, fontWeight: FontWeight.bold),
+              child: RadioGroup<bool>(
+                groupValue: _autoCreateNew,
+                onChanged: (val) {
+                  if (state.isBatchProcessing) return;
+                  setState(() => _autoCreateNew = val ?? _autoCreateNew);
+                  _saveConfig();
+                },
+                child: Column(
+                  children: [
+                    RadioListTile<bool>(
+                      value: true,
+                      activeColor: const Color(0xFF7C3AED),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                      dense: true,
+                      title: const Text(
+                        'Cocokkan (>=85%) atau Otomatis Buat Class Baru',
+                        style: TextStyle(color: textDark, fontSize: 11.5, fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: const Text(
+                        'Direkomendasikan untuk mendata kopi baru secara instan',
+                        style: TextStyle(color: textMuted, fontSize: 10),
+                      ),
                     ),
-                    subtitle: const Text(
-                      'Direkomendasikan untuk mendata kopi baru secara instan',
-                      style: TextStyle(color: textMuted, fontSize: 10),
+                    const Divider(color: Color(0xFFEFE8DE), height: 1),
+                    RadioListTile<bool>(
+                      value: false,
+                      activeColor: const Color(0xFF7C3AED),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                      dense: true,
+                      title: const Text(
+                        'Hanya Gunakan Class yang Ada di coffee.json',
+                        style: TextStyle(color: textDark, fontSize: 11.5, fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: const Text(
+                        'Batasi hanya pada class katalog terverifikasi',
+                        style: TextStyle(color: textMuted, fontSize: 10),
+                      ),
                     ),
-                    onChanged: state.isBatchProcessing
-                        ? null
-                        : (val) {
-                            setState(() => _autoCreateNew = val ?? true);
-                            _saveConfig();
-                          },
-                  ),
-                  const Divider(color: Color(0xFFEFE8DE), height: 1),
-                  RadioListTile<bool>(
-                    value: false,
-                    groupValue: _autoCreateNew,
-                    activeColor: const Color(0xFF7C3AED),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                    dense: true,
-                    title: const Text(
-                      'Hanya Gunakan Class yang Ada di coffee.json',
-                      style: TextStyle(color: textDark, fontSize: 11.5, fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: const Text(
-                      'Batasi hanya pada class katalog terverifikasi',
-                      style: TextStyle(color: textMuted, fontSize: 10),
-                    ),
-                    onChanged: state.isBatchProcessing
-                        ? null
-                        : (val) {
-                            setState(() => _autoCreateNew = val ?? false);
-                            _saveConfig();
-                          },
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -339,7 +333,7 @@ class _BatchAutoLabelConfigSheetState extends ConsumerState<BatchAutoLabelConfig
         Switch(
           value: value,
           onChanged: onChanged,
-          activeColor: const Color(0xFF7C3AED),
+          activeThumbColor: const Color(0xFF7C3AED),
         ),
       ],
     );

@@ -704,7 +704,7 @@ class _CoffeePlaceDetailBodyState extends State<_CoffeePlaceDetailBody> {
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: _detail!.galleryPhotos.length,
-                          separatorBuilder: (_, __) =>
+                          separatorBuilder: (_, _) =>
                               const SizedBox(width: 8),
                           itemBuilder: (_, idx) {
                             final item = _detail!.galleryPhotos[idx];

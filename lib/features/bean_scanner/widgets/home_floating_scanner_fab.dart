@@ -3,6 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import '../../../services/auth_service.dart';
+import '../../../services/subscription_service.dart';
+import '../../../services/trial_service.dart';
+import '../../auth/utils/auth_navigation_helper.dart';
 import 'smart_bean_camera_popup_modal.dart';
 
 /// Floating Action Button kamera mengambang di pojok kanan bawah Home Screen.
@@ -52,8 +56,29 @@ class HomeFloatingScannerFab extends StatelessWidget {
         shape: const CircleBorder(),
         child: InkWell(
           customBorder: const CircleBorder(),
-          onTap: () {
+          onTap: () async {
             HapticFeedback.lightImpact();
+            await TrialService.getPolicy();
+            final user = await AuthService.getCurrentUser();
+            final localSub = await SubscriptionService.isProOrBusiness();
+            final locked = TrialService.isToolkitItemLocked(
+              isTrial: !TrialService.isPaidProOrBusinessSync(
+                user: user,
+                localSubActive: localSub,
+              ),
+              sectionId: 'ai_scanner',
+              user: user,
+              localSubActive: localSub,
+            );
+            if (!context.mounted) return;
+            if (locked) {
+              await TrialService.showToolkitLockedDialog(
+                context: context,
+                featureName: 'AI Bean Scanner',
+                onLoginTap: () => AuthNavigationHelper.openLoginScreen(context),
+              );
+              return;
+            }
             SmartBeanCameraPopupModal.show(context);
           },
           child: Stack(

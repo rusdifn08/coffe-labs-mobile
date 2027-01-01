@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import '../../../services/auth_service.dart';
 import '../data/admin_control_api_service.dart';
 import '../models/admin_control_models.dart';
 
@@ -118,7 +119,17 @@ class SystemControlSyncController extends Notifier<SystemControlState> {
     return SystemControlState(snapshot: SystemControlSnapshot.empty());
   }
 
-  /// Menginisialisasi hidrasi cache lokal (0ms), REST snapshot, dan aliran WebSocket real-time.
+  Future<bool> _isPaidCloudUser() async {
+    try {
+      final user = await AuthService.getCurrentUser();
+      return user != null && (user.isPro || user.isBusiness || user.isAdmin);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Menginisialisasi hidrasi cache lokal (0ms), dan hanya membuka REST poll + WebSocket
+  /// real-time bagi pengguna Pro, Business, atau Admin untuk menghemat resource server.
   Future<void> initialize() async {
     if (_initialized || _isTestEnv) return;
     _initialized = true;
@@ -126,6 +137,10 @@ class SystemControlSyncController extends Notifier<SystemControlState> {
     final cached = await _api.loadCachedSnapshot();
     if (cached != null && !_disposed) {
       applyIncomingSnapshot(cached, persist: false);
+    }
+
+    if (!await _isPaidCloudUser() || _disposed) {
+      return;
     }
 
     unawaited(syncFromRest());
@@ -447,7 +462,13 @@ class SystemControlSyncController extends Notifier<SystemControlState> {
     state = state.copyWith(isWsConnected: false);
     _reconnectAttempt = (_reconnectAttempt + 1).clamp(1, 6);
     final delaySecs = (2 * _reconnectAttempt).clamp(2, 20);
-    _reconnectTimer = Timer(Duration(seconds: delaySecs), _connectWs);
+    _reconnectTimer = Timer(Duration(seconds: delaySecs), () {
+      unawaited(() async {
+        if (await _isPaidCloudUser() && !_disposed) {
+          _connectWs();
+        }
+      }());
+    });
   }
 
   void _teardownWs() {

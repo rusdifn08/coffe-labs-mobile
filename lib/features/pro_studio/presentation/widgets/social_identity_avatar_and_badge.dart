@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 
 import '../../../../core/assets/cloud_asset_manager.dart';
 import '../../../../core/entitlements/entitlement_matrix.dart';
@@ -37,7 +36,7 @@ class SocialIdentityAvatar extends StatelessWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Text(
+              errorBuilder: (_, _, _) => Text(
                 initial,
                 style: const TextStyle(
                   fontWeight: FontWeight.w800,
@@ -51,7 +50,7 @@ class SocialIdentityAvatar extends StatelessWidget {
                   width: size,
                   height: size,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Text(
+                  errorBuilder: (_, _, _) => Text(
                     initial,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,

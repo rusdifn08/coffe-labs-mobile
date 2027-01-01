@@ -81,7 +81,7 @@ class BusinessRadarApiService {
       'folder': (sig['folder'] ?? '').toString(),
       'file': MultipartFile.fromBytes(
         media.webpBytes,
-        filename: 'radar_${assetKind}.webp',
+        filename: 'radar_$assetKind.webp',
       ),
     });
 

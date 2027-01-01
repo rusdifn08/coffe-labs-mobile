@@ -3,6 +3,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import '../features/plan_hub/presentation/screens/pro_plan_hub_screen.dart';
 import '../models/trial_access_policy.dart';
 import '../theme/app_theme.dart';
 import 'auth_service.dart';
@@ -172,6 +173,17 @@ class TrialService {
     changeNotifier.value++;
   }
 
+  /// Cek apakah akun saat ini memiliki lisensi berbayar Pro, Business, atau Admin.
+  static bool isPaidProOrBusinessSync({
+    AuthUser? user,
+    bool localSubActive = false,
+  }) {
+    if (user != null && (user.isAdmin || user.isBusiness || user.isPro)) {
+      return true;
+    }
+    return localSubActive;
+  }
+
   /// Evaluasi sinkron apakah sebuah fitur terbuka berdasarkan akun, role,
   /// override user (trial_full_until), dan TrialAccessPolicy dari Admin.
   static bool isFeatureUnlockedSync(
@@ -179,12 +191,20 @@ class TrialService {
     AuthUser? user,
     TrialAccessPolicy? policy,
     DateTime? now,
+    bool localSubActive = false,
   }) {
-    if (user != null && (user.isAdmin || user.isBusiness)) {
-      return true;
-    }
-    if (user != null && user.isPro) {
+    if (isPaidProOrBusinessSync(user: user, localSubActive: localSubActive)) {
+      if (user != null && (user.isAdmin || user.isBusiness)) return true;
       return feature != TrialFeature.businessSuite;
+    }
+
+    // Seluruh fitur offline inti selalu terbuka gratis bagi user login maupun tamu!
+    if (feature == TrialFeature.allRecipes ||
+        feature == TrialFeature.unlimitedBrews ||
+        feature == TrialFeature.smartBrewDialIn ||
+        feature == TrialFeature.toolkitPro ||
+        feature == TrialFeature.brewDoctor) {
+      return true;
     }
 
     final p = policy ?? _cachedPolicy;
@@ -220,19 +240,17 @@ class TrialService {
 
     switch (feature) {
       case TrialFeature.allRecipes:
-        return p.unlockAllRecipes;
       case TrialFeature.unlimitedBrews:
-        return p.unlimitedBrews;
       case TrialFeature.smartBrewDialIn:
-        return p.unlockSmartBrewDialIn;
+      case TrialFeature.toolkitPro:
+      case TrialFeature.brewDoctor:
+        return true;
       case TrialFeature.aiScanner:
         return p.unlockAiScanner;
-      case TrialFeature.toolkitPro:
-        return p.unlockToolkitPro;
       case TrialFeature.learningAcademy:
         return p.unlockLearningAcademy;
-      case TrialFeature.brewDoctor:
-        return p.unlockBrewDoctor;
+      case TrialFeature.cloudServerFeatures:
+        return false;
       case TrialFeature.businessSuite:
         return false;
     }
@@ -349,8 +367,7 @@ class TrialService {
     return ids;
   }
 
-  /// Evaluasi kunci resep berbasis IDENTITAS ID KANONIK (bukan indeks hasil filter!).
-  /// Aman terhadap Search, Filter Kategori/Metode, Filter Barista, & Sort.
+  /// Seluruh 478+ resep bawaan & custom kini bebas dibuka 100% offline untuk semua pengguna.
   static bool isRecipeLockedSync(
     dynamic rawRecipe, {
     required bool isTrial,
@@ -359,24 +376,7 @@ class TrialService {
     AuthUser? user,
     TrialAccessPolicy? policy,
   }) {
-    if (!isTrial) return false;
-    if (isFeatureUnlockedSync(TrialFeature.allRecipes, user: user, policy: policy)) {
-      return false;
-    }
-    if (rawRecipe is Map && rawRecipe['isCustom'] == true) {
-      return false;
-    }
-
-    final freeIds = canonicalFreeIds ??
-        (unfilteredCatalog != null
-            ? computeCanonicalFreeIds(unfilteredCatalog)
-            : (_cachedCanonicalFreeIds.isNotEmpty
-                ? _cachedCanonicalFreeIds
-                : _seedCanonicalFreeIds((policy ?? _cachedPolicy).maxFreeRecipes)));
-
-    final id = extractRecipeId(rawRecipe);
-    if (id <= 0) return true;
-    return !freeIds.contains(id);
+    return false;
   }
 
   /// Dapatkan jumlah seduhan yang sudah dilakukan selama trial
@@ -434,68 +434,99 @@ class TrialService {
     changeNotifier.value++;
   }
 
-  /// Cek apakah sebuah resep bisa dibuka
+  /// Seluruh resep bawaan selalu bisa dibuka offline secara gratis.
   static Future<bool> isRecipeAccessible(
     int recipeIdOrIndex, {
     dynamic recipe,
   }) async {
-    await getPolicy();
-    final inTrial = await isTrialMode();
-    if (!inTrial) return true;
-    final user = await AuthService.getCurrentUser();
-    if (isFeatureUnlockedSync(TrialFeature.allRecipes, user: user)) {
-      return true;
-    }
-    if (recipe != null) {
-      return !isRecipeLockedSync(recipe, isTrial: true, user: user);
-    }
-    return recipeIdOrIndex < _cachedPolicy.maxFreeRecipes;
+    return true;
   }
 
-  /// Cek apakah fitur di Barista Toolkit terkunci untuk akun Trial/Pengunjung.
-  /// Mempertimbangkan TrialAccessPolicy aktif yang diatur oleh Admin!
+  /// Arsitektur Free-Offline vs Pro-Cloud:
+  /// - Alat offline (Smart Brew, Grinder, 4:6, TDS, Air, Freshness, Smart Scale,
+  ///   Cupping, Jurnal, Favorit, Brew Doctor, Game Brew 3D, Roastery) selalu GRATIS.
+  /// - Fitur yang memakai backend/database/AI/realtime (AI Scanner, Voice AI,
+  ///   Social Coffee, Radar, Marketplace, Live Brew QR, E-Book DRM, LMS Video, Cloud Sync)
+  ///   terkunci untuk user Free/Trial kecuali berlangganan Pro/Business atau override 7 hari aktif.
   static bool isToolkitItemLocked({
     required bool isTrial,
     required String sectionId,
     AuthUser? user,
     TrialAccessPolicy? policy,
+    bool localSubActive = false,
   }) {
-    if (!isTrial) return false;
     final lower = sectionId.toLowerCase();
-    if (lower == 'ecosystem') return false;
-    if (lower == 'smart_brew' || lower == 'dial_in') {
+    const offlineFreeSections = {
+      'smart_brew',
+      'dial_in',
+      'grinder',
+      'four_six',
+      'tds',
+      'water',
+      'freshness',
+      'smart_scale',
+      'cupping',
+      'journal',
+      'favorites',
+      'brew_doctor',
+      'game_brew',
+      'roastery',
+      'lab',
+      'toolkit_offline',
+      'ecosystem_offline',
+    };
+    if (offlineFreeSections.contains(lower)) {
+      return false;
+    }
+
+    final cloudSections = {
+      'scanner',
+      'ai_scanner',
+      'voice_recipe',
+      'social',
+      'beans_radar',
+      'cafe_radar',
+      'marketplace',
+      'live_brew',
+      'ebook_drm',
+      'lms_academy',
+      'learning',
+      'academy',
+      'cloud_sync',
+      'ecosystem',
+    };
+    if (cloudSections.contains(lower)) {
+      if (isPaidProOrBusinessSync(user: user, localSubActive: localSubActive)) {
+        return false;
+      }
+      if (lower == 'scanner' || lower == 'ai_scanner') {
+        return !isFeatureUnlockedSync(
+          TrialFeature.aiScanner,
+          user: user,
+          policy: policy,
+          localSubActive: localSubActive,
+        );
+      }
+      if (lower == 'learning' ||
+          lower == 'academy' ||
+          lower == 'lms_academy' ||
+          lower == 'ebook_drm') {
+        return !isFeatureUnlockedSync(
+          TrialFeature.learningAcademy,
+          user: user,
+          policy: policy,
+          localSubActive: localSubActive,
+        );
+      }
       return !isFeatureUnlockedSync(
-        TrialFeature.smartBrewDialIn,
+        TrialFeature.cloudServerFeatures,
         user: user,
         policy: policy,
+        localSubActive: localSubActive,
       );
     }
-    if (lower == 'scanner' || lower == 'ai_scanner') {
-      return !isFeatureUnlockedSync(
-        TrialFeature.aiScanner,
-        user: user,
-        policy: policy,
-      );
-    }
-    if (lower == 'learning' || lower == 'academy') {
-      return !isFeatureUnlockedSync(
-        TrialFeature.learningAcademy,
-        user: user,
-        policy: policy,
-      );
-    }
-    if (lower == 'brew_doctor') {
-      return !isFeatureUnlockedSync(
-        TrialFeature.brewDoctor,
-        user: user,
-        policy: policy,
-      );
-    }
-    return !isFeatureUnlockedSync(
-      TrialFeature.toolkitPro,
-      user: user,
-      policy: policy,
-    );
+
+    return false;
   }
 
   /// Menampilkan dialog peringatan bahwa fitur Barista Toolkit terkunci untuk pengunjung/trial
@@ -527,7 +558,7 @@ class TrialService {
             const SizedBox(width: 12),
             const Expanded(
               child: Text(
-                'Fitur Barista Pro',
+                'Fitur Cloud Pro',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17, color: AppTheme.textDark),
               ),
             ),
@@ -538,7 +569,7 @@ class TrialService {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Fitur "$featureName" merupakan peralatan presisi tingkat lanjut untuk pengguna Caffee Labs Pro atau masa Trial Full Access aktif.',
+              'Fitur "$featureName" menggunakan server cloud, database realtime, atau AI Caffee Labs sehingga khusus untuk pengguna Pro Plan (Rp 99.000) atau Business.',
               style: const TextStyle(fontSize: 13.5, color: AppTheme.textDark, height: 1.4),
             ),
             const SizedBox(height: 14),
@@ -558,15 +589,15 @@ class TrialService {
                       const SizedBox(width: 6),
                       Text(
                         isRegistered
-                            ? 'Akun Terdaftar (Mode Trial):'
-                            : 'Akses Mode Pengunjung:',
+                            ? 'Akun Gratis (Mode Offline):'
+                            : 'Akses Mode Gratis Offline:',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppTheme.textDark),
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Akses bebas tersedia pada menu Ekosistem & Komunitas serta 10 resep kurasi pembuka.',
+                    'Seluruh 478+ resep, foto profil barista, timer tanpa batas, Game Brew 3D, Smart Brew, Grinder Matrix, TDS, 4:6 & Kimia Air tetap 100% gratis offline.',
                     style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700, height: 1.35),
                   ),
                 ],
@@ -575,8 +606,8 @@ class TrialService {
             const SizedBox(height: 12),
             Text(
               isRegistered
-                  ? 'Upgrade ke Caffee Labs Pro (99K) di halaman Profil atau minta akses Trial 7 Hari Full Non-Bisnis dari Admin.'
-                  : 'Silakan login atau daftar akun Barista untuk membuka akses penuh.',
+                  ? 'Upgrade ke Caffee Labs Pro (Rp 99.000 sekali bayar) untuk membuka seluruh fitur online, AI, & cloud database.'
+                  : 'Login lalu upgrade ke Pro untuk membuka fitur cloud, AI, dan komunitas realtime.',
               style: const TextStyle(fontSize: 12, color: AppTheme.textMuted, fontStyle: FontStyle.italic),
             ),
           ],
@@ -598,6 +629,23 @@ class TrialService {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
               child: const Text('Daftar / Login', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            )
+          else
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ProPlanHubScreen(),
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF8D4E00),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              child: const Text('Upgrade ke Pro', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             ),
         ],
       ),

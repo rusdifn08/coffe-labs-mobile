@@ -9,6 +9,7 @@ enum TrialFeature {
   learningAcademy,
   brewDoctor,
   businessSuite,
+  cloudServerFeatures,
 }
 
 /// Kebijakan akses akun Trial / Non-Pembeli yang dapat dikontrol penuh oleh Admin.
@@ -38,20 +39,20 @@ class TrialAccessPolicy {
   const TrialAccessPolicy({
     this.policyMode = modeStrictLimited,
     this.trialDurationDays = 7,
-    this.unlockAllRecipes = false,
-    this.unlockSmartBrewDialIn = false,
+    this.unlockAllRecipes = true,
+    this.unlockSmartBrewDialIn = true,
     this.unlockAiScanner = false,
-    this.unlockToolkitPro = false,
+    this.unlockToolkitPro = true,
     this.unlockLearningAcademy = false,
-    this.unlockBrewDoctor = false,
-    this.unlimitedBrews = false,
-    this.maxFreeRecipes = 10,
-    this.maxTrialBrews = 10,
+    this.unlockBrewDoctor = true,
+    this.unlimitedBrews = true,
+    this.maxFreeRecipes = 9999,
+    this.maxTrialBrews = 9999,
     this.allowBusinessSuite = false,
     this.applyToGuests = true,
     this.applyToRegisteredTrial = true,
     this.policyNote =
-        'Kebijakan standar akun Trial Caffee Labs (10 resep & fitur terbatas).',
+        'Mode Gratis Offline: seluruh 478+ resep & alat seduh offline terbuka. Fitur cloud, database server & AI khusus Pro.',
     this.activatedAt,
     this.updatedAt,
   });
@@ -203,17 +204,17 @@ class TrialAccessPolicy {
     return TrialAccessPolicy(
       policyMode: mode,
       trialDurationDays: readInt('trial_duration_days', 'trialDurationDays', 7),
-      unlockAllRecipes: readBool('unlock_all_recipes', 'unlockAllRecipes', false),
+      unlockAllRecipes: readBool('unlock_all_recipes', 'unlockAllRecipes', true),
       unlockSmartBrewDialIn:
-          readBool('unlock_smart_brew_dial_in', 'unlockSmartBrewDialIn', false),
+          readBool('unlock_smart_brew_dial_in', 'unlockSmartBrewDialIn', true),
       unlockAiScanner: readBool('unlock_ai_scanner', 'unlockAiScanner', false),
-      unlockToolkitPro: readBool('unlock_toolkit_pro', 'unlockToolkitPro', false),
+      unlockToolkitPro: readBool('unlock_toolkit_pro', 'unlockToolkitPro', true),
       unlockLearningAcademy:
           readBool('unlock_learning_academy', 'unlockLearningAcademy', false),
-      unlockBrewDoctor: readBool('unlock_brew_doctor', 'unlockBrewDoctor', false),
-      unlimitedBrews: readBool('unlimited_brews', 'unlimitedBrews', false),
-      maxFreeRecipes: readInt('max_free_recipes', 'maxFreeRecipes', 10),
-      maxTrialBrews: readInt('max_trial_brews', 'maxTrialBrews', 10),
+      unlockBrewDoctor: readBool('unlock_brew_doctor', 'unlockBrewDoctor', true),
+      unlimitedBrews: readBool('unlimited_brews', 'unlimitedBrews', true),
+      maxFreeRecipes: readInt('max_free_recipes', 'maxFreeRecipes', 9999),
+      maxTrialBrews: readInt('max_trial_brews', 'maxTrialBrews', 9999),
       allowBusinessSuite: mode == modeCustom
           ? readBool('allow_business_suite', 'allowBusinessSuite', false)
           : false,

@@ -532,6 +532,31 @@ class SellerStoreNotifier extends Notifier<SellerStoreState> {
     } catch (_) {}
   }
 
+  Future<void> completeOrder(String orderId) async {
+    state = state.copyWith(
+      orders: state.orders
+          .map((o) => o.id == orderId
+              ? SellerOrderModel(
+                  id: o.id,
+                  orderNumber: o.orderNumber,
+                  buyerName: o.buyerName,
+                  shippingAddressText: o.shippingAddressText,
+                  courierCode: o.courierCode,
+                  trackingResiNumber: o.trackingResiNumber,
+                  grandTotalIdr: o.grandTotalIdr,
+                  fulfillmentStatus: 'COMPLETED',
+                  createdAt: o.createdAt,
+                )
+              : o)
+          .toList(),
+      lastNotice: 'Pesanan ditandai selesai!',
+    );
+    if (state.previewOnly || _isTestEnv) return;
+    try {
+      await ref.read(sellerStoreApiServiceProvider).completeOrder(orderId);
+    } catch (_) {}
+  }
+
   void clearNotice() {
     state = state.copyWith(clearNotice: true);
   }

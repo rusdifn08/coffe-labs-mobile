@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../services/auth_service.dart';
 import '../domain/monitoring_models.dart';
 
 class TelemetryBatchOutboxService {
@@ -260,9 +261,19 @@ class TelemetryBatchOutboxService {
     }
   }
 
+  Future<bool> _isPaidCloudUser() async {
+    try {
+      final user = await AuthService.getCurrentUser();
+      return user != null && (user.isPro || user.isBusiness || user.isAdmin);
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> sendHeartbeat({bool bypassTestGuard = false}) async {
     final dio = _dio;
     if (dio == null || (!bypassTestGuard && _isTestEnv) || _isInEndpointCooldown(dio)) return;
+    if (!bypassTestGuard && !await _isPaidCloudUser()) return;
     try {
       await dio.post<dynamic>(
         '/api/v1/monitoring/heartbeat',
@@ -284,6 +295,7 @@ class TelemetryBatchOutboxService {
     final dio = _dio;
     if (_isFlushing || _queue.isEmpty || dio == null) return;
     if (!bypassTestGuard && _isTestEnv) return;
+    if (!bypassTestGuard && !await _isPaidCloudUser()) return;
     if (_isInEndpointCooldown(dio)) return;
     _isFlushing = true;
 

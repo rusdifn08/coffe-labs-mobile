@@ -469,19 +469,19 @@ class GameBrewCurriculumCatalog {
   static const List<ComingSoonGameSpec> comingSoonGames = [
     ComingSoonGameSpec(
       id: 'espresso_dial_in_3d',
-      title: 'Espresso Dial-In & 9-Bar 3D',
+      title: 'Espresso Dial-In & 9-Bar Lab',
       subtitle:
           'WDT, tamping dinamometrik, kurva tekanan 9-bar, & deteksi channeling bottomless portafilter.',
-      engineTag: 'PRESSURE CFD • COMING SOON',
+      engineTag: 'PRESSURE CFD • LIVE LAB',
       accentColor: Color(0xFFB45309),
       icon: CupertinoIcons.gauge,
     ),
     ComingSoonGameSpec(
       id: 'roasting_profile_3d',
-      title: 'Roasting Profile Master 3D',
+      title: 'Roasting Profile Master Lab',
       subtitle:
-          'Kontrol gas, airflow, Rate of Rise (RoR), Maillard & First Crack di drum roaster 3D.',
-      engineTag: 'THERMAL SIM • COMING SOON',
+          'Kontrol gas, airflow, Rate of Rise (RoR), Maillard & First Crack di kurva termal live.',
+      engineTag: 'THERMAL SIM • LIVE LAB',
       accentColor: Color(0xFFC2410C),
       icon: Icons.local_fire_department_rounded,
     ),
@@ -489,8 +489,8 @@ class GameBrewCurriculumCatalog {
       id: 'cupping_triangulation_arena',
       title: 'Q-Grader Triangulation Arena',
       subtitle:
-          'Tantangan cupping buta 3 mangkuk, kalibrasi defect, & duel skor sensori SCA.',
-      engineTag: 'SENSORY LAB • COMING SOON',
+          'Tantangan cupping buta 3 mangkuk, kalibrasi defect, & uji skor sensori SCA.',
+      engineTag: 'SENSORY LAB • LIVE ARENA',
       accentColor: Color(0xFF0F766E),
       icon: CupertinoIcons.compass,
     ),

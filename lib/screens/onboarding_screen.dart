@@ -355,7 +355,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Mode Trial: Akses 10 Resep & 10x Brew Gratis',
+                        'Mode Gratis: 478+ Resep & Alat Seduh Offline Tanpa Batas',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: AppTheme.textMuted),
                       ),

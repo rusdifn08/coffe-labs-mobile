@@ -35,9 +35,9 @@ class _CafeQrBundleStudioScreenState
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await ref.read(liveBrewMirrorControllerProvider.notifier).bootstrapStudio();
-      await ref.read(reviewStudioControllerProvider.notifier).loadSavedCards();
-      final cards = ref.read(reviewStudioControllerProvider).savedCards;
+      await ref.read(liveBrewMirrorProvider.notifier).loadBusinessStudio();
+      await ref.read(reviewStudioProvider.notifier).loadSavedCards();
+      final cards = ref.read(reviewStudioProvider).savedCards;
       if (cards.isNotEmpty) {
         final url = (cards.first.trackedShortUrl?.trim().isNotEmpty ?? false)
             ? cards.first.trackedShortUrl!
@@ -52,7 +52,7 @@ class _CafeQrBundleStudioScreenState
         _reviewUrlCtrl.text =
             prefs.getString('cafe_qr_bundle_review_url_v1') ?? '';
       }
-      final seats = ref.read(liveBrewMirrorControllerProvider).seats;
+      final seats = ref.read(liveBrewMirrorProvider).seats;
       if (seats.isNotEmpty) {
         setState(() => _selectedSeat = seats.first);
       } else if (mounted) {
@@ -70,7 +70,7 @@ class _CafeQrBundleStudioScreenState
 
   CafeQrBundleSpec _buildSpec() {
     final seat = _selectedSeat;
-    final cafeSlug = (ref.read(liveBrewMirrorControllerProvider).branding?.cafeSlug ??
+    final cafeSlug = (ref.read(liveBrewMirrorProvider).branding?.cafeSlug ??
             'caffee-labs')
         .trim()
         .toLowerCase();
@@ -81,7 +81,7 @@ class _CafeQrBundleStudioScreenState
           '${LiveBrewV2ApiService.publicWebBaseUrl}/livebrew/$cafeSlug/$seatSlug',
     );
     final brandingName =
-        ref.read(liveBrewMirrorControllerProvider).branding?.cafeDisplayName;
+        ref.read(liveBrewMirrorProvider).branding?.cafeDisplayName;
     return CafeQrBundleSpec(
       cafeName: _cafeNameCtrl.text.trim().isEmpty
           ? (brandingName?.trim().isNotEmpty == true
@@ -152,7 +152,7 @@ class _CafeQrBundleStudioScreenState
 
   @override
   Widget build(BuildContext context) {
-    final lb = ref.watch(liveBrewMirrorControllerProvider);
+    final lb = ref.watch(liveBrewMirrorProvider);
     final seats = lb.seats;
     final spec = _buildSpec();
 

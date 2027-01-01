@@ -10,7 +10,6 @@ import '../../../../core/widgets/optimized_coffee_image.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../marketplace/widgets/shopee_coffee_product_card.dart';
 import '../../data/services/seller_store_api_service.dart';
-import '../../domain/seller_store_models.dart';
 
 class PublicSellerStorefrontScreen extends ConsumerStatefulWidget {
   final String storeSlug;

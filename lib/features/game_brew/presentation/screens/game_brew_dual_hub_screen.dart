@@ -6,8 +6,11 @@ import '../../data/game_brew_progress_service.dart';
 import '../../domain/game_brew_studio_models.dart';
 import '../../widgets/transparent_glass_vessel_painter.dart';
 import 'discipline_level_map_screen.dart';
+import 'espresso_dial_in_arena_screen.dart';
 import 'latte_art_3d_stage_screen.dart';
 import 'manual_brew_3d_stage_screen.dart';
+import 'q_grader_triangulation_arena_screen.dart';
+import 'roasting_profile_arena_screen.dart';
 
 /// Main Entry Hub for Caffee Labs Game Brew Studio 3D v2.0:
 /// - 2 Flagship Interactive 3D Discipline Cards:
@@ -52,6 +55,23 @@ class _GameBrewDualHubScreenState extends State<GameBrewDualHubScreen> {
       ),
     );
   }
+
+  void _openSpecialistArena(ComingSoonGameSpec game) {
+    final Widget screen = switch (game.id) {
+      'espresso_dial_in_3d' => const EspressoDialInArenaScreen(),
+      'roasting_profile_3d' => const RoastingProfileArenaScreen(),
+      _ => const QGraderTriangulationArenaScreen(),
+    };
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => screen),
+    );
+  }
+
+  String _arenaLevelCode(String id) => switch (id) {
+        'espresso_dial_in_3d' => EspressoDialInArenaScreen.levelCode,
+        'roasting_profile_3d' => RoastingProfileArenaScreen.levelCode,
+        _ => QGraderTriangulationArenaScreen.levelCode,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -237,7 +257,7 @@ class _GameBrewDualHubScreenState extends State<GameBrewDualHubScreen> {
               ),
               const SizedBox(height: 20),
 
-              // COMING SOON GAMES SECTION
+              // SPECIALIST SIMULATION ARENAS SECTION
               const Row(
                 children: [
                   Icon(
@@ -248,7 +268,7 @@ class _GameBrewDualHubScreenState extends State<GameBrewDualHubScreen> {
                   SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Segera Hadir di Game Brew Studio',
+                      'Arena Spesialis & Simulasi Sains Kopi',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -262,7 +282,7 @@ class _GameBrewDualHubScreenState extends State<GameBrewDualHubScreen> {
               ),
               const SizedBox(height: 8),
               ...GameBrewCurriculumCatalog.comingSoonGames.map(
-                _buildComingSoonCard,
+                _buildSpecialistArenaCard,
               ),
             ],
           );
@@ -505,83 +525,132 @@ class _GameBrewDualHubScreenState extends State<GameBrewDualHubScreen> {
     );
   }
 
-  Widget _buildComingSoonCard(ComingSoonGameSpec game) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.78),
+  Widget _buildSpecialistArenaCard(ComingSoonGameSpec game) {
+    final rec = GameBrewProgressService.progressNotifier
+        .value[_arenaLevelCode(game.id)];
+    final stars = (rec?.stars ?? 0).clamp(0, 3);
+    final bestScore = ((rec?.bestScorePct ?? 0) * 1).round();
+    final hasPlayed = rec != null && rec.attempts > 0;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _openSpecialistArena(game),
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: AppTheme.borderWarm),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: game.accentColor.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 9),
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(
+              color: hasPlayed
+                  ? game.accentColor.withValues(alpha: 0.45)
+                  : AppTheme.borderWarm,
             ),
-            child: Icon(game.icon, color: game.accentColor, size: 19),
+            boxShadow: [
+              BoxShadow(
+                color: game.accentColor.withValues(alpha: 0.05),
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
           ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: game.accentColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(game.icon, color: game.accentColor, size: 19),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        game.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.textDark,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            game.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.textDark,
+                            ),
+                          ),
                         ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 2.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: hasPlayed
+                                ? const Color(0xFFDCFCE7)
+                                : game.accentColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: hasPlayed
+                                  ? const Color(0xFF16A34A).withValues(alpha: 0.35)
+                                  : game.accentColor.withValues(alpha: 0.3),
+                            ),
+                          ),
+                          child: Text(
+                            hasPlayed ? '$stars/3 ★ • $bestScore%' : 'MAIN LIVE',
+                            style: TextStyle(
+                              fontSize: 8.8,
+                              fontWeight: FontWeight.w900,
+                              color: hasPlayed
+                                  ? const Color(0xFF166534)
+                                  : game.accentColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      game.subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppTheme.textMuted,
+                        height: 1.32,
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF7ED),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(
-                          color: AppTheme.accentAmber.withValues(alpha: 0.4),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Text(
+                          game.engineTag,
+                          style: TextStyle(
+                            fontSize: 9.2,
+                            fontWeight: FontWeight.w800,
+                            color: game.accentColor,
+                            letterSpacing: 0.3,
+                          ),
                         ),
-                      ),
-                      child: const Text(
-                        'COMING SOON',
-                        style: TextStyle(
-                          fontSize: 8.8,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFFC2410C),
+                        const Spacer(),
+                        const Icon(
+                          CupertinoIcons.chevron_right,
+                          size: 13,
+                          color: AppTheme.textMuted,
                         ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  game.subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppTheme.textMuted,
-                    height: 1.32,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

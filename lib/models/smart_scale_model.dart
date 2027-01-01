@@ -420,8 +420,8 @@ class SupportedScaleHardware {
       name: 'Caffee Labs Scale C3',
       protocol: 'Caffee Labs Native BLE 5.2 • Auto-Sync',
       brand: ScaleBrand.coffeeLabsC3,
-      isUpcoming: true,
-      badgeText: 'SEGERA HADIR',
+      isUpcoming: false,
+      badgeText: 'SIAP',
     ),
     SupportedScaleHardware(
       name: 'Acaia Pearl / Lunar / Pyxis',

@@ -103,19 +103,26 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with TickerProvider
   Future<void> _goNext() async {
     final stopwatch = Stopwatch()..start();
 
-    // 1. Warm up backend & sinkronkan Trial Policy di background tanpa menahan UI
-    AuthService.warmUpBackend();
-    unawaited(
-      TrialService.getPolicy(refreshFromBackend: true).catchError(
-        (_) => TrialService.currentPolicySync,
-      ),
-    );
+    // 1. Cek sesi secara cepat dari lokal terlebih dahulu; hanya bangun backend untuk user Pro/Business/Admin atau belum login
+    final cachedUser = await AuthService.getCurrentUser();
+    final isFreeLoggedInOffline = cachedUser != null &&
+        !cachedUser.isPro &&
+        !cachedUser.isBusiness &&
+        !cachedUser.isAdmin;
+    if (!isFreeLoggedInOffline) {
+      AuthService.warmUpBackend();
+      unawaited(
+        TrialService.getPolicy(refreshFromBackend: true).catchError(
+          (_) => TrialService.currentPolicySync,
+        ),
+      );
+    }
 
     // 2. Pre-warm katalog resep, daftar barista, & riwayat seduh selama animasi splash berjalan
     // sehingga transisi ke Home / Login 100% bebas freeze (0ms frame drop).
-    unawaited(ref.read(recipeListControllerProvider.future).catchError((_) => const []));
-    unawaited(ref.read(brewHistoryControllerProvider.future).catchError((_) => const []));
-    unawaited(ApiService.getUniqueBaristas().catchError((_) => const []));
+    unawaited(ref.read(recipeListControllerProvider.future).then<void>((_) {}, onError: (_) {}));
+    unawaited(ref.read(brewHistoryControllerProvider.future).then<void>((_) {}, onError: (_) {}));
+    unawaited(ApiService.getUniqueBaristas().then<void>((_) {}, onError: (_) {}));
 
     // 3. Cek sesi secara cepat dari lokal terlebih dahulu
     final results = await Future.wait<dynamic>([

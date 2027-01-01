@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/auth_service.dart';
 import '../services/language_service.dart';
+import '../services/subscription_service.dart';
 import '../services/trial_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/toolkit_card.dart';
@@ -45,7 +46,7 @@ class ToolkitScreen extends StatefulWidget {
 }
 
 class _ToolkitScreenState extends State<ToolkitScreen> {
-  bool _isTrial = false;
+  bool _hasLocalProSub = false;
   AuthUser? _currentUser;
 
   @override
@@ -54,6 +55,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
     LanguageService.changeNotifier.addListener(_onLanguageChange);
     TrialService.changeNotifier.addListener(_checkTrialStatus);
     AuthService.changeNotifier.addListener(_checkTrialStatus);
+    SubscriptionService.changeNotifier.addListener(_checkTrialStatus);
     _checkTrialStatus();
   }
 
@@ -62,19 +64,18 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
     LanguageService.changeNotifier.removeListener(_onLanguageChange);
     TrialService.changeNotifier.removeListener(_checkTrialStatus);
     AuthService.changeNotifier.removeListener(_checkTrialStatus);
+    SubscriptionService.changeNotifier.removeListener(_checkTrialStatus);
     super.dispose();
   }
 
   Future<void> _checkTrialStatus() async {
     await TrialService.getPolicy();
-    final trial = await TrialService.isTrialMode();
     final user = await AuthService.getCurrentUser();
+    final localSub = await SubscriptionService.isProOrBusiness();
     if (mounted) {
       setState(() {
         _currentUser = user;
-        _isTrial = trial &&
-            (user == null ||
-                (!user.isPro && !user.isBusiness && !user.isAdmin));
+        _hasLocalProSub = localSub;
       });
     }
   }
@@ -85,8 +86,9 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
 
   Map<String, ToolkitItem> _buildItemRegistry({
     required bool isEn,
-    required bool lockSmartBrew,
-    required bool lockLab,
+    required bool lockCloud,
+    required bool lockAiScanner,
+    required bool lockAcademy,
   }) {
     final items = <ToolkitItem>[
       // 0. Pro & Business Plan Suite
@@ -132,7 +134,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: AppTheme.accentAmber,
         gradientColors: const [Color(0xFFFAF3EC), Color(0xFFF3E7DC)],
         destination: const BeanRecipeRecommenderScreen(),
-        isLocked: lockSmartBrew,
+        isLocked: false,
       ),
       ToolkitItem(
         featureKey: 'AI_BEAN_SCANNER',
@@ -146,7 +148,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFF5C3A21),
         gradientColors: const [Color(0xFFFFF8E1), Color(0xFFFFECB3)],
         destination: const StudioAiHubScreen(),
-        isLocked: false,
+        isLocked: lockAiScanner,
       ),
       ToolkitItem(
         featureKey: 'DIAL_IN_ASSISTANT',
@@ -160,7 +162,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFFFF80AB),
         gradientColors: const [Color(0xFFFCE4EC), Color(0xFFF8BBD0)],
         destination: const DialInAssistantScreen(),
-        isLocked: lockSmartBrew,
+        isLocked: false,
       ),
       ToolkitItem(
         featureKey: 'GRINDER_MATRIX',
@@ -174,7 +176,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFFB39DDB),
         gradientColors: const [Color(0xFFEDE7F6), Color(0xFFD1C4E9)],
         destination: const GrinderConverterScreen(),
-        isLocked: lockLab,
+        isLocked: false,
       ),
       ToolkitItem(
         featureKey: 'FOUR_SIX_CALC',
@@ -188,7 +190,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFFFFB74D),
         gradientColors: const [Color(0xFFFFF3E0), Color(0xFFFFE0B2)],
         destination: const FourSixCalculatorScreen(),
-        isLocked: lockLab,
+        isLocked: false,
       ),
       ToolkitItem(
         featureKey: 'TDS_EXTRACTION',
@@ -202,7 +204,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFFA5D6A7),
         gradientColors: const [Color(0xFFE8F5E9), Color(0xFFC8E6C9)],
         destination: const TdsExtractionScreen(),
-        isLocked: lockLab,
+        isLocked: false,
       ),
 
       // 2. Coffee Science & Beans
@@ -218,7 +220,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFF80DEEA),
         gradientColors: const [Color(0xFFE0F7FA), Color(0xFFB2EBF2)],
         destination: const WaterRecipeScreen(),
-        isLocked: lockLab,
+        isLocked: false,
       ),
       ToolkitItem(
         featureKey: 'BEAN_FRESHNESS',
@@ -232,7 +234,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFFFFAB91),
         gradientColors: const [Color(0xFFFBE9E7), Color(0xFFFFCCBC)],
         destination: const BeanFreshnessScreen(),
-        isLocked: lockLab,
+        isLocked: false,
       ),
       ToolkitItem(
         featureKey: 'SMART_SCALE',
@@ -246,7 +248,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFF80CBC4),
         gradientColors: const [Color(0xFFE0F2F1), Color(0xFFB2DFDB)],
         destination: const SmartScaleScreen(),
-        isLocked: lockLab,
+        isLocked: false,
       ),
       ToolkitItem(
         featureKey: 'CUPPING_FLAVOR',
@@ -260,10 +262,10 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFFFFCC80),
         gradientColors: const [Color(0xFFFFF8E1), Color(0xFFFFECB3)],
         destination: const FlavorWheelScreen(),
-        isLocked: lockLab,
+        isLocked: false,
       ),
 
-      // 3. Ecosystem & Community
+      // 3. Ecosystem & Community (Cloud / Backend Database)
       ToolkitItem(
         featureKey: 'MARKETPLACE_KOPI',
         title: isEn ? 'Marketplace' : 'Marketplace Kopi',
@@ -276,7 +278,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFFD7A86E),
         gradientColors: const [Color(0xFFEFEBE9), Color(0xFFD7CCC8)],
         destination: const MarketplaceScreen(),
-        isLocked: false,
+        isLocked: lockCloud,
       ),
       ToolkitItem(
         featureKey: 'COFFEE_ROASTERY',
@@ -304,7 +306,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFF90CAF9),
         gradientColors: const [Color(0xFFE3F2FD), Color(0xFFBBDEFB)],
         destination: const BeanRadarScreen(initialMode: RadarAppMode.beans),
-        isLocked: false,
+        isLocked: lockCloud,
       ),
       ToolkitItem(
         featureKey: 'CAFE_RADAR',
@@ -318,7 +320,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFF5EEAD4),
         gradientColors: const [Color(0xFFCCFBF1), Color(0xFF99F6E4)],
         destination: const BeanRadarScreen(initialMode: RadarAppMode.cafe),
-        isLocked: false,
+        isLocked: lockCloud,
       ),
       ToolkitItem(
         featureKey: 'JURNAL_BREW',
@@ -346,7 +348,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFFF48FB1),
         gradientColors: const [Color(0xFFFCE4EC), Color(0xFFF8BBD0)],
         destination: const SocialCoffeeScreen(),
-        isLocked: false,
+        isLocked: lockCloud,
       ),
       ToolkitItem(
         featureKey: 'FAVORITE_RECIPES',
@@ -374,7 +376,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFFECA400),
         gradientColors: const [Color(0xFFFFF8E1), Color(0xFFFFE082)],
         destination: const CustomerLiveBrewTrackerScreen(),
-        isLocked: false,
+        isLocked: lockCloud,
       ),
 
       // 4. Learning Brew
@@ -402,7 +404,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFFD7CCC8),
         gradientColors: const [Color(0xFFEFEBE9), Color(0xFFD7CCC8)],
         destination: const EbookLibraryScreen(),
-        isLocked: false,
+        isLocked: lockAcademy,
       ),
       ToolkitItem(
         featureKey: 'LMS_EBOOK_ACADEMY',
@@ -416,7 +418,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         secondaryColor: const Color(0xFF7DD3FC),
         gradientColors: const [Color(0xFFE0F2FE), Color(0xFFBAE6FD)],
         destination: const BaristaLmsCoursesScreen(),
-        isLocked: false,
+        isLocked: lockAcademy,
       ),
       ToolkitItem(
         featureKey: 'BREW_DOCTOR',
@@ -486,29 +488,35 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         sectionId: ToolkitSectionIds.ecosystem,
         title: isEn ? 'Ecosystem & Community' : 'Ekosistem & Komunitas',
         subtitle: isEn
-            ? 'Marketplace, roasteries & radar'
-            : 'Marketplace, roastery, radar & komunitas',
+            ? 'Cloud: Marketplace, radar & social'
+            : 'Cloud Server: Marketplace, radar & komunitas',
         icon: const EcosystemSectionIcon(size: 20),
         badgeBg: const Color(0xFFEFEBE9),
         borderColor: const Color(0xFFD7CCC8),
-        trailingBuilder: (_, _) => _SectionBadgePill(
-          label: isEn ? 'FREE ACCESS' : 'AKSES BEBAS',
-          bg: const Color(0xFFE8F5E9),
-          border: const Color(0xFFA5D6A7),
-          textColor: const Color(0xFF2E7D32),
-        ),
+        trailingBuilder: (_, isCloudLocked) => isCloudLocked
+            ? const _ProSectionBadge()
+            : _SectionBadgePill(
+                label: isEn ? 'CLOUD ACTIVE' : 'CLOUD AKTIF',
+                bg: const Color(0xFFE8F5E9),
+                border: const Color(0xFFA5D6A7),
+                textColor: const Color(0xFF2E7D32),
+              ),
       ),
       ToolkitSectionIds.extractionAi: ToolkitSectionMeta(
         sectionId: ToolkitSectionIds.extractionAi,
         title: isEn ? 'Extraction & AI Lab' : 'Lab Ekstraksi & AI',
         subtitle: isEn
-            ? 'Smart AI, clicks & yield'
-            : 'Smart AI, kalibrasi rasa & yield',
+            ? 'Offline calculators, clicks & yield'
+            : 'Kalkulator offline, kalibrasi rasa & yield',
         icon: const LabSectionIcon(size: 20),
         badgeBg: const Color(0xFFFCE4EC),
         borderColor: const Color(0xFFF8BBD0),
-        trailingBuilder: (_, isTrial) =>
-            isTrial ? const _ProSectionBadge() : null,
+        trailingBuilder: (_, _) => _SectionBadgePill(
+          label: isEn ? 'FREE OFFLINE' : 'OFFLINE GRATIS',
+          bg: const Color(0xFFE8F5E9),
+          border: const Color(0xFFA5D6A7),
+          textColor: const Color(0xFF2E7D32),
+        ),
       ),
       ToolkitSectionIds.coffeeScience: ToolkitSectionMeta(
         sectionId: ToolkitSectionIds.coffeeScience,
@@ -519,8 +527,12 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
         icon: const ScienceSectionIcon(size: 20),
         badgeBg: const Color(0xFFE0F7FA),
         borderColor: const Color(0xFFB2EBF2),
-        trailingBuilder: (_, isTrial) =>
-            isTrial ? const _ProSectionBadge() : null,
+        trailingBuilder: (_, _) => _SectionBadgePill(
+          label: isEn ? 'FREE OFFLINE' : 'OFFLINE GRATIS',
+          bg: const Color(0xFFE8F5E9),
+          border: const Color(0xFFA5D6A7),
+          textColor: const Color(0xFF2E7D32),
+        ),
       ),
     };
   }
@@ -553,21 +565,34 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
   @override
   Widget build(BuildContext context) {
     final isEn = LanguageService.isEnglish;
-    final lockSmartBrew = TrialService.isToolkitItemLocked(
-      isTrial: _isTrial,
-      sectionId: 'smart_brew',
+    final isFreeOrTrial = !TrialService.isPaidProOrBusinessSync(
       user: _currentUser,
+      localSubActive: _hasLocalProSub,
     );
-    final lockLab = TrialService.isToolkitItemLocked(
-      isTrial: _isTrial,
-      sectionId: 'lab',
+    final lockCloud = TrialService.isToolkitItemLocked(
+      isTrial: isFreeOrTrial,
+      sectionId: 'cloud_sync',
       user: _currentUser,
+      localSubActive: _hasLocalProSub,
+    );
+    final lockAiScanner = TrialService.isToolkitItemLocked(
+      isTrial: isFreeOrTrial,
+      sectionId: 'ai_scanner',
+      user: _currentUser,
+      localSubActive: _hasLocalProSub,
+    );
+    final lockAcademy = TrialService.isToolkitItemLocked(
+      isTrial: isFreeOrTrial,
+      sectionId: 'lms_academy',
+      user: _currentUser,
+      localSubActive: _hasLocalProSub,
     );
 
     final itemByKey = _buildItemRegistry(
       isEn: isEn,
-      lockSmartBrew: lockSmartBrew,
-      lockLab: lockLab,
+      lockCloud: lockCloud,
+      lockAiScanner: lockAiScanner,
+      lockAcademy: lockAcademy,
     );
     final sectionMetaById = _buildSectionMetaMap(isEn);
     final catalogSnapshot = _buildCatalogSnapshot(
@@ -687,7 +712,7 @@ class _ToolkitScreenState extends State<ToolkitScreen> {
                   borderColor: entry.meta.borderColor,
                   trailing: entry.meta.trailingBuilder?.call(
                     entry.items.length,
-                    _isTrial,
+                    lockCloud,
                   ),
                   isCollapsed: entry.layout.isCollapsed,
                   onTap: layoutController == null

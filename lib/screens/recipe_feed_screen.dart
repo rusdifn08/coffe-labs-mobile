@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/router/app_router.dart';
+import '../features/auth/utils/auth_navigation_helper.dart';
 import '../features/bean_scanner/controllers/selected_brew_bean_controller.dart';
 import '../features/bean_scanner/models/resolved_coffee_bean.dart';
 import '../features/creator_recipes/presentation/controllers/creator_recipe_controller.dart';
@@ -88,8 +89,35 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
     TrialService.changeNotifier.addListener(_onTrialChanged);
     LanguageService.changeNotifier.addListener(_onLanguageChanged);
     _checkTrial();
-    Future.microtask(
-      () => ref.read(creatorRecipeControllerProvider.notifier).refreshCatalog(),
+    Future.microtask(() async {
+      final user = await AuthService.getCurrentUser();
+      if (!mounted) return;
+      if (TrialService.isPaidProOrBusinessSync(user: user)) {
+        await ref.read(creatorRecipeControllerProvider.notifier).refreshCatalog();
+      }
+    });
+  }
+
+  Future<void> _openVoiceSearchGated() async {
+    await TrialService.getPolicy();
+    final user = await AuthService.getCurrentUser();
+    final locked = TrialService.isToolkitItemLocked(
+      isTrial: !TrialService.isPaidProOrBusinessSync(user: user),
+      sectionId: 'voice_recipe',
+      user: user,
+    );
+    if (!mounted) return;
+    if (locked) {
+      await TrialService.showToolkitLockedDialog(
+        context: context,
+        featureName: 'Voice Recipe AI',
+        onLoginTap: () => AuthNavigationHelper.openLoginScreen(context),
+      );
+      return;
+    }
+    showVoiceRecipeCreatorSheet(
+      context,
+      initialMode: VoiceCommandMode.searchAnalyze,
     );
   }
 
@@ -603,10 +631,7 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
                               onSearchChanged: (val) => setState(() => _searchQuery = val),
                               onOpenFilter: _openFilterModal,
                               onOpenSort: _openSortModal,
-                              onOpenVoiceSearch: () => showVoiceRecipeCreatorSheet(
-                                context,
-                                initialMode: VoiceCommandMode.searchAnalyze,
-                              ),
+                              onOpenVoiceSearch: _openVoiceSearchGated,
                               isSortActive: _selectedSort != RecipeSortOption.defaultCurated,
                               activeSortLabel: _selectedSort != RecipeSortOption.defaultCurated ? _selectedSort.label : null,
                               onResetSort: () => setState(() => _selectedSort = RecipeSortOption.defaultCurated),
@@ -679,10 +704,7 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
                       onSearchChanged: (val) => setState(() => _searchQuery = val),
                       onOpenFilter: _openFilterModal,
                       onOpenSort: _openSortModal,
-                      onOpenVoiceSearch: () => showVoiceRecipeCreatorSheet(
-                        context,
-                        initialMode: VoiceCommandMode.searchAnalyze,
-                      ),
+                      onOpenVoiceSearch: _openVoiceSearchGated,
                       isSortActive: _selectedSort != RecipeSortOption.defaultCurated,
                       activeSortLabel: _selectedSort != RecipeSortOption.defaultCurated ? _selectedSort.label : null,
                       onResetSort: () => setState(() => _selectedSort = RecipeSortOption.defaultCurated),
@@ -773,7 +795,7 @@ class _RecipeFeedScreenState extends ConsumerState<RecipeFeedScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 2),
         scrollDirection: Axis.horizontal,
         itemCount: tabs.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (_, idx) {
           final item = tabs[idx];
           final selected = _creatorSourceFilter == item.id;

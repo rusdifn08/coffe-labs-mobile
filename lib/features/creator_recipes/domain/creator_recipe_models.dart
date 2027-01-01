@@ -160,7 +160,7 @@ class CreatorWorldRecipeModel {
     );
   }
 
-  /// Adapts CreatorWorldRecipeModel to legacy Map<String, dynamic> expected by RecipeFeedScreen & BrewTimerScreen.
+  /// Adapts CreatorWorldRecipeModel to legacy `Map<String, dynamic>` expected by RecipeFeedScreen & BrewTimerScreen.
   Map<String, dynamic> toRecipeFeedMap() {
     final stepsFormatted = pourSteps
         .map((s) => {

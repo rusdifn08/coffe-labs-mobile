@@ -55,6 +55,7 @@ class UserCloudSyncService {
     final id = user.id.trim().toLowerCase();
     if (id.isEmpty || id == UserScopedStorage.guestScope) return false;
     if (id.startsWith('admin_preset_') || id == 'business_demo_user') return false;
+    if (!user.isPro && !user.isBusiness && !user.isAdmin) return false;
     return true;
   }
 

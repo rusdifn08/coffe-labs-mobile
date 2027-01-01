@@ -312,6 +312,13 @@ class SellerStoreApiService {
     );
   }
 
+  Future<void> completeOrder(String orderId) async {
+    await _dio.post<Map<String, dynamic>>(
+      '/api/v1/seller-store/orders/$orderId/complete',
+      data: const {},
+    );
+  }
+
   Future<PublicStorefrontPayload> getPublicStorefront(String storeSlug) async {
     final res = await _dio.get<Map<String, dynamic>>(
       '/api/v1/marketplace/stores/$storeSlug',

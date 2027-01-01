@@ -1,4 +1,5 @@
 ﻿import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../theme/app_theme.dart';
@@ -130,6 +131,7 @@ class _SellerOrdersScreenState extends ConsumerState<SellerOrdersScreen>
           _OrderListPane(
             orders: shipping,
             emptyText: 'Belum ada pesanan dalam pengiriman.',
+            onComplete: (o) => ctrl.completeOrder(o.id),
           ),
           _OrderListPane(
             orders: completed,
@@ -149,12 +151,14 @@ class _OrderListPane extends StatelessWidget {
   final List<SellerOrderModel> orders;
   final String emptyText;
   final Future<void> Function(SellerOrderModel)? onShip;
+  final Future<void> Function(SellerOrderModel)? onComplete;
   final Future<void> Function(SellerOrderModel)? onCancel;
 
   const _OrderListPane({
     required this.orders,
     required this.emptyText,
     this.onShip,
+    this.onComplete,
     this.onCancel,
   });
 
@@ -236,12 +240,49 @@ class _OrderListPane extends StatelessWidget {
               if (o.trackingResiNumber != null &&
                   o.trackingResiNumber!.isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Text(
-                  'Resi: ${o.trackingResiNumber}',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF047857),
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () async {
+                    await Clipboard.setData(
+                      ClipboardData(text: o.trackingResiNumber!),
+                    );
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Resi ${o.trackingResiNumber} disalin!'),
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Resi: ${o.trackingResiNumber}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF047857),
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        const Icon(
+                          Icons.copy_rounded,
+                          size: 13,
+                          color: Color(0xFF047857),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -278,6 +319,18 @@ class _OrderListPane extends StatelessWidget {
                         child: const Text('Batalkan'),
                       ),
                   ],
+                ),
+              ],
+              if (o.fulfillmentStatus == 'SHIPPING' && onComplete != null) ...[
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  key: Key('complete_order_${o.id}'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF047857),
+                  ),
+                  onPressed: () => onComplete!(o),
+                  icon: const Icon(Icons.check_circle_outline_rounded, size: 17),
+                  label: const Text('Tandai Selesai'),
                 ),
               ],
             ],

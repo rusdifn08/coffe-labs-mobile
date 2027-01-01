@@ -8,10 +8,13 @@ import '../network/backend_endpoint_manager.dart';
 
 /// Pengelola aset media Object Storage / Multi-CDN untuk Caffee Labs.
 ///
-/// Aset media berat (gambar biji kopi, cover & portrait barista, logo roastery,
-/// ilustrasi metode seduh, dan musik lounge) di-offload keluar dari APK ke
-/// Object Storage / Multi-CDN (jsDelivr -> GitHub Raw / Cloudflare R2 / Cloudinary / VPS)
-/// dan otomatis di-cache ke disk lokal perangkat melalui [CachedNetworkImage].
+/// Aset media berat (gambar biji kopi non-webp, logo roastery non-webp,
+/// dan musik lounge) di-offload keluar dari APK ke Object Storage / Multi-CDN
+/// (jsDelivr -> GitHub Raw / Cloudflare R2 / Cloudinary / VPS) dan otomatis
+/// di-cache ke disk lokal perangkat melalui [CachedNetworkImage].
+///
+/// Foto profil barista (portraits & covers) serta ikon metode seduh (methods)
+/// dibundel langsung di dalam APK agar 100% offline & 0 egress server untuk user Free.
 class CloudAssetManager {
   CloudAssetManager._();
 
@@ -20,13 +23,10 @@ class CloudAssetManager {
   static const String defaultFallbackCdnBase =
       'https://raw.githubusercontent.com/rusdifn08/coffe-labs-mobile/main/cloud_assets';
 
-  /// Prefix aset yang sudah di-offload keluar dari bundel APK ke Object Storage / CDN.
+  /// Prefix aset yang masih di-offload keluar dari bundel APK ke Object Storage / CDN.
   static const List<String> offloadedPrefixes = [
     'assets/images/beans/',
-    'assets/images/avatars/covers/',
-    'assets/images/avatars/portraits/',
     'assets/images/roasteries/',
-    'assets/images/methods/',
     'assets/audio/calm_music.m4a',
   ];
 

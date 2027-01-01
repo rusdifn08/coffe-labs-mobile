@@ -471,6 +471,147 @@ class BusinessStockService {
     return beanCapacity < cupCapacity ? beanCapacity : cupCapacity;
   }
 
+  /// Pengurangan stok otomatis (BOM resep kafe) setiap kali transaksi POS Kasir berhasil.
+  /// Mengembalikan daftar peringatan bahan baku yang mencapai atau di bawah `minQty`.
+  static Future<List<String>> deductStockForPosOrder({
+    required String orderNumber,
+    required String barista,
+    required List<({String name, String category, int quantity})> items,
+  }) async {
+    final stockList = await loadStockItems();
+    if (stockList.isEmpty || items.isEmpty) return const [];
+
+    final deltas = <String, double>{};
+    void addDeduct(StockItem item, double amount) {
+      if (amount <= 0) return;
+      deltas[item.id] = (deltas[item.id] ?? 0.0) + amount;
+    }
+
+    StockItem? findByTokens(List<String> tokens, {StockCategory? category}) {
+      for (final s in stockList) {
+        if (category != null && s.category != category) continue;
+        final lower = s.name.toLowerCase();
+        if (tokens.any(lower.contains)) return s;
+      }
+      return null;
+    }
+
+    for (final line in items) {
+      final qty = line.quantity <= 0 ? 1 : line.quantity;
+      final lower = '${line.name} ${line.category}'.toLowerCase();
+      final isFilter = RegExp(
+        r'\b(v60|filter|manual|kalita|chemex|aeropress|japanese|pour|syphon|origami)\b',
+      ).hasMatch(lower);
+      final isCoffee = isFilter ||
+          RegExp(
+            r'\b(espresso|americano|long black|latte|cappuccino|magic|flat white|mocha|macchiato|kopi|coffee|cortado|piccolo|affogato|cold brew)\b',
+          ).hasMatch(lower);
+      final isMilkBased = RegExp(
+        r'\b(latte|cappuccino|susu|flat white|macchiato|mocha|magic|cortado|piccolo)\b',
+      ).hasMatch(lower);
+
+      if (isFilter) {
+        final bean = findByTokens(
+              ['single origin', 'filter', 'ethiopia', 'geisha', 'v60', 'arabica'],
+              category: StockCategory.beans,
+            ) ??
+            findByTokens([''], category: StockCategory.beans);
+        if (bean != null) {
+          addDeduct(bean, (bean.usagePerServing > 0 ? bean.usagePerServing : 15.0) * qty);
+        }
+      } else if (isCoffee) {
+        final bean = findByTokens(
+              ['house blend', 'espresso', 'robusta', 'blend'],
+              category: StockCategory.beans,
+            ) ??
+            findByTokens([''], category: StockCategory.beans);
+        if (bean != null) {
+          addDeduct(bean, (bean.usagePerServing > 0 ? bean.usagePerServing : 18.0) * qty);
+        }
+      }
+
+      if (isMilkBased) {
+        final isOat = lower.contains('oat');
+        final milk = isOat
+            ? (findByTokens(['oat'], category: StockCategory.dairy) ??
+                findByTokens(['fresh milk', 'milk', 'susu'], category: StockCategory.dairy))
+            : findByTokens(['fresh milk', 'pasteurisasi', 'milk', 'susu'],
+                category: StockCategory.dairy);
+        if (milk != null) {
+          addDeduct(milk, (milk.usagePerServing > 0 ? milk.usagePerServing : 150.0) * qty);
+        }
+        if (lower.contains('kopi susu') || lower.contains('aren')) {
+          final sweet = findByTokens(['krimer', 'kental', 'carnation', 'gula aren']);
+          if (sweet != null) {
+            addDeduct(sweet, (sweet.usagePerServing > 0 ? sweet.usagePerServing : 25.0) * qty);
+          }
+        }
+      }
+
+      for (final token in const [
+        'vanilla',
+        'hazelnut',
+        'caramel',
+        'aren',
+        'matcha',
+        'chocolate',
+        'cokelat',
+      ]) {
+        if (lower.contains(token)) {
+          final flavor = findByTokens([token]);
+          if (flavor != null) {
+            addDeduct(
+              flavor,
+              (flavor.usagePerServing > 0 ? flavor.usagePerServing : 20.0) * qty,
+            );
+          }
+        }
+      }
+
+      // Kemasan cup (jika tersedia item packaging ber-satuan pcs)
+      final cup = stockList.where((s) {
+        final n = s.name.toLowerCase();
+        return s.unit.toLowerCase() == 'pcs' &&
+            (n.contains('cup') || n.contains('gelas') || n.contains('lid'));
+      }).firstOrNull;
+      if (cup != null) {
+        addDeduct(cup, qty.toDouble());
+      }
+    }
+
+    if (deltas.isEmpty) return const [];
+
+    final lowAlerts = <String>[];
+    final mutable = List<StockItem>.from(_memoryCache ?? stockList);
+    for (final entry in deltas.entries) {
+      final idx = mutable.indexWhere((i) => i.id == entry.key);
+      if (idx == -1) continue;
+      final cur = mutable[idx];
+      final nextQty = (cur.currentQty - entry.value).clamp(0.0, 9999999.0);
+      mutable[idx] = cur.copyWith(
+        currentQty: nextQty,
+        lastUpdated: DateTime.now(),
+      );
+      await _recordLog(StockMovementLog(
+        id: 'log_pos_${DateTime.now().microsecondsSinceEpoch}_$idx',
+        stockItemId: cur.id,
+        itemName: cur.name,
+        deltaQty: -entry.value,
+        unit: cur.unit,
+        actionType: 'Penjualan POS',
+        barista: barista,
+        timestamp: DateTime.now(),
+        note: 'Auto-deduct Kasir $orderNumber',
+      ));
+      if (nextQty <= cur.minQty) {
+        lowAlerts.add('${cur.name} menipis (${nextQty.toStringAsFixed(0)} ${cur.unit})');
+      }
+    }
+    _memoryCache = mutable;
+    await _persistStockItems();
+    return lowAlerts;
+  }
+
   /// Menghitung jumlah item yang stoknya menipis atau habis
   static int getLowStockAlertCount(List<StockItem> items) {
     return items.where((i) => i.status == StockStatus.low || i.status == StockStatus.outOfStock).length;

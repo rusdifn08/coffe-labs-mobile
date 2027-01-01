@@ -11,6 +11,7 @@ import '../../../services/business_pos_api_service.dart';
 import '../../business_security/models/business_security_models.dart';
 import '../../business_security/services/business_security_service.dart';
 import '../../qris_billing/domain/services/emvco_qris_converter.dart';
+import '../services/business_stock_service.dart';
 import '../services/thermal_receipt_service.dart';
 import '../widgets/add_menu_item_modal.dart';
 import '../widgets/manage_menu_modal.dart';
@@ -48,7 +49,7 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
   int _discountAmount = 0;
   String _discountReason = '';
   String _orderType = 'Dine-In';
-  final String _tableLabel = 'Meja 01';
+  String _tableLabel = 'Meja 01';
 
   @override
   void initState() {
@@ -716,6 +717,30 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
                   : 'Order Kasir $generatedOrderNumber',
             );
 
+        // Pengurangan stok otomatis (BOM) & peringatan bahan menipis
+        final lowStockAlerts = await BusinessStockService.deductStockForPosOrder(
+          orderNumber: generatedOrderNumber,
+          barista: entSettings.activeBaristaName,
+          items: cart.items
+              .map((i) => (
+                    name: i.menuItem.name,
+                    category: i.menuItem.category,
+                    quantity: i.quantity,
+                  ))
+              .toList(),
+        );
+        if (mounted && lowStockAlerts.isNotEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Stok menipis: ${lowStockAlerts.take(2).join(', ')}',
+              ),
+              backgroundColor: const Color(0xFFB45309),
+              duration: const Duration(seconds: 4),
+            ),
+          );
+        }
+
         // Sinkronisasi POS -> Live Brewing 2.0 (Seat Binding & Real Mirror Session)
         String? liveBrewUrl;
         try {
@@ -1380,6 +1405,125 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
     );
   }
 
+  Future<void> _openTablePickerSheet() async {
+    final seats = ref.read(liveBrewMirrorProvider).seats;
+    final customCtrl = TextEditingController(text: _tableLabel);
+    final defaults = List.generate(
+      12,
+      (i) => 'Meja ${(i + 1).toString().padLeft(2, '0')}',
+    );
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: BusinessTheme.cardBg,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          18,
+          16,
+          18,
+          MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Pilih Meja Aktif',
+              style: TextStyle(
+                color: BusinessTheme.textLight,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 10),
+            if (seats.isNotEmpty) ...[
+              const Text(
+                'Meja Live Brew Tersinkron',
+                style: TextStyle(
+                  color: BusinessTheme.textMuted,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: seats.map((s) {
+                  final active = _tableLabel == s.seatLabel;
+                  return ChoiceChip(
+                    label: Text(s.seatLabel),
+                    selected: active,
+                    onSelected: (_) {
+                      ref
+                          .read(liveBrewMirrorProvider.notifier)
+                          .selectSeatForBroadcast(s.id);
+                      Navigator.pop(ctx, s.seatLabel);
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+            ],
+            const Text(
+              'Nomor Meja Cepat',
+              style: TextStyle(
+                color: BusinessTheme.textMuted,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: defaults.map((label) {
+                return ChoiceChip(
+                  label: Text(label),
+                  selected: _tableLabel == label,
+                  onSelected: (_) => Navigator.pop(ctx, label),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: customCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Meja Kustom',
+                      hintText: 'Contoh: VIP Bar / Outdoor 02',
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: BusinessTheme.espressoPrimary,
+                  ),
+                  onPressed: () {
+                    final v = customCtrl.text.trim();
+                    Navigator.pop(ctx, v.isEmpty ? 'Meja 01' : v);
+                  },
+                  child: const Text('Pakai'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+    customCtrl.dispose();
+    if (chosen != null && chosen.trim().isNotEmpty && mounted) {
+      setState(() => _tableLabel = chosen.trim());
+    }
+  }
+
   Widget _buildLiveReceiptSection() {
     final cart = ref.watch(posCartProvider);
     final entState = ref.watch(businessEnterpriseProvider);
@@ -1509,6 +1653,60 @@ class _BusinessCashierScreenState extends ConsumerState<BusinessCashierScreen> {
               }).toList(),
             ),
           ),
+
+          if (_orderType == 'Dine-In')
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: InkWell(
+                key: const Key('pos_active_table_picker_btn'),
+                onTap: _openTablePickerSheet,
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: BusinessTheme.bgDark,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: BusinessTheme.borderSubtle),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.table_restaurant_rounded,
+                        size: 14,
+                        color: BusinessTheme.goldAccent,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Meja Aktif: $_tableLabel',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: BusinessTheme.textLight,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const Text(
+                        'Ganti Meja',
+                        style: TextStyle(
+                          color: BusinessTheme.goldAccent,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      const Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 16,
+                        color: BusinessTheme.goldAccent,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
 
           // Metode Pembayaran Bar Kasir
           Container(

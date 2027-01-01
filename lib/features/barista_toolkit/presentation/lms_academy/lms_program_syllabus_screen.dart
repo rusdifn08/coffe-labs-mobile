@@ -9,17 +9,20 @@ import '../../../../services/trial_service.dart';
 import '../../../../theme/app_theme.dart';
 import '../../data/barista_toolkit_api_service.dart';
 import '../../data/barista_toolkit_seed_data.dart';
+import '../../data/lms_extended_programs_catalog.dart';
 import '../../domain/barista_toolkit_models.dart';
 import '../ebook_reader/ebook_library_screen.dart';
 import 'lms_course_player_screen.dart';
 
-/// Halaman Silabus lengkap per program LMS (mis. Sains & Teknik Manual Brew: 9 Bab, 30 Sub-Bab).
+/// Halaman Silabus lengkap per program LMS (Manual Brew, Espresso, Sensory, Roasting, Business).
 class LmsProgramSyllabusScreen extends ConsumerStatefulWidget {
+  final String trackId;
   final String programTitle;
   final List<LmsCourseModel>? initialCourses;
 
   const LmsProgramSyllabusScreen({
     super.key,
+    this.trackId = 'manual_brew_science',
     this.programTitle = 'Sains & Teknik Manual Brew',
     this.initialCourses,
   });
@@ -44,7 +47,12 @@ class _LmsProgramSyllabusScreenState
     super.initState();
     _courses = widget.initialCourses != null && widget.initialCourses!.isNotEmpty
         ? List<LmsCourseModel>.from(widget.initialCourses!)
-        : BaristaToolkitFallbackSeed.offlineCourses();
+        : (widget.trackId == 'manual_brew_science'
+            ? BaristaToolkitFallbackSeed.offlineCourses()
+            : LmsExtendedProgramsCatalog.coursesForTrack(widget.trackId));
+    if (_courses.isNotEmpty) {
+      _expandedCourseIds.add(_courses.first.id);
+    }
     AuthService.changeNotifier.addListener(_onAccessChanged);
     SubscriptionService.changeNotifier.addListener(_onAccessChanged);
     TrialService.changeNotifier.addListener(_onAccessChanged);
@@ -81,14 +89,22 @@ class _LmsProgramSyllabusScreenState
     _isLoadingCourses = true;
     try {
       final api = ref.read(baristaToolkitApiProvider);
-      final offlineRaw = await BaristaToolkitFallbackSeed.loadOfflineCoursesAsync();
-      var courses = await api.reconcileCoursesAccess(offlineRaw);
-      try {
-        final remote = await api.fetchLmsCourses();
-        if (remote.isNotEmpty) {
-          courses = remote;
-        }
-      } catch (_) {}
+      List<LmsCourseModel> courses;
+      if (widget.trackId == 'manual_brew_science') {
+        final offlineRaw =
+            await BaristaToolkitFallbackSeed.loadOfflineCoursesAsync();
+        courses = await api.reconcileCoursesAccess(offlineRaw);
+        try {
+          final remote = await api.fetchLmsCourses();
+          if (remote.isNotEmpty) {
+            courses = remote;
+          }
+        } catch (_) {}
+      } else {
+        final localTrack =
+            LmsExtendedProgramsCatalog.coursesForTrack(widget.trackId);
+        courses = await api.reconcileCoursesAccess(localTrack);
+      }
       if (!mounted) return;
       setState(() {
         _courses = courses;
@@ -142,11 +158,11 @@ class _LmsProgramSyllabusScreenState
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'LMS Kurikulum Manual Brew',
+            Text(
+              widget.programTitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800),
             ),
             Text(
               '${_courses.length} Bab • ${allLessons.length} Sub-Bab Interaktif',

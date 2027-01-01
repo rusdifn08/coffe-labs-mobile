@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
+import '../../../services/auth_service.dart';
 import '../models/gamification_reward_delta.dart';
 import 'gamification_service.dart';
 
@@ -33,6 +34,12 @@ class VerifiedBrewSessionTracker {
       ..stop();
     _completedStepsMask = 0;
 
+    final user = await AuthService.getCurrentUser();
+    if (user == null || (!user.isPro && !user.isBusiness && !user.isAdmin)) {
+      _sessionId = null;
+      return;
+    }
+
     try {
       final res = await _dio.post(
         '/api/v1/gamification/brews/start',
@@ -44,8 +51,8 @@ class VerifiedBrewSessionTracker {
           'recipe_title': recipeTitle,
           'target_duration_sec': targetDurationSec.clamp(15, 86400),
           'total_steps_count': totalStepsCount.clamp(1, 30),
-          if (beanName != null) 'bean_name': beanName,
-          if (roasteryName != null) 'roastery_name': roasteryName,
+          'bean_name': ?beanName,
+          'roastery_name': ?roasteryName,
         },
       );
       final data = res.data?['data'] as Map<String, dynamic>?;
@@ -97,10 +104,10 @@ class VerifiedBrewSessionTracker {
             'active_elapsed_ms': activeMs,
             'paused_ms': pausedMs,
             'completed_steps_mask': _completedStepsMask,
-            if (accuracyScore != null) 'accuracy_score': accuracyScore,
-            if (coffeeDoseG != null) 'coffee_dose_g': coffeeDoseG,
-            if (waterTotalMl != null) 'water_total_ml': waterTotalMl,
-            if (waterTempC != null) 'water_temp_c': waterTempC,
+            'accuracy_score': ?accuracyScore,
+            'coffee_dose_g': ?coffeeDoseG,
+            'water_total_ml': ?waterTotalMl,
+            'water_temp_c': ?waterTempC,
           },
         );
         final data = res.data?['data'] as Map<String, dynamic>?;
